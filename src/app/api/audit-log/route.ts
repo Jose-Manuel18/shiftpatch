@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { auditQuery, listAuditLog } from "@/lib/audit";
+import { auditQuery, listAuditLog } from "@/lib/audit-log";
 import { json, methodNotAllowed, readQuery, route, totalHeader } from "@/lib/http";
 
 export const GET = route(async (request: Request) => {

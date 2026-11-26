@@ -1,4 +1,4 @@
-import { auditQuery, listAuditLog } from "@/lib/audit";
+import { auditQuery, listAuditLog } from "@/lib/audit-log";
 import { requireUser } from "@/lib/auth";
 import { auditExport, CSV_BATCH_SIZE, csvResponse } from "@/lib/csv";
 import { methodNotAllowed, readQuery, route } from "@/lib/http";
