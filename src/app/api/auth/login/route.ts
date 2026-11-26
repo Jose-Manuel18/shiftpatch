@@ -5,6 +5,7 @@ import { users } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { signToken } from "@/lib/auth";
 import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
+import { clearLoginFailures, loginKeys, loginRetryAfter, recordLoginFailure } from "@/lib/login-limit";
 import { hashPassword, verifyPassword } from "@/lib/password";
 
 // A missing field counts as a wrong one, so every failed login gets the spec's single 401.
@@ -18,15 +19,27 @@ const decoyHash = hashPassword("decoy");
 
 export const POST = route(async (request) => {
   const { email, password } = await readBody(request, Body);
+  const keys = loginKeys(request, email);
+  // Checked before the password, and the same answer for a known and an unknown email, so it reveals nothing.
+  const retryAfter = await loginRetryAfter(keys);
   const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+
+  if (retryAfter !== undefined) {
+    await audit({ actorId: user?.id, action: "auth.login", outcome: "denied", detail: { reason: "rate-limited" } });
+    return json({ error: "Too many failed logins, try again later" }, 429, { "Retry-After": String(retryAfter) });
+  }
+
   const passwordMatches = await verifyPassword(password, user?.passwordHash ?? (await decoyHash));
 
   if (!user || !passwordMatches) {
+    // Both failures do the same work (one counter write, one audit row), so a wrong email takes as long as a wrong password.
+    await recordLoginFailure(keys);
     // The typed email is not stored: people sometimes type a password into that field.
     await audit({ actorId: user?.id, action: "auth.login", outcome: "denied" });
     throw new HttpError(401, "Invalid email or password");
   }
 
+  await clearLoginFailures(keys);
   const session = { id: user.id, name: user.name, role: user.role };
   await audit({ actorId: user.id, action: "auth.login", outcome: "ok" });
   return json({ token: await signToken(session), user: session });
