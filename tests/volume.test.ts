@@ -78,7 +78,13 @@ const nurseId = (n: string) => `case when ${n} = 1 then 'nurse-1' when ${n} = 2 
 
 async function load() {
   await seed(db as never);
-  const run = (statement: ReturnType<typeof sql>) => db.execute(statement);
+  const started = performance.now();
+  // The big run takes minutes, so it says where it is.
+  const run = async (statement: ReturnType<typeof sql>) => {
+    const result = await db.execute(statement);
+    if (SCALE > 1) process.stderr.write(`volume: loaded step at ${((performance.now() - started) / 1000).toFixed(0)} s\n`);
+    return result;
+  };
 
   await run(sql`insert into users (id, email, name, role, password_hash)
     select 'vol-agency-' || i, 'agency' || i || '@volume.example', 'Volume Agency ' || i || ' Staffing', 'agency', 'x'
@@ -116,7 +122,7 @@ async function load() {
 
   await run(sql.raw(`insert into cancellations (shift_id, reason, previous_nurse_id, cancelled_by, created_at)
     select 'shift-' || (4 + i % ${SHIFTS}),
-      (array['no-show', 'advance'])[i % 2 + 1]::cancel_reason,
+      (array['no-show', 'advance'])[(i / 3) % 2 + 1]::cancel_reason,
       case when i % 10 = 0 then 'nurse-1' when i % 10 = 1 then 'nurse-2' else 'vol-nurse-' || (3 + i % ${NURSES - 2}) end,
       'admin-1',
       timestamptz '2026-08-01 00:00:00+00' + i * interval '30 minutes'
