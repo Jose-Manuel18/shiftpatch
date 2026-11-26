@@ -91,7 +91,7 @@ Every route except login needs `Authorization: Bearer <token>`. Every error is `
 | `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 for an unknown id |
 | `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token |
 | `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours` |
-| `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId`, `reason` |
+| `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason` |
 | `GET /api/shifts/counts` | any role | `{ counts: { open, filled, cancelled }, total }` across every agency |
 | `GET /api/agencies/:agencyId/shifts/counts` | that agency, admin | `{ agencyId, counts: { open, filled, cancelled }, total }` |
 

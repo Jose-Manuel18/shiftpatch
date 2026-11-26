@@ -95,7 +95,8 @@ examples depend on them, so "fixing" them fails the automated checks.
 27. An agency reads and changes only its own shifts. The admin sees all.
 28. A claim on a shift that is not open gets 409. Only one nurse can win.
 29. Cancel is allowed for the nurse who holds the shift, the agency that owns
-    it, and the admin, with either reason. This may change: see `PENDING.md`.
+    it, and the admin, with either reason. The recruiter left this to our judgment
+    (`PENDING.md` item 2, 2026-11-26).
 30. An uploaded credential is "pending" until the admin approves it. Only an
     approved, unexpired credential allows claims.
 31. Uploaded files are private, PDF, JPG or PNG only, 4 MB at most. (Vercel refuses any request
