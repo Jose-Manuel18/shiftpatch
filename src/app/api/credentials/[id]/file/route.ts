@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { credentials } from "@/db/schema";
 import { audit } from "@/lib/audit";
@@ -9,17 +9,20 @@ export const GET = route(async (request, context: { params: Promise<{ id: string
   const user = await requireUser(request, "nurse", "admin");
   const { id } = await context.params;
 
+  // A nurse is looked up by "this id AND this nurse" in one query, so an id that is not theirs and an id that
+  // does not exist both answer 403 and ids cannot be probed. The admin may read any, so an unknown id is 404.
   const [row] = await db
     .select({
-      nurseId: credentials.nurseId,
       fileName: credentials.fileName,
       fileType: credentials.fileType,
       fileData: credentials.fileData,
     })
     .from(credentials)
-    .where(eq(credentials.id, id));
-  if (!row) throw new HttpError(404, "Credential not found");
-  if (user.role === "nurse" && row.nurseId !== user.id) return deny(user, request);
+    .where(user.role === "nurse" ? and(eq(credentials.id, id), eq(credentials.nurseId, user.id)) : eq(credentials.id, id));
+  if (!row) {
+    if (user.role === "nurse") await deny(user, request);
+    throw new HttpError(404, "Credential not found");
+  }
   if (!row.fileData || !row.fileType) throw new HttpError(404, "Credential has no file");
 
   await audit({ actorId: user.id, action: "credential.download", outcome: "ok", target: id });

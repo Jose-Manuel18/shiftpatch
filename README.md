@@ -86,8 +86,8 @@ Every route except login needs `Authorization: Bearer <token>`. Every error is `
 | `POST /api/credentials` | nurse | Uploads a credential. Form fields `file` (PDF, JPG or PNG) and `expiresOn` (`YYYY-MM-DD`). Starts as `pending` |
 | `GET /api/credentials` | nurse (own), admin (all) | `{ credentials }`. Admin filters: `status`, `nurseId` |
 | `POST /api/credentials/:id/review` | admin | Body `{ decision: "approved" \| "rejected" }` |
-| `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file |
-| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome` |
+| `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 for an unknown id |
+| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token |
 | `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours` |
 | `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId`, `reason` |
 
@@ -95,5 +95,6 @@ Our lists take `limit` (1 to 100, default 50) and `offset`, and return the full 
 `X-Total-Count` header. The two spec shift lists take the same parameters plus `status` (and
 `claimedBy` on `GET /api/shifts`), but return every shift when no `limit` is given, as the spec asks.
 
-Status codes beyond the spec: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id,
+Status codes beyond the spec: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id
+(a nurse asking for a credential file that is not theirs gets 403, not 404),
 409 for a shift that is no longer open, overlaps one the nurse holds, or is not claimed.

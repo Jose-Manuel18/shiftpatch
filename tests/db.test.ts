@@ -37,6 +37,16 @@ describe("database rules", () => {
     await expect(claim(night.id, "nurse-1")).rejects.toMatchObject({ cause: { code: "23P01" } });
   });
 
+  it("treats equal start and end times as a 24-hour shift (rule 20)", async () => {
+    const [equal] = await post("2026-10-03", "08:00", "08:00"); // lasts until 08:00 the next day, so it covers shift-2
+    await expect(claim(equal.id, "nurse-1")).rejects.toMatchObject({ cause: { code: "23P01" } });
+  });
+
+  it("only touches a shift when a 24-hour shift ends as the held one starts", async () => {
+    const [touching] = await post("2026-10-02", "07:00", "07:00"); // runs to 07:00 on 2026-10-03, when shift-2 starts
+    expect(await claim(touching.id, "nurse-1")).toEqual([{ id: touching.id }]);
+  });
+
   it("lets only one of two simultaneous claims win (rule 28)", async () => {
     const results = await Promise.all([claim("shift-3", "nurse-1"), claim("shift-3", "nurse-2")]);
     expect(results.flat()).toHaveLength(1);
