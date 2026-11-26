@@ -90,6 +90,11 @@ Every route except login needs `Authorization: Bearer <token>`. Every error is `
 | `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome` |
 | `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours` |
 | `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId`, `reason` |
+| `GET /api/shifts/counts` | any role | `{ counts: { open, filled, cancelled }, total }` across every agency |
+| `GET /api/agencies/:agencyId/shifts/counts` | that agency, admin | `{ agencyId, counts: { open, filled, cancelled }, total }` |
+
+In the counts, `cancelled` means open now and reopened by a cancel. Those shifts are also counted in
+`open`, so `open + filled = total`. A shift claimed again after a cancel is no longer `cancelled`.
 
 Our lists take `limit` (1 to 100, default 50) and `offset`, and return the full count in the
 `X-Total-Count` header. The two spec shift lists take the same parameters plus `status` (and
