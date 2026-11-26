@@ -1,5 +1,6 @@
 import { asc, desc, or, type AnyColumn, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { auditRefusal } from "./audit";
 
 /** Thrown anywhere in a route to answer with that status and `{ "error": message }`. */
 export class HttpError extends Error {
@@ -28,9 +29,16 @@ export function route<Args extends unknown[]>(handler: (request: Request, ...arg
     try {
       return await handler(request, ...args);
     } catch (error) {
-      if (error instanceof HttpError) return json({ error: error.message }, error.status);
+      if (error instanceof HttpError) {
+        // 403 and 409 write their own row where they are thrown (`deny`), so only 400 and 404 are logged here.
+        if (error.status === 400 || error.status === 404) await auditRefusal(request, error.status, error.message);
+        return json({ error: error.message }, error.status);
+      }
       // Class 22 is "data exception": a value Postgres cannot store, such as a NUL byte or the year 0000.
-      if (pgErrorCode(error)?.startsWith("22")) return json({ error: "Invalid input" }, 400);
+      if (pgErrorCode(error)?.startsWith("22")) {
+        await auditRefusal(request, 400, "Invalid input");
+        return json({ error: "Invalid input" }, 400);
+      }
       console.error(error);
       return json({ error: "Internal server error" }, 500);
     }

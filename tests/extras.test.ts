@@ -9,6 +9,8 @@ import { GET as listCancellations } from "@/app/api/cancellations/route";
 import { GET as getFile } from "@/app/api/credentials/[id]/file/route";
 import { POST as review } from "@/app/api/credentials/[id]/review/route";
 import { GET as listCredentials, POST as upload } from "@/app/api/credentials/route";
+import { POST as claimShift } from "@/app/api/shifts/[id]/claim/route";
+import { DELETE as deleteShifts, POST as postShift } from "@/app/api/shifts/route";
 import { POST as login } from "@/app/api/auth/login/route";
 import { GET as me, POST as postMe } from "@/app/api/me/route";
 import { GET as listTimesheets } from "@/app/api/timesheets/route";
@@ -168,10 +170,19 @@ describe("GET /api/credentials/:id/file", () => {
     expect(await deniedRows()).toHaveLength(2);
   });
 
-  it("answers 401, and 404 for an unknown id or a seed credential with no file", async () => {
+  it("answers 401, and 404 for an unknown id (admin) or a seed credential with no file (owner)", async () => {
     expect((await get("cred-1")).status).toBe(401);
     expect((await get("cred-99", "admin-1")).status).toBe(404);
     expect((await get("cred-1", "nurse-1")).status).toBe(404);
+  });
+
+  it("gives a nurse the same 403 for another nurse's credential as for one that does not exist", async () => {
+    const id = await uploaded("nurse-1");
+    const others = [await get(id, "nurse-2"), await get("cred-99", "nurse-2"), await get("cred-1", "nurse-2")];
+    for (const response of others) expect([response.status, await response.json()]).toEqual([403, { error: "Forbidden" }]);
+    const rows = await deniedRows();
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row).toMatchObject({ actorId: "nurse-2", detail: { reason: "Forbidden" } });
   });
 });
 
@@ -225,6 +236,14 @@ describe("GET /api/timesheets", () => {
     await db.execute(`update shifts set status = 'filled', claimed_by = 'nurse-2' where id = 'shift-3'`);
     const { body } = await get("nurse-2");
     expect(body).toMatchObject({ timesheets: [{ shiftId: "shift-3", hours: 12, startTime: "19:00", endTime: "07:00" }] });
+  });
+
+  it("counts a shift whose end time equals its start time as 24 hours", async () => {
+    await db.execute(
+      `insert into shifts (agency_id, role, date, start_time, end_time, status, claimed_by) values ('agency-b', 'RN', '2026-10-20', '08:00', '08:00', 'filled', 'nurse-2')`,
+    );
+    const { body } = await get("nurse-2");
+    expect(body).toMatchObject({ timesheets: [{ hours: 24, startTime: "08:00", endTime: "08:00" }] });
   });
 
   it("scopes by role and filters for the admin", async () => {
@@ -593,6 +612,62 @@ describe("GET /api/cancellations: q and sort", () => {
   it("answers 400 for a bad sort or a q over 100 characters", async () => {
     expect(await get("admin-1", "?sort=previousNurseId")).toMatchObject({ status: 400, body: { error: "sort: must be one of createdAt, shiftId, reason" } });
     expect((await get("nurse-1", `?q=${tooLong}`)).status).toBe(400);
+  });
+});
+
+describe("audit rows for bad input and unknown ids (signed in only)", () => {
+  const rows = () =>
+    db
+      .select({ actorId: auditLog.actorId, action: auditLog.action, outcome: auditLog.outcome, detail: auditLog.detail })
+      .from(auditLog);
+
+  it("writes one denied row for a 404 on claiming an unknown shift", async () => {
+    const id = "shift-999";
+    const { status } = await callJson(claimShift, "POST", `/api/shifts/${id}/claim`, { as: "nurse-1", params: { id } });
+    expect(status).toBe(404);
+    expect(await rows()).toEqual([
+      {
+        actorId: "nurse-1",
+        action: "POST /api/shifts/shift-999/claim",
+        outcome: "denied",
+        detail: { status: 404, reason: "Shift not found" },
+      },
+    ]);
+  });
+
+  it("writes one denied row for a 400 on a bad new shift", async () => {
+    const { status } = await callJson(postShift, "POST", "/api/shifts", { as: "agency-a", body: { role: "RN" } });
+    expect(status).toBe(400);
+    expect(await rows()).toEqual([
+      { actorId: "agency-a", action: "POST /api/shifts", outcome: "denied", detail: { status: 400, reason: expect.any(String) } },
+    ]);
+  });
+
+  it("writes one row for a 400 that comes from Postgres refusing a value", async () => {
+    const body = { role: "RN", date: "0000-01-01", startTime: "07:00", endTime: "19:00" };
+    const { status } = await callJson(postShift, "POST", "/api/shifts", { as: "agency-a", body });
+    expect(status).toBe(400);
+    expect(await rows()).toEqual([
+      { actorId: "agency-a", action: "POST /api/shifts", outcome: "denied", detail: { status: 400, reason: "Invalid input" } },
+    ]);
+  });
+
+  it("writes nothing without a valid token, and nothing for a wrong method", async () => {
+    const id = "shift-999";
+    expect((await call(claimShift, "POST", `/api/shifts/${id}/claim`, { params: { id } })).status).toBe(401);
+    const bad = new Request("http://test/api/shifts/shift-999/claim", { method: "POST", headers: { authorization: "Bearer nope" } });
+    expect((await claimShift(bad, { params: Promise.resolve({ id }) })).status).toBe(401);
+    expect((await call(postShift, "POST", "/api/shifts", { body: { role: "RN" } })).status).toBe(401);
+    expect(deleteShifts().status).toBe(405);
+    expect(await rows()).toEqual([]);
+  });
+
+  it("still writes exactly one row for a 403 and for a 409", async () => {
+    await callJson(postShift, "POST", "/api/shifts", { as: "nurse-1", body: { role: "RN" } }); // 403, role
+    expect(await rows()).toHaveLength(1);
+    const id = "shift-2"; // nurse-1 already holds it
+    expect((await callJson(claimShift, "POST", `/api/shifts/${id}/claim`, { as: "nurse-1", params: { id } })).status).toBe(409);
+    expect(await rows()).toHaveLength(2);
   });
 });
 

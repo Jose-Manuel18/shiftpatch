@@ -1,6 +1,6 @@
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
-import { audit } from "./audit";
+import { audit, rememberSignedIn, requestAction } from "./audit";
 import { HttpError } from "./http";
 
 const Session = z.object({
@@ -41,6 +41,7 @@ export async function requireUser(request: Request, ...allowed: Role[]): Promise
         .catch(() => undefined)
     : undefined;
   if (!user) throw new HttpError(401, "Not signed in");
+  rememberSignedIn(request, user.id);
   if (allowed.length > 0 && !allowed.includes(user.role)) await deny(user, request);
   return user;
 }
@@ -49,7 +50,7 @@ export async function requireUser(request: Request, ...allowed: Role[]): Promise
 export async function deny(user: SessionUser, request: Request, message = "Forbidden", status = 403): Promise<never> {
   await audit({
     actorId: user.id,
-    action: `${request.method} ${new URL(request.url).pathname}`,
+    action: requestAction(request),
     outcome: "denied",
     detail: { reason: message },
   });

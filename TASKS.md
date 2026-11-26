@@ -56,8 +56,9 @@ sign-in does not work.
 - [x] **B1. "Who am I" route.** Done 2026-11-26: `GET /api/me` answers `{ id, name, role }` from
   the token alone, 401 for a missing, tampered or expired token, never cached. Listed in README.
   Depends on: nothing.
-- [ ] **B2. Counts route.** Shift counts per status, for the admin dashboard and each agency's own
-  page. Computed in the database. Done when: tested with the seed (2 open, 1 filled), in README.
+- [x] **B2. Counts route.** Done 2026-11-26: `GET /api/shifts/counts` and
+  `GET /api/agencies/:agencyId/shifts/counts` answer open, filled and cancelled (open now and
+  reopened by a cancel) from one database query. Tested with the seed (2 open, 1 filled), in README.
   Depends on: nothing.
 - [x] **B3. Search and sort on lists.** Done 2026-11-26: `q` (case-insensitive "contains", at most
   100 characters) and `sort` (`field` or `-field`) on both spec shift lists, credentials, audit log,
@@ -83,9 +84,11 @@ sign-in does not work.
 - [ ] **B9. Apply the recruiter's answers.** `PENDING.md` items 2 (who may cancel) and 3 (when the
   badge reads "cancelled"). Update `AGENTS.md` rule 29 if it changes.
   Depends on: the recruiter's reply.
-- [ ] **B10. Close the review leftovers.** Decide and record each: a shift whose end time equals its
-  start time (today it counts as 24 hours); 403 versus 404 on another nurse's credential file;
-  audit rows for bad input, missing token and unknown ids (today: none).
+- [x] **B10. Close the review leftovers.** Done 2026-11-26: (1) a shift whose end time equals its
+  start time keeps lasting 24 hours (documented in rule 20, locked in by tests); (2) a nurse gets
+  403 for any credential that is not theirs, whether it exists or not (the admin still gets 404 for
+  an unknown id); (3) 400 and 404 answers to a signed-in user now write an audit row, and requests
+  without a valid token (401), wrong methods (405) and unknown addresses still write none.
   Depends on: nothing.
 - [ ] **B11. Credential type.** License or TB test.
   Depends on: the founder's answer to `ESCALATION.md`.
