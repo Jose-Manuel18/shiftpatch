@@ -162,6 +162,12 @@ The spec defines none of these. `README.md` lists every route and its parameters
     by `pnpm verify` and by a fresh `pnpm install`) refuses any push to `main` or `qa`. Never skip it: no `--no-verify`, and no
     change to `core.hooksPath`. Claude's project settings (`.claude/settings.json`) also refuse
     `gh pr merge`, `--no-verify` and force pushes.
+55. A pull request is tested on top of the latest `qa`, not only on its own. Before it is reported
+    ready, and again each time `qa` moves while it is open, the agent merges the latest `qa` into its
+    branch (a merge commit, never a rebase or force-push), runs `pnpm verify` and `pnpm build`, and
+    pushes. The owner merges one pull request at a time, only after its checks pass on that latest
+    `qa`. GitHub can't enforce this on a free private repo, so it rests on this rule (owner decision,
+    2026-11-26, after two green pull requests broke `qa` together).
 
 ## Commands
 
