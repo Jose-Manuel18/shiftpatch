@@ -147,7 +147,8 @@ Batch everything into ONE list for the owner, with one line each on what it is f
 ## How we work
 
 - Definition of done: `pnpm verify` is green before a step is reported as finished. Paste the real
-  command output in the report, not a summary of it.
+  command output only when the report adds or changes tests. Otherwise one line saying it is green
+  is enough.
 - Tests first. Write the tests from the spec's examples before the code they check.
 - Run independent work in parallel with subagents. Each gets one narrow job and the list of files
   it may touch. Review their work before reporting it.
