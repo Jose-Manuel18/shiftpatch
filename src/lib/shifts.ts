@@ -1,6 +1,8 @@
-import { and, count, eq, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, ilike, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
 import { shifts, users } from "@/db/schema";
+import { orderFor, search, type Sort } from "./http";
+import { userIdsNamed } from "./users";
 
 /** The one shift shape every route returns (AGENTS.md rule 8). */
 const shiftShape = {
@@ -29,27 +31,54 @@ export async function findShift(id: string): Promise<Shift | undefined> {
   return row && toShift(row);
 }
 
+export const SHIFT_SORT_FIELDS = ["id", "date", "role", "agencyName", "status"] as const;
+
 type ShiftFilter = {
   agencyId?: string;
   status?: Shift["status"];
   claimedBy?: string;
+  /** Case-insensitive "contains" on the shift id, the role and the agency name (not the nurse's name). */
+  q?: string;
+  sort?: Sort<(typeof SHIFT_SORT_FIELDS)[number]>;
   limit?: number;
   offset?: number;
 };
 
+// Ids are "shift-<n>", so shorter-then-alphabetical is numeric order: shift-2 before shift-10.
+const idOrder = [sql`length(${shifts.id})`, shifts.id];
+const defaultOrder = [sql`length(${shifts.id})`, sql`${shifts.id}`];
+
 /**
- * Lists shifts in the order they were created (seed first, newest post last). With no `limit` it
- * returns every match, because the spec's `GET /api/shifts` "lists every shift" with no paging.
+ * Lists shifts in the order they were created (seed first, newest post last), or sorted when asked.
+ * With no `limit` it returns every match, because the spec's `GET /api/shifts` "lists every shift"
+ * with no paging. The one place that filters, searches, sorts and scopes shifts: the two spec lists
+ * and any later export call it.
  */
 export async function listShifts(filter: ShiftFilter = {}): Promise<{ shifts: Shift[]; total: number }> {
-  const conditions: SQL[] = [];
+  const conditions: (SQL | undefined)[] = [];
   if (filter.agencyId) conditions.push(eq(shifts.agencyId, filter.agencyId));
   if (filter.status) conditions.push(eq(shifts.status, filter.status));
   if (filter.claimedBy) conditions.push(eq(shifts.claimedBy, filter.claimedBy));
+  conditions.push(
+    search(filter.q, (like) => [
+      ilike(shifts.id, like),
+      ilike(shifts.role, like),
+      inArray(shifts.agencyId, userIdsNamed(like)),
+    ]),
+  );
   const where = and(...conditions);
 
-  // Ids are "shift-<n>", so shorter-then-alphabetical is numeric order: shift-2 before shift-10.
-  const query = selectShifts().where(where).orderBy(sql`length(${shifts.id})`, shifts.id).$dynamic();
+  const query = selectShifts()
+    .where(where)
+    .orderBy(
+      ...orderFor(
+        filter.sort,
+        { id: idOrder, date: [shifts.date, shifts.startTime], role: [shifts.role], agencyName: [users.name], status: [sql`${shifts.status}::text`] },
+        idOrder,
+        defaultOrder,
+      ),
+    )
+    .$dynamic();
   if (filter.limit) query.limit(filter.limit);
   if (filter.offset) query.offset(filter.offset);
 

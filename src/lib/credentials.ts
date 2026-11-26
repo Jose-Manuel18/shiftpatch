@@ -1,6 +1,8 @@
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, sql, type SQL } from "drizzle-orm";
 import { db, type Db } from "@/db/client";
 import { credentials, users } from "@/db/schema";
+import { orderFor, search, type Sort } from "./http";
+import { userIdsNamed } from "./users";
 
 // ponytail: "today" is the server's UTC date. The spec says no time zone conversion; use the
 // facility's zone here if a day boundary ever needs to be exact.
@@ -41,3 +43,56 @@ export const credentialShape = {
 
 export const selectCredentials = (executor: Pick<Db, "select"> = db) =>
   executor.select(credentialShape).from(credentials).innerJoin(users, eq(users.id, credentials.nurseId));
+
+export const CREDENTIAL_SORT_FIELDS = ["createdAt", "expiresOn", "nurseName", "status"] as const;
+
+type CredentialFilter = {
+  /** Scope: only this nurse's credentials. */
+  nurseId?: string;
+  status?: (typeof credentials.$inferSelect)["status"];
+  /** Case-insensitive "contains" on the nurse's name, the nurse's id and the file name. */
+  q?: string;
+  sort?: Sort<(typeof CREDENTIAL_SORT_FIELDS)[number]>;
+  limit?: number;
+  offset?: number;
+};
+
+// Ids are "cred-<n>", so shorter-then-alphabetical is numeric order.
+const idOrder = [sql`length(${credentials.id})`, credentials.id];
+
+/** The one place that filters, searches, sorts and scopes credentials (the list, and any later export). Newest first by default. */
+export async function listCredentials(filter: CredentialFilter = {}) {
+  const conditions: (SQL | undefined)[] = [];
+  if (filter.nurseId) conditions.push(eq(credentials.nurseId, filter.nurseId));
+  if (filter.status) conditions.push(eq(credentials.status, filter.status));
+  conditions.push(
+    search(filter.q, (like) => [
+      ilike(credentials.fileName, like),
+      ilike(credentials.nurseId, like),
+      inArray(credentials.nurseId, userIdsNamed(like)),
+    ]),
+  );
+  const where = and(...conditions);
+
+  const query = selectCredentials()
+    .where(where)
+    .orderBy(
+      ...orderFor(
+        filter.sort,
+        {
+          createdAt: [credentials.createdAt],
+          expiresOn: [credentials.expiresOn],
+          nurseName: [users.name],
+          status: [sql`${credentials.status}::text`],
+        },
+        idOrder,
+        [desc(credentials.createdAt), sql`length(${credentials.id}) desc`, desc(credentials.id)],
+      ),
+    )
+    .$dynamic();
+  if (filter.limit) query.limit(filter.limit);
+  if (filter.offset) query.offset(filter.offset);
+
+  const [credentialRows, [{ total }]] = await Promise.all([query, db.select({ total: count() }).from(credentials).where(where)]);
+  return { credentials: credentialRows, total };
+}

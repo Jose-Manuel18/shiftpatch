@@ -116,8 +116,9 @@ examples depend on them, so "fixing" them fails the automated checks.
 The spec defines none of these. `README.md` lists every route and its parameters.
 
 36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations.
-37. Filters and paging (`status`, `claimedBy`, `limit`, `offset`, total in `X-Total-Count`) are
-    optional. With no parameters the two spec lists answer exactly as the spec shows.
+37. Filters, search, sort and paging (`status`, `claimedBy`, `q`, `sort`, `limit`, `offset`, total in
+    `X-Total-Count`) are optional. With no parameters, or an empty `q` or `sort`, the two spec lists
+    answer exactly as the spec shows.
 38. Any signed-in role can list all shifts. The admin can read any agency's list.
 39. Shifts are listed in creation order. New ids continue the seed: `shift-4`, `shift-5`.
 40. A shift's `role` is any short name. The spec's data uses RN and LPN and lists no allowed values.

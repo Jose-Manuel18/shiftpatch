@@ -23,13 +23,18 @@ export const cancelReason = pgEnum("cancel_reason", ["no-show", "advance"]);
 export const credentialStatus = pgEnum("credential_status", ["pending", "approved", "rejected"]);
 
 /** Nurses, agencies and the admin all log in, so they share one table. An agency's `name` is the agency name. */
-export const users = pgTable("users", {
-  id: text().primaryKey(),
-  email: text().notNull().unique(),
-  name: text().notNull(),
-  role: userRole().notNull(),
-  passwordHash: text("password_hash").notNull(),
-});
+export const users = pgTable(
+  "users",
+  {
+    id: text().primaryKey(),
+    email: text().notNull().unique(),
+    name: text().notNull(),
+    role: userRole().notNull(),
+    passwordHash: text("password_hash").notNull(),
+  },
+  // Trigram indexes (migration 0002) let the search lists (`q`) find part of a name without reading every row.
+  (t) => [index("users_name_trgm_idx").using("gin", t.name.op("gin_trgm_ops"))],
+);
 
 export const shiftIdSeq = pgSequence("shift_id_seq");
 export const credentialIdSeq = pgSequence("credential_id_seq");
@@ -56,6 +61,8 @@ export const shifts = pgTable(
     index("shifts_agency_idx").on(t.agencyId, t.date),
     index("shifts_status_date_idx").on(t.status, t.date),
     index("shifts_claimed_by_idx").on(t.claimedBy),
+    index("shifts_role_trgm_idx").using("gin", t.role.op("gin_trgm_ops")),
+    index("shifts_id_trgm_idx").using("gin", t.id.op("gin_trgm_ops")),
   ],
 );
 
@@ -77,6 +84,7 @@ export const credentials = pgTable(
   (t) => [
     index("credentials_nurse_idx").on(t.nurseId, t.status, t.expiresOn),
     index("credentials_status_idx").on(t.status, t.createdAt),
+    index("credentials_file_name_trgm_idx").using("gin", t.fileName.op("gin_trgm_ops")),
   ],
 );
 
@@ -108,5 +116,10 @@ export const auditLog = pgTable(
     target: text(),
     detail: jsonb().$type<Record<string, unknown>>(),
   },
-  (t) => [index("audit_log_created_idx").on(t.createdAt), index("audit_log_actor_idx").on(t.actorId, t.createdAt)],
+  (t) => [
+    index("audit_log_created_idx").on(t.createdAt),
+    index("audit_log_actor_idx").on(t.actorId, t.createdAt),
+    index("audit_log_action_trgm_idx").using("gin", t.action.op("gin_trgm_ops")),
+    index("audit_log_target_trgm_idx").using("gin", t.target.op("gin_trgm_ops")),
+  ],
 );

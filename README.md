@@ -59,9 +59,10 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | Path | What |
 |---|---|
 | `src/app/api/` | One folder per route |
-| `src/lib/` | Shared helpers: errors and paging (`http`), tokens and roles (`auth`), audit rows (`audit`) |
+| `src/lib/` | Shared helpers: errors, paging, search and sort (`http`), tokens and roles (`auth`), audit rows (`audit`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit`, `timesheets`, `cancellations`) |
 | `src/db/schema.ts` | Tables. `drizzle/` holds the SQL migrations |
 | `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
+| `drizzle/0002_search_indexes.sql` | `pg_trgm` and the trigram indexes behind search (`q`) |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
 
 ## API
@@ -94,6 +95,28 @@ Every route except login needs `Authorization: Bearer <token>`. Every error is `
 Our lists take `limit` (1 to 100, default 50) and `offset`, and return the full count in the
 `X-Total-Count` header. The two spec shift lists take the same parameters plus `status` (and
 `claimedBy` on `GET /api/shifts`), but return every shift when no `limit` is given, as the spec asks.
+
+#### Search and sort
+
+Every list above also takes two optional parameters. Both are checked: a bad one is a 400.
+
+- `q`: text to look for. It matches part of a word, in any case, and `%` and `_` count as plain
+  characters. Spaces around it are ignored, an empty `q` means no search, and the most is 100
+  characters. It only searches rows the caller may already see. `X-Total-Count` counts only the matches.
+- `sort`: one field, ascending as `field` or descending as `-field` (for example `sort=-date`). Rows
+  that sort the same keep a fixed order, so paging never repeats or skips a row. An empty `sort`
+  means the default order. A bad one answers `{ "error": "sort: must be one of ..." }`.
+
+| List | `q` looks in | `sort` values | Default order |
+|---|---|---|---|
+| `GET /api/shifts`, `GET /api/agencies/:agencyId/shifts` | shift id, role, agency name (not the nurse's name) | `id`, `date`, `role`, `agencyName`, `status` | Creation order |
+| `GET /api/credentials` | nurse name, nurse id, file name | `createdAt`, `expiresOn`, `nurseName`, `status` | Newest first |
+| `GET /api/audit-log` | actor name, action, target (not `detail`) | `createdAt`, `action`, `actorName` | Newest first |
+| `GET /api/timesheets` | shift id, role, nurse name, agency name | `date`, `hours`, `nurseName`, `agencyName` | Date, then start time |
+| `GET /api/cancellations` | shift id, previous nurse's name | `createdAt`, `shiftId`, `reason` | Newest first |
+
+`status` and `reason` sort alphabetically. Sorting by `date` on timesheets and shifts also orders by
+start time. Search and sort need the `pg_trgm` extension (migration 0002 creates it).
 
 Status codes beyond the spec: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id,
 409 for a shift that is no longer open, overlaps one the nurse holds, or is not claimed.
