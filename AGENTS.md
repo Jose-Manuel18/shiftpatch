@@ -15,6 +15,8 @@ unedited as part of the trial.
 - `docs/ShiftPatch-Technical-Spec.md` is the spec we were given: seed data, six
   routes with exact formats, 15 test IDs. Automated checks run against it. If
   this file and the spec disagree, the spec wins. Stop and say so.
+- `TASKS.md` lists everything still to do, one task per thread or subagent. Take work from there
+  and tick it when it is done.
 - `PENDING.md` holds the questions we sent to the recruiter that are not
   answered yet, and the fallback we build meanwhile. Read it before touching
   cancel, the admin status badge, or seed data handling. The project is not done
@@ -134,6 +136,8 @@ The spec defines none of these. `README.md` lists every route and its parameters
 - `pnpm db:migrate`: apply the SQL migrations in `drizzle/`. Also runs on every deploy.
 - `pnpm db:seed`: WIPES the database and loads the spec's sample data. Local `.env.local` points at
   the live database, so this resets the live app. Never run it without the owner's OK.
+- `pnpm transcripts`: copy every AI session about this project into `../shiftpatch-transcripts`,
+  with an index. Start new threads inside this project so their sessions are found.
 - `pnpm db:generate`: create a migration after changing `src/db/schema.ts`.
 - Tests run on an in-memory Postgres (`tests/setup.ts`) and never touch the real database.
 

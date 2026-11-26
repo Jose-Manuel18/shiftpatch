@@ -13,7 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/db.mts migrate",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/db.mts seed",
-    "smoke": "tsx scripts/smoke.mts"
+    "smoke": "tsx scripts/smoke.mts",
+    "transcripts": "tsx scripts/transcripts.mts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
