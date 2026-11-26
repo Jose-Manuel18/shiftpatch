@@ -1,0 +1,85 @@
+import { audit } from "./audit";
+import { today } from "./credentials";
+
+/** UTF-8 byte-order mark. Without it Excel reads the file as ANSI and garbles accented names. */
+export const BYTE_ORDER_MARK = "﻿";
+
+/** How many rows one database round trip fetches while a file streams out. */
+export const CSV_BATCH_SIZE = 1000;
+
+// A cell that starts with one of these is run as a formula by Excel, Sheets and LibreOffice (OWASP "CSV injection").
+const FORMULA_START = /^[=+\-@\t\r]/;
+const NEEDS_QUOTES = /[",\r\n]/;
+
+/**
+ * One cell as RFC 4180 text. `null` is an empty cell, numbers are written as they are, dates as ISO text and
+ * objects as JSON text. Text that a spreadsheet would run as a formula gets a `'` in front.
+ */
+export function csvCell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "number" || typeof value === "bigint") return String(value);
+  let text = value instanceof Date ? value.toISOString() : typeof value === "object" ? JSON.stringify(value) : String(value);
+  if (FORMULA_START.test(text)) text = `'${text}`;
+  return NEEDS_QUOTES.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+const csvLine = (cells: readonly unknown[]) => cells.map(csvCell).join(",") + "\r\n";
+
+type Batch<Row> = { rows: Row[]; total: number };
+
+type Download<Row> = {
+  /** `audit-log` gives `audit-log-2026-11-26.csv`. */
+  name: string;
+  /** The columns, in order. Each is a field of the list's own row, so file and list can never drift apart. */
+  columns: readonly (keyof Row & string)[];
+  /** The first batch, with the full count. Fetched before the answer starts, so a bad query is still a JSON error. */
+  first: Batch<Row>;
+  /** The rows after `offset`, in the list's order. */
+  next: (offset: number) => Promise<Row[]>;
+  /** Runs once, after the last row has been written. A failure here fails the download. */
+  done: (rows: number) => Promise<void>;
+};
+
+/**
+ * Streams every row as a CSV file, one batch at a time, so a log with years of history never sits in memory.
+ * If a later batch fails the stream errors, so a half file never looks complete.
+ */
+export function csvResponse<Row extends Record<string, unknown>>({ name, columns, first, next, done }: Download<Row>): Response {
+  const encoder = new TextEncoder();
+  let sent = 0;
+  let started = false;
+
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const rows = started ? await next(sent) : first.rows;
+        let chunk = started ? "" : BYTE_ORDER_MARK + csvLine(columns);
+        started = true;
+        for (const row of rows) chunk += csvLine(columns.map((column) => row[column]));
+        sent += rows.length;
+        controller.enqueue(encoder.encode(chunk));
+        if (rows.length === 0 || sent >= first.total) {
+          await done(sent);
+          controller.close();
+        }
+      } catch (error) {
+        console.error(error);
+        controller.error(error);
+      }
+    },
+  });
+
+  return new Response(body, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${name}-${today()}.csv"`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Total-Count": String(first.total),
+    },
+  });
+}
+
+/** Writes the one `ok` audit row for a finished export: who, which filters, how many rows. */
+export const auditExport = (actorId: string, action: string, filters: Record<string, unknown>) => (rows: number) =>
+  audit({ actorId, action, outcome: "ok", detail: { filters, rows } });

@@ -59,7 +59,7 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | Path | What |
 |---|---|
 | `src/app/api/` | One folder per route |
-| `src/lib/` | Shared helpers: errors, paging, search and sort (`http`), tokens and roles (`auth`), audit rows (`audit`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit`, `timesheets`, `cancellations`) |
+| `src/lib/` | Shared helpers: errors, paging, search and sort (`http`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit`, `timesheets`, `cancellations`) |
 | `src/db/schema.ts` | Tables. `drizzle/` holds the SQL migrations |
 | `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
 | `drizzle/0002_search_indexes.sql` | `pg_trgm` and the trigram indexes behind search (`q`) |
@@ -90,7 +90,9 @@ Every route except login needs `Authorization: Bearer <token>`. Every error is `
 | `POST /api/credentials/:id/review` | admin | Body `{ decision: "approved" \| "rejected" }` |
 | `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 for an unknown id |
 | `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token |
+| `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters, `q` and `sort` as the list |
 | `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours` |
+| `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export") |
 | `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId`, `reason` |
 | `GET /api/shifts/counts` | any role | `{ counts: { open, filled, cancelled }, total }` across every agency |
 | `GET /api/agencies/:agencyId/shifts/counts` | that agency, admin | `{ agencyId, counts: { open, filled, cancelled }, total }` |
@@ -127,3 +129,28 @@ start time. Search and sort need the `pg_trgm` extension (migration 0002 creates
 Status codes beyond the spec: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id
 (a nurse asking for a credential file that is not theirs gets 403, not 404),
 409 for a shift that is no longer open, overlaps one the nurse holds, or is not claimed.
+
+#### CSV export
+
+`GET /api/audit-log/export` and `GET /api/timesheets/export` take the same filters, `q` and `sort` as
+their lists and run the same code, so a file always matches what the list shows. `limit` and
+`offset` are ignored: the file has every matching row, with no cap, and `X-Total-Count` has the
+count. Bad input is a normal JSON error. The answer is `text/csv; charset=utf-8` with
+`Content-Disposition: attachment; filename="audit-log-YYYY-MM-DD.csv"` (or `timesheets-...`),
+`Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
+
+- Columns are the list's fields, in order. Audit log: `id,createdAt,actorId,actorName,action,outcome,target,detail`
+  (`createdAt` as ISO text, `detail` as JSON text). Timesheets:
+  `shiftId,date,startTime,endTime,hours,role,nurseId,nurseName,agencyId,agencyName`.
+- RFC 4180: fields with a comma, quote or line break are quoted, quotes are doubled, lines end in
+  CRLF, and an empty value (`null`) is an empty cell. The file starts with a UTF-8 byte-order mark,
+  so Excel shows accented names.
+- Text starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a `'` in front, so a
+  spreadsheet never runs it as a formula (OWASP "CSV injection"). Numbers (`id`, `hours`) are left alone.
+- The body streams in batches of 1,000 rows. If the database fails part way, the stream errors, so a
+  half file never looks complete. Rows written during a long export can shift between batches
+  (paging by `limit` and `offset`); keyset paging could replace that later.
+- Each finished export writes one `ok` audit row (`audit-log.export` or `timesheets.export`) with
+  `detail: { filters, rows }`. Refusals are logged like any other.
+- The routes need the `Authorization` header, so a browser downloads the file with `fetch` and saves
+  the blob until cookie sign-in (B7) exists.

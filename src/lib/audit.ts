@@ -1,7 +1,8 @@
 import { and, count, desc, eq, ilike, inArray, type SQL } from "drizzle-orm";
 import { db, type Db } from "@/db/client";
 import { auditLog, users } from "@/db/schema";
-import { orderFor, search, type Sort } from "./http";
+import { z } from "zod";
+import { orderFor, pageQuery, search, searchQuery, sortQuery, type Sort } from "./http";
 import { userIdsNamed } from "./users";
 
 type Entry = Pick<typeof auditLog.$inferInsert, "actorId" | "action" | "outcome" | "target" | "detail">;
@@ -13,6 +14,15 @@ export async function audit(entry: Entry, executor: Pick<Db, "insert"> = db): Pr
 
 export const AUDIT_SORT_FIELDS = ["createdAt", "action", "actorName"] as const;
 
+/** The query string of the audit log list and of its CSV export, so both read the same filters, `q` and `sort`. */
+export const auditQuery = z.object({
+  ...pageQuery,
+  ...searchQuery,
+  ...sortQuery(AUDIT_SORT_FIELDS),
+  actorId: z.string().optional(),
+  outcome: z.enum(["ok", "denied"]).optional(),
+});
+
 type AuditFilter = {
   actorId?: string;
   outcome?: "ok" | "denied";
@@ -21,9 +31,11 @@ type AuditFilter = {
   sort?: Sort<(typeof AUDIT_SORT_FIELDS)[number]>;
   limit?: number;
   offset?: number;
+  /** Set to false to skip the count query (the export asks for it once, then pages without it). */
+  countTotal?: boolean;
 };
 
-/** The one place that filters, searches and sorts the audit log (the list, and any later export). Newest first by default. */
+/** The one place that filters, searches and sorts the audit log (the list and the CSV export). Newest first by default. */
 export async function listAuditLog(filter: AuditFilter = {}) {
   const conditions: (SQL | undefined)[] = [];
   if (filter.actorId) conditions.push(eq(auditLog.actorId, filter.actorId));
@@ -63,6 +75,7 @@ export async function listAuditLog(filter: AuditFilter = {}) {
   if (filter.limit) query.limit(filter.limit);
   if (filter.offset) query.offset(filter.offset);
 
+  if (filter.countTotal === false) return { entries: await query, total: 0 };
   const [entries, [{ total }]] = await Promise.all([query, db.select({ total: count() }).from(auditLog).where(where)]);
   return { entries, total };
 }
