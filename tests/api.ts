@@ -18,7 +18,10 @@ type Options<Params> = {
   as?: SeedUser;
   /** Seed user to sign the session cookie for, or `{ raw }` for a cookie value written by hand. Sent in the `Cookie` header. */
   cookie?: SeedUser | { raw: string };
-  /** Extra request headers, such as `Origin` or `X-Auth-Mode`. */
+  /**
+   * Extra request headers, such as `Origin`, `X-Auth-Mode` or `x-real-ip` (where the call came from). Set last, so
+   * they can also replace the `Authorization` or `Cookie` header built from `as` and `cookie`.
+   */
   headers?: Record<string, string>;
   /** Sent as JSON. */
   body?: unknown;
@@ -26,8 +29,6 @@ type Options<Params> = {
   form?: FormData;
   /** Dynamic route params, for example `{ id: "shift-1" }`. */
   params?: Params;
-  /** Extra request headers, for example `{ "x-real-ip": "203.0.113.7" }` to say where the call came from. */
-  headers?: Record<string, string>;
 };
 
 /** Calls a route handler directly, the way Next.js would, and returns the raw Response. */
@@ -37,7 +38,7 @@ export async function call<Params = Record<string, never>>(
   path: string,
   options: Options<Params> = {},
 ): Promise<Response> {
-  const headers = new Headers(options.headers);
+  const headers = new Headers();
   if (options.as) headers.set("authorization", `Bearer ${await signToken(USERS[options.as])}`);
   if (options.cookie) {
     const value = typeof options.cookie === "string" ? await signToken(USERS[options.cookie]) : options.cookie.raw;
