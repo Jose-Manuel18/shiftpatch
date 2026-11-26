@@ -59,9 +59,19 @@ export const shifts = pgTable(
   },
   (t) => [
     check("shifts_filled_has_nurse", sql`(${t.status} = 'filled') = (${t.claimedBy} is not null)`),
-    index("shifts_agency_idx").on(t.agencyId, t.date),
     index("shifts_status_date_idx").on(t.status, t.date),
     index("shifts_claimed_by_idx").on(t.claimedBy),
+    // B5: the lists page in creation order, `length(id), id` ("shift-2" before "shift-10"), so Postgres can
+    // read one page from the index instead of sorting every shift. Plain, then per agency and per status.
+    index("shifts_order_idx").on(sql`length(${t.id})`, t.id),
+    index("shifts_agency_order_idx").on(t.agencyId, sql`length(${t.id})`, t.id),
+    index("shifts_agency_status_order_idx").on(t.agencyId, t.status, sql`length(${t.id})`, t.id),
+    // `sort=date` on the shift lists, and the timesheet list (filled shifts only).
+    index("shifts_date_order_idx").on(t.date, t.startTime, sql`length(${t.id})`, t.id),
+    index("shifts_agency_date_order_idx").on(t.agencyId, t.date, t.startTime, sql`length(${t.id})`, t.id),
+    index("shifts_filled_date_order_idx")
+      .on(t.date, t.startTime, sql`length(${t.id})`, t.id)
+      .where(sql`${t.status} = 'filled'`),
     index("shifts_role_trgm_idx").using("gin", t.role.op("gin_trgm_ops")),
     index("shifts_id_trgm_idx").using("gin", t.id.op("gin_trgm_ops")),
   ],
@@ -84,6 +94,9 @@ export const credentials = pgTable(
   },
   (t) => [
     index("credentials_nurse_idx").on(t.nurseId, t.status, t.expiresOn),
+    // B5: newest first is `created_at, length(id), id` read backwards. Plain, and per nurse.
+    index("credentials_created_idx").on(t.createdAt, sql`length(${t.id})`, t.id),
+    index("credentials_nurse_created_idx").on(t.nurseId, t.createdAt, sql`length(${t.id})`, t.id),
     index("credentials_status_idx").on(t.status, t.createdAt),
     index("credentials_file_name_trgm_idx").using("gin", t.fileName.op("gin_trgm_ops")),
   ],
@@ -101,7 +114,9 @@ export const cancellations = pgTable(
   },
   (t) => [
     index("cancellations_shift_idx").on(t.shiftId, t.createdAt),
-    index("cancellations_nurse_idx").on(t.previousNurseId, t.createdAt),
+    index("cancellations_nurse_idx").on(t.previousNurseId, t.createdAt, t.id),
+    // B5: newest first is `created_at, id` read backwards.
+    index("cancellations_created_idx").on(t.createdAt, t.id),
   ],
 );
 
@@ -118,8 +133,12 @@ export const auditLog = pgTable(
     detail: jsonb().$type<Record<string, unknown>>(),
   },
   (t) => [
-    index("audit_log_created_idx").on(t.createdAt),
-    index("audit_log_actor_idx").on(t.actorId, t.createdAt),
+    // B5: newest first is `created_at, id` read backwards. These replace the old (created_at) and
+    // (actor_id, created_at) indexes, which were their prefixes.
+    index("audit_log_created_idx").on(t.createdAt, t.id),
+    index("audit_log_actor_idx").on(t.actorId, t.createdAt, t.id),
+    // The CSV export reads `outcome=denied` in batches of 1,000 down the whole log; without this it walks every row to find each batch.
+    index("audit_log_outcome_idx").on(t.outcome, t.createdAt, t.id),
     index("audit_log_action_trgm_idx").using("gin", t.action.op("gin_trgm_ops")),
     index("audit_log_target_trgm_idx").using("gin", t.target.op("gin_trgm_ops")),
   ],
