@@ -1,10 +1,15 @@
-// Runs the spec's own examples against a running app. Usage: pnpm smoke https://<host>
+// Runs the spec's own examples against a running app. Usage: pnpm smoke <base url> [--production]
 // It CHANGES data (claims, cancels, posts, uploads) and expects the untouched seed data,
-// so run `pnpm db:seed` before and after.
+// so run `pnpm db:seed` before and after. Only local addresses run without --production (scripts/guard.ts).
 import assert from "node:assert/strict";
+import { smokeTargetError } from "./guard";
 
-const base = process.argv[2]?.replace(/\/$/, "");
-if (!base) throw new Error("Usage: pnpm smoke <base url>");
+const target = smokeTargetError(process.argv.slice(2));
+if ("error" in target) {
+  console.error(target.error);
+  process.exit(1);
+}
+const { base } = target;
 
 type Answer = { status: number; body: unknown };
 

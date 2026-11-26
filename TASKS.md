@@ -31,8 +31,10 @@ sign-in does not work.
 
 ## Infrastructure
 
-- [ ] **I1. A second database for QA and local work.** Today production, the QA site and local
-  machines share one database, so a local `pnpm db:seed` or `pnpm smoke` hits the live app.
+- [x] **I1. A second database for QA and local work.** Done 2026-11-26: Neon branch `dev`, given
+  to local machines through Vercel's Development environment (`vercel env pull`). `db:seed` refuses
+  production and `smoke` refuses remote addresses unless given `--production`. Pointing the QA site
+  at `dev` is I2.
   Depends on: nothing.
 - [ ] **I2. A working QA site.** Give the QA site (the `qa` branch on Vercel) its own token secret
   and the database from I1, loaded with the seed. Then turn migrations back on for QA builds: today
@@ -98,8 +100,10 @@ sign-in does not work.
   Depends on: F1, and every stretch task that will ship.
 - [ ] **X3. Last read of `README.md`, `PENDING.md` and `ESCALATION.md`** so they match what shipped.
   Depends on: every Backend, Infrastructure and Frontend task that will ship.
-- [ ] **X4. Final live check.** `pnpm db:seed`, `pnpm smoke <url>`, `pnpm db:seed` again, then do
-  not touch the live app (`PENDING.md` item 1).
+- [ ] **X4. Final live check.** With the production database address in `DATABASE_URL` (Neon
+  branch `main`; `vercel env pull` no longer gives it): `pnpm db:seed --production`,
+  `pnpm smoke <url> --production`, `pnpm db:seed --production` again, then do not touch the live
+  app (`PENDING.md` item 1).
   Depends on: X3, and everything merged into `main`.
 - [ ] **X5. Transcripts.** Run `pnpm transcripts` one last time, read its `INDEX.md`, and search the
   folder for any private word before sending it. Tell the recruiter that private details are

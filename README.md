@@ -19,7 +19,18 @@ vercel env pull .env.local   # or copy .env.example and fill it in
 pnpm db:migrate              # create the tables
 pnpm db:seed                 # WIPES the database and loads the spec's sample data
 pnpm dev
+pnpm smoke http://localhost:3000   # replays the spec's examples; changes data, so seed again after
 ```
+
+There are two databases, both branches of one Neon project:
+
+| Neon branch | Used by | How it gets there |
+|---|---|---|
+| `main` | Production and preview deploys | Vercel's Neon integration |
+| `dev` | Local machines | `vercel env pull .env.local` (Vercel's Development environment) |
+
+`pnpm db:seed` refuses the production database and `pnpm smoke` refuses any address but
+`localhost`. Both take `--production` for the live app (see `AGENTS.md`, How we work).
 
 `pnpm verify` runs the type check, lint and tests. Tests use an in-memory Postgres, so they need no
 database and never touch the real one.
