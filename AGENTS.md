@@ -159,6 +159,8 @@ The spec defines none of these. `README.md` lists every route and its parameters
 ## Commands
 
 - `pnpm verify`: type check, lint and tests. Run it before saying anything is done.
+- `pnpm build`: the production build. CI runs it as its own job. Run it too when a change moves imports
+  between files in `src/lib/`: a circular import passes the tests but breaks the build.
 - `pnpm security`: dependency audit, Semgrep static scan (OWASP Top 10 and more) and gitleaks over
   the git history. Needs Docker. CI runs the same three as separate jobs. A false positive gets a
   narrow `nosemgrep` comment with its reason, never a blanket ignore.
