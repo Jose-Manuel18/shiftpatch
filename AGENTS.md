@@ -155,9 +155,17 @@ The spec defines none of these. `README.md` lists every route and its parameters
 - `pnpm security`: dependency audit, Semgrep static scan (OWASP Top 10 and more) and gitleaks over
   the git history. Needs Docker. CI runs the same three as separate jobs. A false positive gets a
   narrow `nosemgrep` comment with its reason, never a blanket ignore.
-- `pnpm db:migrate`: apply the SQL migrations in `drizzle/`. Also runs on every production deploy.
-- `pnpm db:seed`: WIPES the database and loads the spec's sample data. Local `.env.local` points at
-  the live database, so this resets the live app. Never run it without the owner's OK.
+- `pnpm db:migrate`: apply the SQL migrations in `drizzle/`. Also runs on every production deploy
+  and every QA deploy. Other preview builds run `pnpm db:check` instead, and any preview build that
+  points at the production database fails.
+- `pnpm db:seed`: WIPES the database and loads the spec's sample data. Local `.env.local`
+  (`vercel env pull .env.local`) points at the Neon branch `dev`, which the QA site also uses, so
+  this resets `dev` and the QA site, never the live app. It
+  refuses the production database (Neon branch `main`) unless you pass `--production`, and that
+  needs the owner's OK.
+- `pnpm smoke <url>`: replays the spec's examples against a running app and changes its data. It
+  runs on `localhost` only, unless you pass `--production`. Previews sit behind Vercel's sign-in, so
+  it cannot reach the QA site.
 - `pnpm transcripts`: copy every AI session about this project into `../shiftpatch-transcripts`,
   with an index. The owner's private details are replaced with `[REDACTED: ...]` markers, using
   rules kept outside the repo. Start new threads inside this project so their sessions are found.
@@ -180,5 +188,7 @@ Batch everything into ONE list for the owner, with one line each on what it is f
 - Run independent work in parallel with subagents. Each gets one narrow job and the list of files
   it may touch. Review their work before reporting it.
 - A merge into `qa` deploys the QA site. A merge into `main` deploys production. After a
-  production deploy, run `pnpm smoke <url>`: it replays the spec's examples against the live app. It changes
-  data, so it needs `pnpm db:seed` before and after.
+  production deploy, run `pnpm smoke <url> --production`: it replays the spec's examples against
+  the live app. It changes data, so it needs `pnpm db:seed --production` before and after, with the
+  production database address in `DATABASE_URL` (`vercel env pull` no longer gives it). Day to day,
+  check changes with `pnpm dev` and `pnpm smoke http://localhost:3000` on the `dev` database.
