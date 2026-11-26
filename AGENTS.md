@@ -62,7 +62,8 @@ unedited as part of the trial.
     no secrets in git history.
 18. An `ESCALATION.md` (Problem, Root cause, Alternative solutions considered,
     Recommended solution, Impact/urgency) is committed the moment we hit a real
-    escalation. Never as a defensive habit.
+    escalation. Never as a defensive habit. Escalating means saying what we can't
+    build, why, and to whom. No reply comes during the trial, so nothing waits for one.
 
 ## B. Must stay allowed
 
