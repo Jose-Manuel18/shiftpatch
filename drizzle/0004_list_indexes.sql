@@ -2,6 +2,7 @@ DROP INDEX "shifts_agency_idx";--> statement-breakpoint
 DROP INDEX "audit_log_created_idx";--> statement-breakpoint
 DROP INDEX "audit_log_actor_idx";--> statement-breakpoint
 DROP INDEX "cancellations_nurse_idx";--> statement-breakpoint
+CREATE INDEX "audit_log_outcome_idx" ON "audit_log" USING btree ("outcome","created_at","id");--> statement-breakpoint
 CREATE INDEX "cancellations_created_idx" ON "cancellations" USING btree ("created_at","id");--> statement-breakpoint
 CREATE INDEX "credentials_created_idx" ON "credentials" USING btree ("created_at",length("id"),"id");--> statement-breakpoint
 CREATE INDEX "credentials_nurse_created_idx" ON "credentials" USING btree ("nurse_id","created_at",length("id"),"id");--> statement-breakpoint

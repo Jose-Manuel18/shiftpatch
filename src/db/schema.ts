@@ -137,6 +137,8 @@ export const auditLog = pgTable(
     // (actor_id, created_at) indexes, which were their prefixes.
     index("audit_log_created_idx").on(t.createdAt, t.id),
     index("audit_log_actor_idx").on(t.actorId, t.createdAt, t.id),
+    // The CSV export reads `outcome=denied` in batches of 1,000 down the whole log; without this it walks every row to find each batch.
+    index("audit_log_outcome_idx").on(t.outcome, t.createdAt, t.id),
     index("audit_log_action_trgm_idx").using("gin", t.action.op("gin_trgm_ops")),
     index("audit_log_target_trgm_idx").using("gin", t.target.op("gin_trgm_ops")),
   ],

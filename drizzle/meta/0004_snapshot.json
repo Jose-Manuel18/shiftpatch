@@ -1,5 +1,5 @@
 {
-  "id": "544ed62a-b3bd-47cf-a9b6-0037607b165f",
+  "id": "d43c5350-c63d-45ce-b20e-27d9699e60a2",
   "prevId": "8b8381df-1b47-4d66-bd1e-56afaf6a7e30",
   "version": "7",
   "dialect": "postgresql",
@@ -79,6 +79,33 @@
           "columns": [
             {
               "expression": "actor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "audit_log_outcome_idx": {
+          "name": "audit_log_outcome_idx",
+          "columns": [
+            {
+              "expression": "outcome",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
