@@ -115,7 +115,8 @@ examples depend on them, so "fixing" them fails the automated checks.
 
 The spec defines none of these. `README.md` lists every route and its parameters.
 
-36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations.
+36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
+    who am I (`GET /api/me`).
 37. Filters, search, sort and paging (`status`, `claimedBy`, `q`, `sort`, `limit`, `offset`, total in
     `X-Total-Count`) are optional. With no parameters, or an empty `q` or `sort`, the two spec lists
     answer exactly as the spec shows.
