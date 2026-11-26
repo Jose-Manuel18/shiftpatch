@@ -41,8 +41,9 @@ sign-in does not work.
   Neon integration covers Production only. QA builds migrate again (`vercel.json`); other preview
   builds skip migrations, and a preview build refuses to migrate production (`scripts/guard.ts`).
   Depends on: I1.
-- [ ] **I3. Security checks in CI.** A static scan with OWASP rules and a dependency audit, both
-  green. The reviewers run both on the repo.
+- [x] **I3. Security checks in CI.** Done 2026-11-26: CI jobs `audit` (`pnpm audit`), `semgrep`
+  (OWASP Top 10 and more) and `secrets` (gitleaks over the git history), all green. `pnpm security`
+  runs the same locally. Actions are pinned to commits.
   Depends on: nothing.
 - [ ] **I4. PostHog (stretch).** Privacy-safe setup only: no session replay, no names, emails or
   document data in events.

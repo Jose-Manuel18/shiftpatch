@@ -38,6 +38,17 @@ A local `pnpm db:seed` also resets the QA site.
 `pnpm verify` runs the type check, lint and tests. Tests use an in-memory Postgres, so they need no
 database and never touch the real one.
 
+`pnpm security` runs the three security checks CI also runs (needs Docker):
+
+| Check | Tool | Fails on |
+|---|---|---|
+| Dependency audit | `pnpm audit` | any advisory in production dependencies; high or critical in dev tools |
+| Static scan | Semgrep: `p/owasp-top-ten`, `p/typescript`, `p/nextjs`, `p/secrets`, `p/jwt`, `p/github-actions` | any finding |
+| Secrets in git history | gitleaks, every commit | any finding |
+
+`pnpm-workspace.yaml` forces a fixed `esbuild` under `drizzle-kit`'s old loader, which otherwise
+pulls a version with a known advisory.
+
 Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other preview builds run
 `pnpm db:check` instead. Any preview build that points at the production database stops there
 (`scripts/guard.ts`), so no preview ever runs on live data. Nothing runs
