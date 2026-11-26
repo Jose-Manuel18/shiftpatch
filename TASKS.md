@@ -53,8 +53,8 @@ sign-in does not work.
 
 ## Backend
 
-- [ ] **B1. "Who am I" route.** `GET /api/me` answers `{ id, name, role }` for the token. The
-  frontend needs it after a page reload. Done when: tested, listed in README.
+- [x] **B1. "Who am I" route.** Done 2026-11-26: `GET /api/me` answers `{ id, name, role }` from
+  the token alone, 401 for a missing, tampered or expired token, never cached. Listed in README.
   Depends on: nothing.
 - [ ] **B2. Counts route.** Shift counts per status, for the admin dashboard and each agency's own
   page. Computed in the database. Done when: tested with the seed (2 open, 1 filled), in README.
