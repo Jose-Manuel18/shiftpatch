@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { SignJWT } from "jose";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db/client";
 import { auditLog, cancellations, credentials } from "@/db/schema";
@@ -10,6 +11,8 @@ import { POST as review } from "@/app/api/credentials/[id]/review/route";
 import { GET as listCredentials, POST as upload } from "@/app/api/credentials/route";
 import { POST as claimShift } from "@/app/api/shifts/[id]/claim/route";
 import { DELETE as deleteShifts, POST as postShift } from "@/app/api/shifts/route";
+import { POST as login } from "@/app/api/auth/login/route";
+import { GET as me, POST as postMe } from "@/app/api/me/route";
 import { GET as listTimesheets } from "@/app/api/timesheets/route";
 
 const FILE_ERROR = { error: "File must be a PDF, JPG or PNG under 4 MB" };
@@ -343,5 +346,65 @@ describe("audit rows for bad input and unknown ids (signed in only)", () => {
     const id = "shift-2"; // nurse-1 already holds it
     expect((await callJson(claimShift, "POST", `/api/shifts/${id}/claim`, { as: "nurse-1", params: { id } })).status).toBe(409);
     expect(await rows()).toHaveLength(2);
+  });
+});
+
+describe("GET /api/me", () => {
+  const NOT_SIGNED_IN = { status: 401, body: { error: "Not signed in" } };
+  const withToken = (token: string) =>
+    me(new Request("http://test/api/me", { headers: { authorization: `Bearer ${token}` } }));
+
+  it.each([
+    ["nurse-1", { id: "nurse-1", name: "Maria Lopez", role: "nurse" }],
+    ["agency-a", { id: "agency-a", name: "Sunrise Health Staffing", role: "agency" }],
+    ["admin-1", { id: "admin-1", name: "Alex Kim", role: "admin" }],
+  ] as const)("answers %s with exactly { id, name, role }", async (as, user) => {
+    const response = await callJson(me, "GET", "/api/me", { as });
+    expect(response).toMatchObject({ status: 200 });
+    expect(response.body).toEqual(user);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("answers the same user that login returned, for the login token", async () => {
+    const { body } = await callJson(login, "POST", "/api/auth/login", {
+      body: { email: "maria.lopez@example.com", password: "Trial2026!" },
+    });
+    const { token, user } = body as { token: string; user: unknown };
+    const response = await withToken(token);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(user);
+  });
+
+  it("answers 401 with no token, a tampered token or an expired token", async () => {
+    expect(await callJson(me, "GET", "/api/me")).toMatchObject(NOT_SIGNED_IN);
+
+    const { body } = await callJson(login, "POST", "/api/auth/login", {
+      body: { email: "maria.lopez@example.com", password: "Trial2026!" },
+    });
+    const [header, , signature] = (body as { token: string }).token.split(".");
+    const forged = Buffer.from(JSON.stringify({ sub: "admin-1", name: "Alex Kim", role: "admin" })).toString("base64url");
+    const tampered = await withToken(`${header}.${forged}.${signature}`);
+    expect({ status: tampered.status, body: await tampered.json() }).toMatchObject(NOT_SIGNED_IN);
+
+    const expiredToken = await new SignJWT({ name: "Maria Lopez", role: "nurse" })
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject("nurse-1")
+      .setIssuedAt(Math.floor(Date.now() / 1000) - 13 * 3600)
+      .setExpirationTime(Math.floor(Date.now() / 1000) - 3600)
+      .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+    const expired = await withToken(expiredToken);
+    expect({ status: expired.status, body: await expired.json() }).toMatchObject(NOT_SIGNED_IN);
+  });
+
+  it("answers 405 to other methods", async () => {
+    const response = postMe();
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 405, body: { error: "Method not allowed" } });
+  });
+
+  it("writes no audit row, since it only reads", async () => {
+    const before = (await db.select().from(auditLog)).length;
+    await callJson(me, "GET", "/api/me", { as: "nurse-1" });
+    await callJson(me, "GET", "/api/me");
+    expect((await db.select().from(auditLog)).length).toBe(before);
   });
 });
