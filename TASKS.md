@@ -50,6 +50,10 @@ sign-in does not work.
   Depends on: F1.
 - [ ] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
   Depends on: F1. Also I4, if PostHog is built.
+- [x] **I6. Production build in CI.** Done 2026-11-26: a `build` job runs `pnpm build` on every pull
+  request. B4 passed CI but failed on Vercel: two files imported each other, and only the production
+  build loads them in the order that crashes. This job catches that before Vercel does.
+  Depends on: nothing.
 
 ## Backend
 
