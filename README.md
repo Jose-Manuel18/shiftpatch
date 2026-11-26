@@ -67,7 +67,8 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 
 ## API
 
-Every route except login needs `Authorization: Bearer <token>`. Every error is `{ "error": "<message>" }`.
+Every route except login needs `Authorization: Bearer <token>` (or the opt-in session cookie, see
+"Cookie sign-in"). Every error is `{ "error": "<message>" }`.
 
 ### Required by the spec
 
@@ -84,6 +85,7 @@ Every route except login needs `Authorization: Bearer <token>`. Every error is `
 
 | Route | Who | What |
 |---|---|---|
+| `POST /api/auth/logout` | any signed-in role | Signs a cookie session out: answers 204 with no body and expires the cookie (see "Cookie sign-in") |
 | `GET /api/me` | any role | Who the token belongs to, as `{ id, name, role }`. Never cached |
 | `POST /api/credentials` | nurse | Uploads a credential. Form fields `file` (PDF, JPG or PNG) and `expiresOn` (`YYYY-MM-DD`). Starts as `pending` |
 | `GET /api/credentials` | nurse (own), admin (all) | `{ credentials }`. Admin filters: `status`, `nurseId` |
@@ -103,6 +105,32 @@ In the counts, `cancelled` means open now and reopened by a cancel. Those shifts
 Our lists take `limit` (1 to 100, default 50) and `offset`, and return the full count in the
 `X-Total-Count` header. The two spec shift lists take the same parameters plus `status` (and
 `claimedBy` on `GET /api/shifts`), but return every shift when no `limit` is given, as the spec asks.
+
+#### Cookie sign-in
+
+The spec's flow does not change: `POST /api/auth/login` answers `{ token, user }` and every route
+takes `Authorization: Bearer <token>`. A script that logs in this way gets exactly that answer and no cookie.
+
+A browser can ask for a session cookie instead, so page scripts never hold the token:
+
+- **Opt in.** Send `X-Auth-Mode: cookie` with the login. The body is the same `{ token, user }` (the
+  frontend ignores the token). The answer also sets `__Host-shiftpatch_session=<token>` with
+  `HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=43200` (12 hours, like the token). It is opt-in so a
+  test client that keeps cookies never sends one by surprise. A failed login (401) sets no cookie and
+  answers exactly as before.
+- **The header wins.** If a request has an `Authorization` header, only the header counts. A bad header
+  with a good cookie is a 401; the cookie is never a fallback. The cookie is read only when there is no
+  `Authorization` header.
+- **Cross-site protection.** `SameSite=Strict` plus an `Origin` check. When the cookie signed the
+  request in and the method is `POST`, `PUT`, `PATCH` or `DELETE`, the `Origin` header must be the site's
+  own address. A missing or foreign one is a 403 `Forbidden` (and a denied audit row), checked right after
+  "signed in" and before the role. Header requests and `GET` requests are never affected.
+- **Logout.** `POST /api/auth/logout` needs a sign-in (header or cookie), answers 204 and expires the
+  cookie. It writes an `auth.logout` audit row. A header token cannot be revoked: it stays valid for its
+  12 hours.
+- **For the frontend.** Keep no token: log in with `X-Auth-Mode: cookie`, send `fetch` with
+  `credentials: "same-origin"`, and call `GET /api/me` after a reload to restore the session. The cookie
+  is `Secure`, so use `https` or `localhost` (Chrome treats it as secure; Safari does not on plain http).
 
 #### Search and sort
 
@@ -154,4 +182,4 @@ count. Bad input is a normal JSON error. The answer is `text/csv; charset=utf-8`
   `detail: { filters, rows }`. If the download fails or is stopped halfway, the row still records the
   rows already sent, with `complete: false`. Refusals are logged like any other.
 - The routes need the `Authorization` header, so a browser downloads the file with `fetch` and saves
-  the blob until cookie sign-in (B7) exists.
+  the blob. With the cookie (see "Cookie sign-in"), a plain download link also works for these `GET` routes.

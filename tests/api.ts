@@ -1,4 +1,4 @@
-import { signToken, type SessionUser } from "@/lib/auth";
+import { SESSION_COOKIE, signToken, type SessionUser } from "@/lib/auth";
 
 /** The seed users from docs/ShiftPatch-Technical-Spec.md, as the token would describe them. */
 const USERS = {
@@ -16,6 +16,10 @@ type Handler<Params> = (request: Request, context: { params: Promise<Params> }) 
 type Options<Params> = {
   /** Seed user to sign the Bearer token for. Leave out to call with no token. */
   as?: SeedUser;
+  /** Seed user to sign the session cookie for, or `{ raw }` for a cookie value written by hand. Sent in the `Cookie` header. */
+  cookie?: SeedUser | { raw: string };
+  /** Extra request headers, such as `Origin` or `X-Auth-Mode`. */
+  headers?: Record<string, string>;
   /** Sent as JSON. */
   body?: unknown;
   /** Sent as multipart form data (file uploads). */
@@ -33,6 +37,11 @@ export async function call<Params = Record<string, never>>(
 ): Promise<Response> {
   const headers = new Headers();
   if (options.as) headers.set("authorization", `Bearer ${await signToken(USERS[options.as])}`);
+  if (options.cookie) {
+    const value = typeof options.cookie === "string" ? await signToken(USERS[options.cookie]) : options.cookie.raw;
+    headers.set("cookie", `${SESSION_COOKIE}=${value}`);
+  }
+  for (const [name, value] of Object.entries(options.headers ?? {})) headers.set(name, value);
   let body: BodyInit | undefined = options.form;
   if (options.body !== undefined) {
     headers.set("content-type", "application/json");

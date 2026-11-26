@@ -17,9 +17,9 @@ sign-in does not work.
 
 ## Decisions (owner)
 
-- [ ] **D1. How the frontend keeps the login token.** Today the backend only accepts the token in
-  the `Authorization` header. The safer option is a cookie that page scripts cannot read, which
-  needs a backend change (B7).
+- [x] **D1. How the frontend keeps the login token.** Decided 2026-11-26: the HttpOnly cookie
+  (option B, opt-in). Today the backend only accepts the token in the `Authorization` header. The
+  safer option is a cookie that page scripts cannot read, which needs a backend change (B7).
   Depends on: nothing.
 - [ ] **D2. Limit login attempts or not.** It stops password guessing, but a tight limit could lock
   out the reviewers' own scripts.
@@ -81,8 +81,11 @@ sign-in does not work.
   Depends on: B3.
 - [ ] **B6. Login attempt limit.** Must be generous enough for scripted logins.
   Depends on: D2.
-- [ ] **B7. Cookie sign-in.** Login also sets the cookie, routes accept header or cookie, and cookie
-  requests are protected against cross-site calls. The spec's header flow stays as is.
+- [x] **B7. Cookie sign-in.** Done 2026-11-26: login sets the HttpOnly cookie
+  `__Host-shiftpatch_session` only when the request sends `X-Auth-Mode: cookie`. Routes accept the
+  header or the cookie (the header wins; a bad header is never rescued by the cookie). Cookie requests
+  that change data need a same-origin `Origin` (403 otherwise). New `POST /api/auth/logout` (204).
+  The spec's header flow is unchanged. Listed in README ("Cookie sign-in").
   Depends on: D1 (only if the decision is "cookie").
 - [ ] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
   the seed addresses (`example.com`, `.example`).
