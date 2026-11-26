@@ -1,9 +1,9 @@
-import { and, count, desc, eq, ilike, inArray, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { auditLog, users } from "@/db/schema";
-import { orderFor, pageQuery, search, searchQuery, sortQuery, type Sort } from "./http";
-import { userIdsNamed } from "./users";
+import { orderFor, pageQuery, searchQuery, sortQuery, type Sort } from "./http";
+import { search } from "./search";
 
 export const AUDIT_SORT_FIELDS = ["createdAt", "action", "actorName"] as const;
 
@@ -34,11 +34,12 @@ export async function listAuditLog(filter: AuditFilter = {}) {
   if (filter.actorId) conditions.push(eq(auditLog.actorId, filter.actorId));
   if (filter.outcome) conditions.push(eq(auditLog.outcome, filter.outcome));
   conditions.push(
-    search(filter.q, (like) => [
-      ilike(auditLog.action, like),
-      ilike(auditLog.target, like),
-      inArray(auditLog.actorId, userIdsNamed(like)),
-    ]),
+    search(filter.q, {
+      table: auditLog,
+      key: auditLog.id,
+      text: [auditLog.action, auditLog.target],
+      userNames: [auditLog.actorId],
+    }),
   );
   const where = and(...conditions);
 

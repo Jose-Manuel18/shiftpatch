@@ -35,24 +35,24 @@ import { recorder } from "./recorder";
  * `VOLUME_SCALE=10` multiplies every table by 10 (120,000 shifts, 500,000 audit rows). It is for a
  * person to run by hand and is never switched on in CI.
  *
- * What may read everything, and why (each case is named in the request list below):
+ * What may read more than a page, and why (each case is named in the request list below):
  *   (a) `full`: the spec's `GET /api/shifts` and `GET /api/agencies/:id/shifts` with no `limit`. The spec
  *       says they list every row, so they must read every matching row. Ceiling: 2 s.
  *   (b) The `count(*)` behind `X-Total-Count`, and the counts routes. They must touch every matching row.
  *       They are not plan-checked, but their time is part of the request's time.
- *   (c) `q` search through a trigram index: a bitmap scan reads only the rows the index says match.
- *       It is not counted, because it is the way to find a part of a word without reading the table.
  *   (d) `topN`: a `sort` on a column that has no index and cannot have one (a name from a joined table,
  *       an enum cast to text, `hours`). Postgres keeps only the best `limit` rows in a Top-N sort, so
  *       memory stays small, but it reads every matching row.
- *   Two known gaps are named, not hidden. They are measured and timed like everything else, but they may
- *   read a whole table, and their time ceiling grows with the volume. Indexes cannot close them, so they
- *   are follow-up B12 in TASKS.md. When B12 lands, delete `GAP_Q` and `GAP_AGENCY_SCOPE` here.
- *   (f) `q` search. The filter is an OR of ILIKEs and a sub-select on `users.name`, which Postgres cannot answer
- *       from the trigram indexes. With a search that matches little (or nothing), it walks the whole
- *       ordered index and filters. Searches that match often stop after one page and pass.
- *   (g) An agency's cancellations. A cancellation has no agency of its own, so the agency filter goes
- *       through `shifts`. Postgres reads the cancellations table, or walks it, to find them.
+ *   (e) `q` search (B12). The search finds the matching row ids field by field, each with its own index (a trigram
+ *       index, or the foreign key's index for a name), combines them with UNION and then reads those rows by primary
+ *       key. `X-Total-Count` has to touch every match anyway, so a `q` request may read about as many rows as
+ *       match: its budget is `10 x (offset + limit) + 1,000 + 4 x matches`, and its time ceiling grows by
+ *       `matches / 10,000`. `matches` is the rows `q` finds alone (plus the caller's scope), because the search finds
+ *       those first and the other filters only cut them down. A search that matches little gets the plain budget,
+ *       so a plan that walks the whole table for it fails, whatever its node types are. A trigram bitmap scan is
+ *       not counted, because it is the way to find part of a word without reading the table.
+ *   (f) One named exception, `KNOWN_SCOPED_Q` (B13): a search inside a small scope (an agency's shifts, a nurse's
+ *       credentials) for text that matches a large share of the table. It passes at the normal size.
  *   The CSV exports (B4) page through the same list functions, 1,000 rows at a time, so each of their batch queries
  *   gets the same check with its own limit and offset. An export is allowed to take longer (`export`): it
  *   sends every matching row, by design.
@@ -126,13 +126,16 @@ async function load() {
     from generate_series(1, ${CREDENTIALS}) i`));
   await run(sql`select setval('credential_id_seq', ${CREDENTIALS + 2})`);
 
-  await run(sql.raw(`insert into cancellations (shift_id, reason, previous_nurse_id, cancelled_by, created_at)
-    select 'shift-' || (4 + i % ${SHIFTS}),
+  // A cancellation carries its shift's agency, as the cancel route writes it.
+  await run(sql.raw(`insert into cancellations (shift_id, reason, previous_nurse_id, agency_id, cancelled_by, created_at)
+    select s.id,
       (array['no-show', 'advance'])[(i / 3) % 2 + 1]::cancel_reason,
       case when i % 10 = 0 then 'nurse-1' when i % 10 = 1 then 'nurse-2' else 'vol-nurse-' || (3 + i % ${NURSES - 2}) end,
+      s.agency_id,
       'admin-1',
       timestamptz '2026-08-01 00:00:00+00' + i * interval '30 minutes'
-    from generate_series(1, ${CANCELLATIONS}) i`));
+    from generate_series(1, ${CANCELLATIONS}) i
+    join shifts s on s.id = 'shift-' || (4 + i % ${SHIFTS})`));
 
   // admin-1 is 20% of the audit log, nurse-1 and agency-a 10% each, a failed login (no actor) 5%.
   await run(sql.raw(`insert into audit_log (created_at, actor_id, action, outcome, target)
@@ -146,8 +149,10 @@ async function load() {
       case when i % 3 = 0 then 'shift-' || (i % ${SHIFTS}) end
     from generate_series(1, ${AUDIT_ROWS}) i`));
 
-  // The planner must see a full database's statistics, or it would pick plans for a small one.
-  await run(sql`analyze`);
+  // The planner must see a full database's statistics, or it would pick plans for a small one. `vacuum` also empties the
+  // GIN pending lists that the bulk inserts above leave in every trigram index. Until it does, each probe of those indexes
+  // is priced as a scan of the whole list and the planner prefers a Seq Scan. Autovacuum does the same in production.
+  await run(sql`vacuum analyze`);
 }
 
 /** How many times slower than the reference machine this one is (at least 1): the median of a fixed query. */
@@ -183,11 +188,11 @@ const walk = (node: PlanNode): PlanNode[] => [node, ...children(node).flatMap(wa
 const looked = (node: PlanNode) =>
   ((node["Actual Rows"] ?? 0) + (node["Rows Removed by Filter"] ?? 0) + (node["Rows Removed by Index Recheck"] ?? 0)) * (node["Actual Loops"] ?? 1);
 
-/** (c) A bitmap scan driven by a trigram index. */
+/** (e) A bitmap scan driven by a trigram index. */
 const isTrigramBitmap = (node: PlanNode) =>
   node["Node Type"] === "Bitmap Heap Scan" && walk(node).some((n) => n["Index Name"]?.endsWith("_trgm_idx"));
 
-/** Rows looked at per big table. A trigram bitmap scan is not counted (c). */
+/** Rows looked at per big table. A trigram bitmap scan is not counted (e). */
 function rowsLooked(plan: PlanNode): Map<string, number> {
   const totals = new Map<string, number>();
   const skip = new Set(walk(plan).filter(isTrigramBitmap).flatMap(walk));
@@ -206,10 +211,15 @@ function describePlan(node: PlanNode, depth = 0): string {
   return ["  ".repeat(depth) + label + rows, ...children(node).map((child) => describePlan(child, depth + 1))].join("\n");
 }
 
-type Allow = { full?: string; topN?: string; gap?: string; export?: string };
+type Allow = { full?: string; topN?: string; export?: string; known?: string };
 
-const GAP_Q = "(f) q: the OR with a users sub-select cannot use the trigram indexes (B12)";
-const GAP_AGENCY_SCOPE = "(g) agency scope on cancellations goes through shifts (B12)";
+/**
+ * One named exception (B13 in TASKS.md). A search inside a small scope (one agency's shifts, one nurse's credentials)
+ * for text that matches a large share of the whole table. Each part is broad and only the overlap is small, and
+ * no single index finds the overlap, so Postgres reads every `q` match and then drops the ones outside the scope.
+ * It passes at the normal size. At 10x it reads the matches of `q` for the whole table, never more.
+ */
+const KNOWN_SCOPED_Q = "KNOWN (B13): q and the scope are each broad, and only their overlap is small";
 
 // ---------------------------------------------------------------------------------------------
 // Running requests
@@ -220,6 +230,8 @@ type Probe = {
   /** The request path with its query string, so the check can read `offset`. */
   path: string;
   allow?: Allow;
+  /** The same route as the same caller for another path (`check` asks it for the matches of `q` alone). */
+  runAt?: (path: string) => Promise<Response>;
   /** Expected `X-Total-Count`, when the test knows it. */
   total?: number;
 };
@@ -228,9 +240,9 @@ type Result = { name: string; ms: number; rows: number; queries: number; read: n
 const results: Result[] = [];
 
 /** The budget of one recorded query, from its own `limit` and `offset` (an export sends batches of 1,000). */
-function queryBudget(text: string, params: unknown[]): number {
+function queryBudget(text: string, params: unknown[], matches = 0): number {
   const [, limit, offset] = /\blimit \$(\d+)(?: offset \$(\d+))?/i.exec(text) ?? [];
-  return readBudget(offset ? Number(params[Number(offset) - 1]) : 0, limit ? Number(params[Number(limit) - 1]) : Infinity);
+  return readBudget(offset ? Number(params[Number(offset) - 1]) : 0, limit ? Number(params[Number(limit) - 1]) : Infinity) + 4 * matches;
 }
 
 const isCount = (query: string) => /^select count\(/i.test(query.trim());
@@ -272,18 +284,32 @@ async function check(requests: Probe[]): Promise<string[]> {
       failures.push(`${request.name}: X-Total-Count ${response.headers.get("X-Total-Count")}, expected ${request.total}`);
     }
 
-    const query = new URL(`http://test${request.path}`).searchParams;
-    const allow: Allow = { ...(query.has("q") ? { gap: GAP_Q } : {}), ...request.allow };
+    const allow: Allow = { ...request.allow };
     let read = 0;
+    let knownHit = false;
+    // (e) A `q` request may read the rows that match it: X-Total-Count has to touch every one of them anyway, so the
+    // page may too. Its budget grows by 4 rows per match (one pass per branch of the search, up to three, then the row itself), and
+    // its time ceiling by `matches / 10,000`. A search that matches little still gets the plain budget, so a plan
+    // that walks the whole table for it fails, whatever the node types are.
+    // `matches` counts the rows `q` alone finds (plus the caller's scope), because the search finds those first and the
+    // other filters (`status`, `outcome`, ...) only cut them down afterwards.
+    const url = new URL(`http://test${request.path}`);
+    const searched = Boolean(url.searchParams.get("q"));
+    let matches = 0;
+    if (searched) {
+      const onlyQ = await request.runAt?.(`${url.pathname}?${new URLSearchParams({ q: url.searchParams.get("q")!, limit: "1" })}`);
+      matches = Number((onlyQ ?? response).headers.get("X-Total-Count") ?? 0);
+    }
 
     for (const { sql: text, params } of queries) {
       if (!/^select\b/i.test(text.trim())) continue; // EXPLAIN ANALYZE runs the query, so never an insert
       if (isCount(text)) continue; // (b): a count must touch every matching row
-      const budget = queryBudget(text, params);
+      const budget = queryBudget(text, params, matches);
       const plan = await explain(text, params);
       const over = [...rowsLooked(plan)].filter(([, rows]) => rows > budget);
       read = Math.max(read, ...[...rowsLooked(plan).values()]);
-      if (over.length > 0 && !allow.full && !allow.topN && !allow.gap) {
+      if (over.length > 0 && allow.known) knownHit = true;
+      else if (over.length > 0 && !allow.full && !allow.topN) {
         failures.push(`${request.name}: looked at ${over.map(([table, rows]) => `${rows} rows of ${table}`).join(", ")}, budget ${budget}\n${describePlan(plan)}`);
       }
     }
@@ -291,9 +317,9 @@ async function check(requests: Probe[]): Promise<string[]> {
     const ms = median(times);
     // A request that may read a whole table takes longer as the table grows.
     const ceiling =
-      slowness * (allow.export ? EXPORT_CEILING_MS * SCALE : allow.full ? FULL_LIST_CEILING_MS : allow.gap ? PAGE_CEILING_MS * SCALE : PAGE_CEILING_MS);
+      slowness * (allow.export ? EXPORT_CEILING_MS * SCALE : allow.full ? FULL_LIST_CEILING_MS : PAGE_CEILING_MS * (1 + matches / 10_000));
     if (ms > ceiling) failures.push(`${request.name}: median ${ms.toFixed(0)} ms is over ${ceiling} ms`);
-    const note = allow.export ? "export" : allow.full ? "full list" : allow.topN ? "top-N sort" : allow.gap ? "known gap" : "";
+    const note = allow.export ? "export" : allow.full ? "full list" : allow.topN ? "top-N sort" : knownHit ? allow.known! : searched ? `q: ${matches} matches` : "";
     results.push({ name: request.name, ms, rows: list.length, queries: queries.length, read, note });
   }
   return failures;
@@ -302,6 +328,7 @@ async function check(requests: Probe[]): Promise<string[]> {
 const get = <P>(handler: (request: globalThis.Request, context: { params: Promise<P> }) => Promise<Response>, path: string, as: SeedUser, params?: P) => ({
   path,
   run: () => call(handler as never, "GET", path, { as, params }),
+  runAt: (other: string) => call(handler as never, "GET", other, { as, params }),
 });
 
 const deep = (total: number, page = 50) => Math.max(0, Math.min(9_900, total - page));
@@ -392,7 +419,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       admin("limit=50&claimedBy=nurse-1", "shifts claimedBy=nurse-1"),
       admin("limit=50&claimedBy=nurse-1&status=filled", "shifts claimedBy+status"),
       admin("limit=50&claimedBy=vol-nurse-77", "shifts claimedBy=vol-nurse-77"),
-      // (c) q: the trigram indexes.
+      // (e) q: the trigram indexes.
       admin("limit=50&q=shift-777", "shifts q=shift-777"),
       admin("limit=50&q=lpn", "shifts q=lpn (role)"),
       admin("limit=50&q=Volume Agency 7", "shifts q=agency name"),
@@ -429,7 +456,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
         at(`limit=50&offset=${deep(agencyTotal)}`, "agency shifts deep page"),
         at("limit=50&status=open", "agency shifts status=open"),
         at("limit=50&status=filled", "agency shifts status=filled"),
-        at("limit=50&q=lpn", "agency shifts q=lpn"),
+        at("limit=50&q=lpn", "agency shifts q=lpn", { known: KNOWN_SCOPED_Q }),
         at("limit=50&q=shift-77", "agency shifts q=shift-77"),
       );
     }
@@ -499,7 +526,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       ...sortRequests("credentials", `limit=50&offset=${deep(total)}`, ["createdAt"], {}, (query, name) => admin(query, `${name} deep`)),
       nurse("", "credentials own, page 1"),
       nurse(`limit=50&offset=${deep(nurseTotal)}`, "credentials own, deep page"),
-      nurse("limit=50&q=license-2", "credentials own, q=license-2"),
+      nurse("limit=50&q=license-2", "credentials own, q=license-2", { known: KNOWN_SCOPED_Q }),
       nurse("limit=50&sort=-createdAt", "credentials own, sort=-createdAt"),
       nurse("limit=50&sort=expiresOn", "credentials own, sort=expiresOn", { topN: "no index on the expiry date" }),
     ];
@@ -511,7 +538,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
     const make = (as: SeedUser) => (query: string, name: string, allow?: Allow): Probe => ({
       name: `${name} as ${as}`,
       ...get(cancellationList, `/api/cancellations?${query}`, as),
-      allow: as === "agency-a" ? { ...allow, gap: GAP_AGENCY_SCOPE } : allow,
+      allow,
     });
     const topN = { shiftId: "the shift id is a text expression", reason: "an enum cast to text" };
     const requests: Probe[] = [];
@@ -524,7 +551,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
         at("limit=50&reason=advance", "cancellations reason=advance"),
         at("limit=50&shiftId=shift-77", "cancellations shiftId=shift-77"),
         at("limit=50&q=shift-77", "cancellations q=shift-77"),
-        at("limit=50&q=maria", "cancellations q=maria (nurse name)"),
+        at("limit=50&q=maria", "cancellations q=maria (nurse name)", { known: KNOWN_SCOPED_Q }),
         at("limit=50&q=zzzz", "cancellations q=zzzz (no match)"),
       );
     }
@@ -554,7 +581,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       requests.push(
         at("", "timesheets page 1 (default 50)"),
         at(`limit=50&offset=${deep(as === "admin-1" ? total : 300)}`, "timesheets deep page"),
-        at("limit=50&q=lpn", "timesheets q=lpn"),
+        at("limit=50&q=lpn", "timesheets q=lpn", { known: KNOWN_SCOPED_Q }),
         at("limit=50&q=shift-77", "timesheets q=shift-77"),
         at("limit=50&q=Nurse 77", "timesheets q=Nurse 77 (nurse name)"),
         at("limit=50&q=zzzz", "timesheets q=zzzz (no match)"),

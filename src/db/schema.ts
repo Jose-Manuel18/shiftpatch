@@ -99,6 +99,8 @@ export const credentials = pgTable(
     index("credentials_nurse_created_idx").on(t.nurseId, t.createdAt, sql`length(${t.id})`, t.id),
     index("credentials_status_idx").on(t.status, t.createdAt),
     index("credentials_file_name_trgm_idx").using("gin", t.fileName.op("gin_trgm_ops")),
+    // B12: `q` also matches the nurse id.
+    index("credentials_nurse_id_trgm_idx").using("gin", t.nurseId.op("gin_trgm_ops")),
   ],
 );
 
@@ -109,6 +111,8 @@ export const cancellations = pgTable(
     shiftId: text("shift_id").notNull().references(() => shifts.id),
     reason: cancelReason().notNull(),
     previousNurseId: text("previous_nurse_id").notNull().references(() => users.id),
+    /** The agency that owns the shift, copied here so an agency's list reads this table's own index (B12). A shift's agency never changes. */
+    agencyId: text("agency_id").notNull().references(() => users.id),
     cancelledBy: text("cancelled_by").notNull().references(() => users.id),
     createdAt: createdAt(),
   },
@@ -117,6 +121,11 @@ export const cancellations = pgTable(
     index("cancellations_nurse_idx").on(t.previousNurseId, t.createdAt, t.id),
     // B5: newest first is `created_at, id` read backwards.
     index("cancellations_created_idx").on(t.createdAt, t.id),
+    // B12: an agency's cancellations, newest first, read from this index alone. `q` on the shift id uses the trigram index.
+    index("cancellations_agency_idx").on(t.agencyId, t.createdAt, t.id),
+    // The owner screens filter an agency's cancellations by reason: `reason` is a filter, so it comes before the sort columns.
+    index("cancellations_agency_reason_idx").on(t.agencyId, t.reason, t.createdAt, t.id),
+    index("cancellations_shift_id_trgm_idx").using("gin", t.shiftId.op("gin_trgm_ops")),
   ],
 );
 

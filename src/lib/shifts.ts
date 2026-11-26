@@ -1,8 +1,8 @@
-import { and, count, eq, ilike, inArray, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
 import { shifts, users } from "@/db/schema";
-import { orderFor, search, type Sort } from "./http";
-import { userIdsNamed } from "./users";
+import { orderFor, type Sort } from "./http";
+import { search } from "./search";
 
 /** The one shift shape every route returns (AGENTS.md rule 8). */
 const shiftShape = {
@@ -60,11 +60,7 @@ export async function listShifts(filter: ShiftFilter = {}): Promise<{ shifts: Sh
   if (filter.status) conditions.push(eq(shifts.status, filter.status));
   if (filter.claimedBy) conditions.push(eq(shifts.claimedBy, filter.claimedBy));
   conditions.push(
-    search(filter.q, (like) => [
-      ilike(shifts.id, like),
-      ilike(shifts.role, like),
-      inArray(shifts.agencyId, userIdsNamed(like)),
-    ]),
+    search(filter.q, { table: shifts, key: shifts.id, text: [shifts.id, shifts.role], userNames: [shifts.agencyId] }),
   );
   const where = and(...conditions);
 

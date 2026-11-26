@@ -59,12 +59,13 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | Path | What |
 |---|---|
 | `src/app/api/` | One folder per route |
-| `src/lib/` | Shared helpers: errors, paging, search and sort (`http`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`) |
+| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`) |
 | `src/db/schema.ts` | Tables. `drizzle/` holds the SQL migrations |
 | `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
 | `drizzle/0002_search_indexes.sql` | `pg_trgm` and the trigram indexes behind search (`q`) |
 | `drizzle/0003_login_attempts.sql` | The failed-login counters behind the login limit |
 | `drizzle/0004_list_indexes.sql` | The indexes that let every list read one page instead of the whole table (see Volume) |
+| `drizzle/0005_cancellation_agency.sql` | `cancellations.agency_id` (filled from the shift for rows that already exist) and the indexes behind search and an agency's cancellations |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
 | `tests/volume.test.ts` | The volume test (see Volume) |
 
@@ -76,9 +77,16 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 rows of a big table, so a Seq Scan, or an index walked end to end, fails. It covers every list, the counts
 routes and both CSV exports, as each role, with every filter, `q`, every `sort` value, page 1 and deep pages. It runs in about 10 seconds and is part of `pnpm verify`.
 
-Times on the Mac (median of 3 runs): paged requests 4 ms, slowest 20 ms. The two spec lists with no
-parameters (every shift) 76 to 90 ms. The exports (up to 10,000 rows) up to 78 ms. The ceilings are 250 ms
-a page and 2 s a full list, scaled up on a slower machine (the test measures that), so a slow runner never
+A search (`q`) is allowed to read the rows that match it, because `X-Total-Count` has to touch every match too:
+its budget is `10 x (offset + limit) + 1,000 + 4 x matches`, and its time ceiling grows by `matches / 10,000`.
+`matches` is what `q` finds alone, within the caller's scope. A search that matches little gets the plain
+budget, so a plan that walks the whole table for it fails.
+
+Times on the Mac (median of 3 runs): paged requests without `q` a median of 2 ms, slowest 23 ms; paged
+requests with `q` a median of 5 ms (a search that matches nothing: 1 to 3 ms, it read the whole table before).
+The slowest, 163 ms, is a deep page of `q=shift`, which matches 41,667 of the 50,000 audit rows. The two spec
+lists with no parameters (every shift) 80 to 92 ms. The exports (up to 10,000 rows) up to 83 ms. The ceilings are
+250 ms a page and 2 s a full list, scaled up on a slower machine (the test measures that), so a slow runner never
 fails it for being slow.
 
 `VOLUME_SCALE=10` runs ten times the data (120,003 shifts, 500,000 audit rows, 100,000 credentials and
@@ -88,11 +96,17 @@ cancellations). It takes about 100 seconds on the Mac, needs about 2 GB of memor
 VOLUME_SCALE=10 pnpm vitest run tests/volume.test.ts --reporter=verbose
 ```
 
-At that size a page is a median of 20 ms (slowest 200 ms), the full spec lists 744 to 784 ms, and the
-largest export (48,573 timesheet rows) 3.8 s. The default reporter hides the table of times; `--reporter=verbose` prints it.
+At that size a page without `q` is a median of 8 ms (slowest 224 ms), a page with `q` a median of 13 ms (slowest
+1.6 s: a deep page of `q=shift`, which matches 416,667 audit rows), the full spec lists 774 to 780 ms, and the
+largest export (48,573 timesheet rows) 4.2 s. The default reporter hides the table of times; `--reporter=verbose` prints it.
 
-Two cases may still read a whole table. The test names them, and they are task B12 in `TASKS.md`:
-search (`q`) when it matches little, and an agency's cancellations. Indexes cannot fix them.
+One case is named as an exception and may read more: a search inside a small scope (one agency's shifts, one
+nurse's credentials) for text that matches a large share of the whole table, such as `q=lpn` inside an agency
+that has no LPN shifts. It passes at the normal size. At ten times it reads every row `q` matches in the whole
+table (never more) and then drops the ones outside the scope. It is task B13 in `TASKS.md`.
+
+`vacuum analyze` runs after the load, as autovacuum does in production. Without the `vacuum`, the rows the bulk
+inserts leave waiting in each trigram index make Postgres price every search at a full Seq Scan.
 
 ## API
 

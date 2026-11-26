@@ -39,7 +39,7 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
       .returning({ id: shifts.id });
     if (!reopened) throw new HttpError(409, "Shift is not claimed");
 
-    await tx.insert(cancellations).values({ shiftId: id, reason, previousNurseId, cancelledBy: user.id });
+    await tx.insert(cancellations).values({ shiftId: id, reason, previousNurseId, agencyId: shift.agencyId, cancelledBy: user.id });
     await audit(
       { actorId: user.id, action: "shift.cancel", outcome: "ok", target: id, detail: { reason, previousNurseId } },
       tx,

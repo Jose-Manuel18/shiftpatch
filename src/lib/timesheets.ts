@@ -1,12 +1,12 @@
 import { alias } from "drizzle-orm/pg-core";
-import { and, count, eq, ilike, inArray, lte, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, lte, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
 import { shifts, users } from "@/db/schema";
 import { today } from "./credentials";
 import { z } from "zod";
 import type { SessionUser } from "./auth";
-import { orderFor, pageQuery, search, searchQuery, sortQuery, type Sort } from "./http";
-import { userIdsNamed } from "./users";
+import { orderFor, pageQuery, searchQuery, sortQuery, type Sort } from "./http";
+import { search } from "./search";
 
 export const TIMESHEET_SORT_FIELDS = ["date", "hours", "nurseName", "agencyName"] as const;
 
@@ -56,12 +56,12 @@ export async function listTimesheets(filter: TimesheetFilter = {}) {
   if (filter.nurseId) conditions.push(eq(shifts.claimedBy, filter.nurseId));
   if (filter.agencyId) conditions.push(eq(shifts.agencyId, filter.agencyId));
   conditions.push(
-    search(filter.q, (like) => [
-      ilike(shifts.id, like),
-      ilike(shifts.role, like),
-      inArray(shifts.claimedBy, userIdsNamed(like)),
-      inArray(shifts.agencyId, userIdsNamed(like)),
-    ]),
+    search(filter.q, {
+      table: shifts,
+      key: shifts.id,
+      text: [shifts.id, shifts.role],
+      userNames: [shifts.claimedBy, shifts.agencyId],
+    }),
   );
   const where = and(...conditions);
 

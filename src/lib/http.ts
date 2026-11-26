@@ -1,4 +1,4 @@
-import { asc, desc, or, type AnyColumn, type SQL } from "drizzle-orm";
+import { asc, desc, type AnyColumn, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { auditRefusal } from "./audit";
 
@@ -96,15 +96,6 @@ export const sortQuery = <const Field extends string>(fields: readonly Field[]) 
 
 /** Escapes `\`, `%` and `_`, so a search for "50%" finds "50%" and not "50" followed by anything. */
 export const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
-
-/**
- * Case-insensitive "contains" on whichever fields the list searches. `build` gets the ILIKE pattern
- * and returns one condition per field; a row matches when any of them does. With no `q` there is
- * no condition at all, so the list answers exactly as it did before search existed.
- */
-export function search(q: string | undefined, build: (pattern: string) => SQL[]): SQL | undefined {
-  return q ? or(...build(`%${escapeLike(q)}%`)) : undefined;
-}
 
 /**
  * The ORDER BY for a list. With no `sort` it is `fallback`, the list's own default order, unchanged. With one, it is the
