@@ -1,0 +1,550 @@
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { GET as agencyCounts } from "@/app/api/agencies/[agencyId]/shifts/counts/route";
+import { GET as agencyShifts } from "@/app/api/agencies/[agencyId]/shifts/route";
+import { GET as auditLogList } from "@/app/api/audit-log/route";
+import { GET as cancellationList } from "@/app/api/cancellations/route";
+import { GET as credentialList } from "@/app/api/credentials/route";
+import { GET as shiftCounts } from "@/app/api/shifts/counts/route";
+import { GET as shiftList } from "@/app/api/shifts/route";
+import { GET as timesheetList } from "@/app/api/timesheets/route";
+import { db } from "@/db/client";
+import { seed } from "@/db/seed";
+import { AUDIT_SORT_FIELDS } from "@/lib/audit";
+import { CANCELLATION_SORT_FIELDS } from "@/lib/cancellations";
+import { CREDENTIAL_SORT_FIELDS } from "@/lib/credentials";
+import { SHIFT_SORT_FIELDS } from "@/lib/shifts";
+import { TIMESHEET_SORT_FIELDS } from "@/lib/timesheets";
+import { call, type SeedUser } from "./api";
+import { recorder } from "./recorder";
+
+/**
+ * B5: volume test. Loads the volume below on top of the seed, calls the real route handlers, records
+ * the SQL each one sends and runs EXPLAIN ANALYZE on it. The pass or fail is what the plan reads, not the clock:
+ *
+ *   A paged request may look at no more than `10 x (offset + limit) + 1,000` rows of any big table
+ *   (shifts, audit_log, credentials, cancellations). "Looked at" is rows returned plus rows thrown away
+ *   by a filter or an index recheck, over every loop. A page read from an index looks at about
+ *   `offset + limit` rows. A Seq Scan, or an index walked end to end because a filter rejects most rows,
+ *   looks at the whole table and fails. So does sorting all of a table's rows to take the top 50.
+ *   Reading the rows is the cost that grows with the table, so it is counted, not guessed from node names.
+ *
+ * Each request is also timed (median of 3 runs). The ceilings are generous on purpose, so CI never flakes.
+ * `VOLUME_SCALE=10` multiplies every table by 10 (120,000 shifts, 500,000 audit rows). It is for a
+ * person to run by hand and is never switched on in CI.
+ *
+ * What may read everything, and why (each case is named in the request list below):
+ *   (a) `full`: the spec's `GET /api/shifts` and `GET /api/agencies/:id/shifts` with no `limit`. The spec
+ *       says they list every row, so they must read every matching row. Ceiling: 2 s.
+ *   (b) The `count(*)` behind `X-Total-Count`, and the counts routes. They must touch every matching row.
+ *       They are not plan-checked, but their time is part of the request's time.
+ *   (c) `q` search through a trigram index: a bitmap scan reads only the rows the index says match.
+ *       It is not counted, because it is the way to find a part of a word without reading the table.
+ *   (d) `topN`: a `sort` on a column that has no index and cannot have one (a name from a joined table,
+ *       an enum cast to text, `hours`). Postgres keeps only the best `limit` rows in a Top-N sort, so
+ *       memory stays small, but it reads every matching row.
+ *   Two known gaps are named, not hidden. They are measured and timed like everything else, but they may
+ *   read a whole table, and their time ceiling grows with the volume. Indexes cannot close them, so they
+ *   are follow-up B12 in TASKS.md. When B12 lands, delete `GAP_Q` and `GAP_AGENCY_SCOPE` here.
+ *   (f) `q` search. The filter is an OR of ILIKEs and a sub-select on `users.name`, which Postgres cannot answer
+ *       from the trigram indexes. With a search that matches little (or nothing), it walks the whole
+ *       ordered index and filters. Searches that match often stop after one page and pass.
+ *   (g) An agency's cancellations. A cancellation has no agency of its own, so the agency filter goes
+ *       through `shifts`. Postgres reads the cancellations table, or walks it, to find them.
+ *   A deep page needs no special case: its budget grows with its `offset`, because OFFSET cannot skip rows.
+ */
+
+const SCALE = Number(process.env.VOLUME_SCALE ?? 1);
+const AGENCIES = 50;
+const NURSES = 2_000 * SCALE;
+const SHIFTS = 12_000 * SCALE;
+const CREDENTIALS = 10_000 * SCALE;
+const CANCELLATIONS = 10_000 * SCALE;
+const AUDIT_ROWS = 50_000 * (SCALE === 1 ? 1 : 10);
+
+const PAGE_CEILING_MS = 250;
+const FULL_LIST_CEILING_MS = 2_000;
+/** Rows a page may look at: a page read from an index looks at about `offset + limit`; this leaves room for filters. */
+const readBudget = (offset: number, limit: number) => 10 * (offset + limit) + 1_000;
+const BIG_TABLES = new Set(["shifts", "audit_log", "credentials", "cancellations"]);
+
+// The nurse pool is the 2 seed nurses plus `NURSES - 2` more, so the seed users own real rows.
+const nurseId = (n: string) => `case when ${n} = 1 then 'nurse-1' when ${n} = 2 then 'nurse-2' else 'vol-nurse-' || ${n} end`;
+
+async function load() {
+  await seed(db as never);
+  const run = (statement: ReturnType<typeof sql>) => db.execute(statement);
+
+  await run(sql`insert into users (id, email, name, role, password_hash)
+    select 'vol-agency-' || i, 'agency' || i || '@volume.example', 'Volume Agency ' || i || ' Staffing', 'agency', 'x'
+    from generate_series(1, ${AGENCIES}) i`);
+  await run(sql`insert into users (id, email, name, role, password_hash)
+    select 'vol-nurse-' || i, 'nurse' || i || '@volume.example', 'Nurse ' || i || ' Volume', 'nurse', 'x'
+    from generate_series(3, ${NURSES}) i`);
+
+  // Half the shifts are filled. Each nurse holds three filled shifts, a week apart, so the no-overlap
+  // constraint passes and some are dated today (2026-11-26) or earlier. The other half are open.
+  // Agencies a and b each own about 8% of the shifts, the other 50 share the rest.
+  await run(sql.raw(`insert into shifts (id, agency_id, role, date, start_time, end_time, status, claimed_by, created_at)
+    select 'shift-' || (3 + r),
+      case when r % 12 = 0 then 'agency-a' when r % 12 = 1 then 'agency-b' else 'vol-agency-' || (r % ${AGENCIES} + 1) end,
+      (array['RN', 'LPN', 'CNA'])[r % 3 + 1],
+      case when r % 2 = 0 then date '2026-11-10' + (((r / 2 - 1) / ${NURSES}) * 7 + ((r / 2 - 1) % ${NURSES} + 1) % 7)
+           else date '2026-10-01' + (r % 90) end,
+      case when r % 2 = 0 and ((r / 2 - 1) % ${NURSES} + 1) % 4 = 0 then time '19:00' else time '07:00' end,
+      case when r % 2 = 0 and ((r / 2 - 1) % ${NURSES} + 1) % 4 = 0 then time '07:00' else time '19:00' end,
+      (case when r % 2 = 0 then 'filled' else 'open' end)::shift_status,
+      case when r % 2 = 0 then ${nurseId(`((r / 2 - 1) % ${NURSES} + 1)`)} end,
+      timestamptz '2026-09-01 00:00:00+00' + r * interval '1 minute'
+    from generate_series(1, ${SHIFTS}) r`));
+  await run(sql`select setval('shift_id_seq', ${SHIFTS + 3})`);
+
+  await run(sql.raw(`insert into credentials (id, nurse_id, expires_on, status, file_name, file_type, created_at)
+    select 'cred-' || (2 + i),
+      case when i % 20 = 0 then 'nurse-1' when i % 20 = 1 then 'nurse-2' else 'vol-nurse-' || (3 + i % ${NURSES - 2}) end,
+      date '2026-06-01' + (i % 400),
+      (array['pending', 'approved', 'rejected'])[i % 3 + 1]::credential_status,
+      'license-' || i || '.pdf', 'application/pdf',
+      timestamptz '2026-03-01 00:00:00+00' + i * interval '1 hour'
+    from generate_series(1, ${CREDENTIALS}) i`));
+  await run(sql`select setval('credential_id_seq', ${CREDENTIALS + 2})`);
+
+  await run(sql.raw(`insert into cancellations (shift_id, reason, previous_nurse_id, cancelled_by, created_at)
+    select 'shift-' || (4 + i % ${SHIFTS}),
+      (array['no-show', 'advance'])[i % 2 + 1]::cancel_reason,
+      case when i % 10 = 0 then 'nurse-1' when i % 10 = 1 then 'nurse-2' else 'vol-nurse-' || (3 + i % ${NURSES - 2}) end,
+      'admin-1',
+      timestamptz '2026-08-01 00:00:00+00' + i * interval '30 minutes'
+    from generate_series(1, ${CANCELLATIONS}) i`));
+
+  // admin-1 is 20% of the audit log, nurse-1 and agency-a 10% each, a failed login (no actor) 5%.
+  await run(sql.raw(`insert into audit_log (created_at, actor_id, action, outcome, target)
+    select timestamptz '2026-01-01 00:00:00+00' + i * interval '9 minutes' * ${SCALE === 1 ? 1 : 0.1},
+      case when i % 10 in (0, 5) then 'admin-1' when i % 10 = 1 then 'nurse-1' when i % 10 = 2 then 'agency-a'
+           when i % 20 = 3 then null when i % 2 = 0 then 'vol-agency-' || (i % ${AGENCIES} + 1)
+           else 'vol-nurse-' || (3 + i % ${NURSES - 2}) end,
+      (array['POST /api/shifts/shift-' || (i % ${SHIFTS}) || '/claim', 'POST /api/shifts', 'shift.post', 'credential.upload',
+             'POST /api/shifts/shift-' || (i % ${SHIFTS}) || '/cancel', 'POST /api/auth/login'])[i % 6 + 1],
+      (case when i % 7 = 0 then 'denied' else 'ok' end),
+      case when i % 3 = 0 then 'shift-' || (i % ${SHIFTS}) end
+    from generate_series(1, ${AUDIT_ROWS}) i`));
+
+  // The planner must see a full database's statistics, or it would pick plans for a small one.
+  await run(sql`analyze`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reading a plan
+
+type PlanNode = {
+  "Node Type": string;
+  "Relation Name"?: string;
+  "Index Name"?: string;
+  "Actual Rows"?: number;
+  "Actual Loops"?: number;
+  "Rows Removed by Filter"?: number;
+  "Rows Removed by Index Recheck"?: number;
+  Plans?: PlanNode[];
+};
+
+const children = (node: PlanNode) => node.Plans ?? [];
+const walk = (node: PlanNode): PlanNode[] => [node, ...children(node).flatMap(walk)];
+
+/** Rows a scan looked at: the ones it gave plus the ones it threw away, over all its loops. */
+const looked = (node: PlanNode) =>
+  ((node["Actual Rows"] ?? 0) + (node["Rows Removed by Filter"] ?? 0) + (node["Rows Removed by Index Recheck"] ?? 0)) * (node["Actual Loops"] ?? 1);
+
+/** (c) A bitmap scan driven by a trigram index. */
+const isTrigramBitmap = (node: PlanNode) =>
+  node["Node Type"] === "Bitmap Heap Scan" && walk(node).some((n) => n["Index Name"]?.endsWith("_trgm_idx"));
+
+/** Rows looked at per big table. A trigram bitmap scan is not counted (c). */
+function rowsLooked(plan: PlanNode): Map<string, number> {
+  const totals = new Map<string, number>();
+  const skip = new Set(walk(plan).filter(isTrigramBitmap).flatMap(walk));
+  for (const node of walk(plan)) {
+    const table = node["Relation Name"];
+    if (!table || !BIG_TABLES.has(table) || skip.has(node)) continue;
+    totals.set(table, (totals.get(table) ?? 0) + looked(node));
+  }
+  return totals;
+}
+
+/** One line per plan node, indented, with the rows each scan looked at, so a failure shows the plan. */
+function describePlan(node: PlanNode, depth = 0): string {
+  const label = [node["Node Type"], node["Relation Name"], node["Index Name"] && `[${node["Index Name"]}]`].filter(Boolean).join(" ");
+  const rows = node["Relation Name"] ? `  (looked at ${looked(node)})` : "";
+  return ["  ".repeat(depth) + label + rows, ...children(node).map((child) => describePlan(child, depth + 1))].join("\n");
+}
+
+type Allow = { full?: string; topN?: string; gap?: string };
+
+const GAP_Q = "(f) q: the OR with a users sub-select cannot use the trigram indexes (B12)";
+const GAP_AGENCY_SCOPE = "(g) agency scope on cancellations goes through shifts (B12)";
+
+// ---------------------------------------------------------------------------------------------
+// Running requests
+
+type Probe = {
+  name: string;
+  run: () => Promise<Response>;
+  /** The request path with its query string, so the check can read `offset`. */
+  path: string;
+  allow?: Allow;
+  /** Expected `X-Total-Count`, when the test knows it. */
+  total?: number;
+};
+
+type Result = { name: string; ms: number; rows: number; queries: number; read: number; note: string };
+const results: Result[] = [];
+
+const isCount = (query: string) => /^select count\(/i.test(query.trim());
+const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+
+async function explain(query: string, params: unknown[]): Promise<PlanNode> {
+  const client = (db as unknown as { $client: { query: (text: string, params: unknown[]) => Promise<{ rows: { "QUERY PLAN": { Plan: PlanNode }[] }[] }> } }).$client;
+  const { rows } = await client.query(`explain (analyze, format json) ${query}`, params);
+  return rows[0]["QUERY PLAN"][0].Plan;
+}
+
+/** Runs every request 3 times, explains the queries of the first run and returns everything that is wrong. */
+async function check(requests: Probe[]): Promise<string[]> {
+  const failures: string[] = [];
+  for (const request of requests) {
+    const times: number[] = [];
+    let queries: typeof recorder.queries = [];
+    let response!: Response;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      recorder.on = attempt === 0;
+      recorder.queries = [];
+      const start = performance.now();
+      response = await request.run();
+      await response.clone().arrayBuffer();
+      times.push(performance.now() - start);
+      if (attempt === 0) queries = recorder.queries;
+      recorder.on = false;
+    }
+
+    if (response.status !== 200) {
+      failures.push(`${request.name}: answered ${response.status}`);
+      continue;
+    }
+    const body = (await response.json()) as Record<string, unknown[]>;
+    const list = Object.values(body).find(Array.isArray) ?? [];
+    if (request.total !== undefined && Number(response.headers.get("X-Total-Count")) !== request.total) {
+      failures.push(`${request.name}: X-Total-Count ${response.headers.get("X-Total-Count")}, expected ${request.total}`);
+    }
+
+    const query = new URL(`http://test${request.path}`).searchParams;
+    const allow: Allow = { ...(query.has("q") ? { gap: GAP_Q } : {}), ...request.allow };
+    const budget = readBudget(Number(query.get("offset") ?? 0), Number(query.get("limit") ?? 50));
+    let read = 0;
+
+    for (const { sql: text, params } of queries) {
+      if (isCount(text)) continue; // (b): a count must touch every matching row
+      const plan = await explain(text, params);
+      const over = [...rowsLooked(plan)].filter(([, rows]) => rows > budget);
+      read = Math.max(read, ...[...rowsLooked(plan).values()]);
+      if (over.length > 0 && !allow.full && !allow.topN && !allow.gap) {
+        failures.push(`${request.name}: looked at ${over.map(([table, rows]) => `${rows} rows of ${table}`).join(", ")}, budget ${budget}\n${describePlan(plan)}`);
+      }
+    }
+
+    const ms = median(times);
+    // A request that may read a whole table takes longer as the table grows.
+    const ceiling = allow.full ? FULL_LIST_CEILING_MS : allow.gap ? PAGE_CEILING_MS * SCALE : PAGE_CEILING_MS;
+    if (ms > ceiling) failures.push(`${request.name}: median ${ms.toFixed(0)} ms is over ${ceiling} ms`);
+    const note = allow.full ? "full list" : allow.topN ? "top-N sort" : allow.gap ? "known gap" : "";
+    results.push({ name: request.name, ms, rows: list.length, queries: queries.length, read, note });
+  }
+  return failures;
+}
+
+const get = <P>(handler: (request: globalThis.Request, context: { params: Promise<P> }) => Promise<Response>, path: string, as: SeedUser, params?: P) => ({
+  path,
+  run: () => call(handler as never, "GET", path, { as, params }),
+});
+
+const deep = (total: number, page = 50) => Math.max(0, Math.min(9_900, total - page));
+
+async function countRows(table: string, where = "true"): Promise<number> {
+  const { rows } = await (db as unknown as { $client: { query: (text: string) => Promise<{ rows: { n: number }[] }> } }).$client.query(
+    `select count(*)::int as n from ${table} where ${where}`,
+  );
+  return rows[0].n;
+}
+
+/** Every `sort` value, both directions. `topN` names the fields that cannot be served by an index (d). */
+const sortRequests = (
+  label: string,
+  path: string,
+  fields: readonly string[],
+  topN: Record<string, string>,
+  make: (query: string, name: string, allow?: Allow) => Probe,
+) =>
+  fields.flatMap((field) =>
+    [field, `-${field}`].map((sort) => make(`${path}&sort=${sort}`, `${label} sort=${sort}`, topN[field] ? { topN: topN[field] } : undefined)),
+  );
+
+describe("volume (B5)", () => {
+  beforeAll(async () => {
+    recorder.keepData = true;
+    await load();
+  }, 600_000);
+
+  afterAll(() => {
+    recorder.keepData = false;
+    const rows = results.map((r) => `${r.ms.toFixed(0).padStart(6)} ms  ${String(r.rows).padStart(6)} rows returned  ${String(Math.round(r.read)).padStart(7)} rows read  ${r.name}${r.note ? `  (${r.note})` : ""}`);
+    const paged = results.filter((r) => !r.note.startsWith("full"));
+    const slowest = [...paged].sort((a, b) => b.ms - a.ms)[0];
+    console.log(
+      [
+        `Volume x${SCALE}: ${SHIFTS} shifts, ${NURSES} nurses, ${AGENCIES + 2} agencies, ${CREDENTIALS} credentials, ${CANCELLATIONS} cancellations, ${AUDIT_ROWS} audit rows`,
+        `${results.length} requests. Paged: median of medians ${median(paged.map((r) => r.ms)).toFixed(0)} ms, slowest ${slowest?.ms.toFixed(0)} ms (${slowest?.name}). Full lists: ${results
+          .filter((r) => r.note.startsWith("full"))
+          .map((r) => `${r.name} ${r.ms.toFixed(0)} ms`)
+          .join(", ")}`,
+        ...rows,
+      ].join("\n"),
+    );
+  });
+
+  it("loads the volume", async () => {
+    expect(await countRows("shifts")).toBe(SHIFTS + 3);
+    expect(await countRows("shifts", "status = 'filled'")).toBe(SHIFTS / 2 + 1);
+    expect(await countRows("audit_log")).toBe(AUDIT_ROWS);
+    expect(await countRows("credentials")).toBe(CREDENTIALS + 2);
+    expect(await countRows("cancellations")).toBe(CANCELLATIONS);
+    expect(await countRows("users", "role = 'nurse'")).toBe(NURSES);
+    expect(await countRows("users", "role = 'agency'")).toBe(AGENCIES + 2);
+    expect(await countRows("shifts", "status = 'filled' and date <= '2026-11-26'")).toBeGreaterThan(SHIFTS / 4);
+  });
+
+  it("shifts: GET /api/shifts", async () => {
+    const total = SHIFTS + 3;
+    const make = (as: SeedUser) => (query: string, name: string, allow?: Allow): Probe => ({
+      name: `${name} as ${as}`,
+      ...get(shiftList, `/api/shifts?${query}`, as),
+      allow,
+    });
+    const requests: Probe[] = [];
+
+    // (a) The spec's list, with no parameters, must return every shift.
+    for (const as of ["admin-1", "agency-a", "nurse-1"] as const) {
+      requests.push({ name: `GET /api/shifts (spec, every shift) as ${as}`, ...get(shiftList, "/api/shifts", as), allow: { full: "the spec lists every shift" }, total });
+    }
+    for (const as of ["admin-1", "agency-a", "nurse-1"] as const) {
+      const at = make(as);
+      requests.push(
+        at("limit=50", "shifts page 1"),
+        at(`limit=50&offset=${deep(total)}`, "shifts deep page"),
+        at(`limit=50&offset=${total - 50}`, "shifts last page"),
+      );
+    }
+    const admin = make("admin-1");
+    const topN = { role: "no index on the role", agencyName: "the agency name is in another table", status: "an enum cast to text" };
+    requests.push(
+      admin("limit=50&status=open", "shifts status=open"),
+      admin("limit=50&status=filled", "shifts status=filled"),
+      admin(`limit=50&status=open&offset=${deep(SHIFTS / 2)}`, "shifts status=open deep"),
+      admin(`limit=50&status=filled&offset=${deep(SHIFTS / 2)}`, "shifts status=filled deep"),
+      admin("limit=50&claimedBy=nurse-1", "shifts claimedBy=nurse-1"),
+      admin("limit=50&claimedBy=nurse-1&status=filled", "shifts claimedBy+status"),
+      admin("limit=50&claimedBy=vol-nurse-77", "shifts claimedBy=vol-nurse-77"),
+      // (c) q: the trigram indexes.
+      admin("limit=50&q=shift-777", "shifts q=shift-777"),
+      admin("limit=50&q=lpn", "shifts q=lpn (role)"),
+      admin("limit=50&q=Volume Agency 7", "shifts q=agency name"),
+      admin("limit=50&q=metro", "shifts q=metro (seed agency)"),
+      admin("limit=50&q=zzzz", "shifts q=zzzz (no match)"),
+      admin(`limit=50&q=shift&offset=${deep(total)}`, "shifts q=shift deep"),
+      admin("limit=50&q=lpn&status=open", "shifts q+status"),
+      ...sortRequests("shifts", "limit=50", SHIFT_SORT_FIELDS, topN, admin),
+      ...sortRequests("shifts", `limit=50&offset=${deep(total)}`, ["id", "date"], {}, (query, name) => admin(query, `${name} deep`)),
+    );
+    expect(await check(requests)).toEqual([]);
+  });
+
+  it("agency shifts: GET /api/agencies/:agencyId/shifts", async () => {
+    const agencyTotal = await countRows("shifts", "agency_id = 'agency-a'");
+    const rare = "vol-agency-7";
+    const make = (as: SeedUser, agencyId: string) => (query: string, name: string, allow?: Allow): Probe => ({
+      name: `${name} (${agencyId}) as ${as}`,
+      ...get(agencyShifts, `/api/agencies/${agencyId}/shifts?${query}`, as, { agencyId }),
+      allow,
+    });
+    const requests: Probe[] = [];
+    // The spec's agency list has no paging either: it answers every shift of one agency.
+    requests.push({
+      name: "GET /api/agencies/agency-a/shifts (spec, every shift of the agency) as agency-a",
+      ...get(agencyShifts, "/api/agencies/agency-a/shifts", "agency-a", { agencyId: "agency-a" }),
+      allow: { full: "the spec lists every shift of the agency" },
+      total: agencyTotal,
+    });
+    for (const [as, agencyId] of [["agency-a", "agency-a"], ["admin-1", "agency-a"], ["admin-1", rare]] as const) {
+      const at = make(as, agencyId);
+      requests.push(
+        at("limit=50", "agency shifts page 1"),
+        at(`limit=50&offset=${deep(agencyTotal)}`, "agency shifts deep page"),
+        at("limit=50&status=open", "agency shifts status=open"),
+        at("limit=50&status=filled", "agency shifts status=filled"),
+        at("limit=50&q=lpn", "agency shifts q=lpn"),
+        at("limit=50&q=shift-77", "agency shifts q=shift-77"),
+      );
+    }
+    const at = make("agency-a", "agency-a");
+    const topN = { role: "no index on the role", agencyName: "the agency name is in another table", status: "an enum cast to text" };
+    requests.push(...sortRequests("agency shifts", "limit=50", SHIFT_SORT_FIELDS, topN, at));
+    expect(await check(requests)).toEqual([]);
+  });
+
+  it("audit log: GET /api/audit-log", async () => {
+    const make = (query: string, name: string, allow?: Allow): Probe => ({ name: `${name} as admin-1`, ...get(auditLogList, `/api/audit-log?${query}`, "admin-1"), allow });
+    const total = AUDIT_ROWS;
+    const adminRows = await countRows("audit_log", "actor_id = 'admin-1'");
+    const topN = { action: "no index on the action", actorName: "the actor name is in another table" };
+    const requests: Probe[] = [
+      { ...make("", "audit page 1 (default 50)"), total },
+      make("limit=100", "audit limit=100"),
+      make(`limit=50&offset=${deep(total)}`, "audit deep page"),
+      make(`limit=50&offset=${total - 50}`, "audit last page"),
+      make("limit=50&actorId=admin-1", "audit actorId=admin-1"),
+      make(`limit=50&actorId=admin-1&offset=${deep(adminRows)}`, "audit actorId=admin-1 deep"),
+      make("limit=50&actorId=vol-nurse-77", "audit actorId=rare"),
+      make("limit=50&outcome=denied", "audit outcome=denied"),
+      make("limit=50&outcome=ok", "audit outcome=ok"),
+      make(`limit=50&outcome=denied&offset=${deep(Math.floor(total / 7))}`, "audit outcome=denied deep"),
+      make("limit=50&actorId=admin-1&outcome=denied", "audit actorId+outcome"),
+      make("limit=50&q=claim", "audit q=claim (action)"),
+      make("limit=50&q=shift-77", "audit q=shift-77 (target)"),
+      make("limit=50&q=Alex", "audit q=Alex (actor name)"),
+      make("limit=50&q=zzzz", "audit q=zzzz (no match)"),
+      make(`limit=50&q=shift&offset=${deep(total)}`, "audit q=shift deep"),
+      make("limit=50&q=claim&outcome=denied&actorId=admin-1", "audit q+filters"),
+      ...sortRequests("audit", "limit=50", AUDIT_SORT_FIELDS, topN, make),
+      ...sortRequests("audit", `limit=50&offset=${deep(total)}`, ["createdAt"], {}, (query, name) => make(query, `${name} deep`)),
+      ...sortRequests("audit", "limit=50&actorId=admin-1", ["createdAt"], {}, (query, name) => make(query, `${name} actorId=admin-1`)),
+    ];
+    expect(await check(requests)).toEqual([]);
+  });
+
+  it("credentials: GET /api/credentials", async () => {
+    const total = CREDENTIALS + 2;
+    const nurseTotal = await countRows("credentials", "nurse_id = 'nurse-1'");
+    const make = (as: SeedUser) => (query: string, name: string, allow?: Allow): Probe => ({
+      name: `${name} as ${as}`,
+      ...get(credentialList, `/api/credentials?${query}`, as),
+      allow,
+    });
+    const admin = make("admin-1");
+    const nurse = make("nurse-1");
+    const topN = { nurseName: "the nurse name is in another table", status: "an enum cast to text", expiresOn: "no index on the expiry date" };
+    const requests: Probe[] = [
+      { ...admin("", "credentials page 1 (default 50)"), total },
+      admin(`limit=50&offset=${deep(total)}`, "credentials deep page"),
+      admin("limit=50&status=pending", "credentials status=pending"),
+      admin("limit=50&status=approved", "credentials status=approved"),
+      admin("limit=50&status=rejected", "credentials status=rejected"),
+      admin(`limit=50&status=pending&offset=${deep(Math.floor(total / 3))}`, "credentials status=pending deep"),
+      admin("limit=50&nurseId=nurse-1", "credentials nurseId=nurse-1"),
+      admin("limit=50&nurseId=vol-nurse-77", "credentials nurseId=rare"),
+      admin("limit=50&nurseId=nurse-1&status=approved", "credentials nurseId+status"),
+      admin("limit=50&q=license-77", "credentials q=license-77 (file name)"),
+      admin("limit=50&q=Nurse 77", "credentials q=Nurse 77 (nurse name)"),
+      admin("limit=50&q=maria", "credentials q=maria (seed nurse)"),
+      admin("limit=50&q=zzzz", "credentials q=zzzz (no match)"),
+      admin(`limit=50&q=license&offset=${deep(total)}`, "credentials q=license deep"),
+      ...sortRequests("credentials", "limit=50", CREDENTIAL_SORT_FIELDS, topN, admin),
+      ...sortRequests("credentials", `limit=50&offset=${deep(total)}`, ["createdAt"], {}, (query, name) => admin(query, `${name} deep`)),
+      nurse("", "credentials own, page 1"),
+      nurse(`limit=50&offset=${deep(nurseTotal)}`, "credentials own, deep page"),
+      nurse("limit=50&q=license-2", "credentials own, q=license-2"),
+      nurse("limit=50&sort=-createdAt", "credentials own, sort=-createdAt"),
+      nurse("limit=50&sort=expiresOn", "credentials own, sort=expiresOn", { topN: "no index on the expiry date" }),
+    ];
+    expect(await check(requests)).toEqual([]);
+  });
+
+  it("cancellations: GET /api/cancellations", async () => {
+    const total = CANCELLATIONS;
+    const make = (as: SeedUser) => (query: string, name: string, allow?: Allow): Probe => ({
+      name: `${name} as ${as}`,
+      ...get(cancellationList, `/api/cancellations?${query}`, as),
+      allow: as === "agency-a" ? { ...allow, gap: GAP_AGENCY_SCOPE } : allow,
+    });
+    const topN = { shiftId: "the shift id is a text expression", reason: "an enum cast to text" };
+    const requests: Probe[] = [];
+    for (const as of ["admin-1", "agency-a", "nurse-1"] as const) {
+      const at = make(as);
+      requests.push(
+        at("", "cancellations page 1 (default 50)"),
+        at("limit=50&offset=" + deep(as === "admin-1" ? total : 100), "cancellations deep page"),
+        at("limit=50&reason=no-show", "cancellations reason=no-show"),
+        at("limit=50&reason=advance", "cancellations reason=advance"),
+        at("limit=50&shiftId=shift-77", "cancellations shiftId=shift-77"),
+        at("limit=50&q=shift-77", "cancellations q=shift-77"),
+        at("limit=50&q=maria", "cancellations q=maria (nurse name)"),
+        at("limit=50&q=zzzz", "cancellations q=zzzz (no match)"),
+      );
+    }
+    const admin = make("admin-1");
+    requests.push(
+      { ...admin("limit=50", "cancellations total"), total },
+      admin(`limit=50&reason=no-show&offset=${deep(total / 2)}`, "cancellations reason=no-show deep"),
+      admin("limit=50&reason=advance&q=shift", "cancellations reason+q"),
+      ...sortRequests("cancellations", "limit=50", CANCELLATION_SORT_FIELDS, topN, admin),
+      ...sortRequests("cancellations", "limit=50", CANCELLATION_SORT_FIELDS, topN, make("agency-a")),
+      ...sortRequests("cancellations", `limit=50&offset=${deep(total)}`, ["createdAt"], {}, (query, name) => admin(query, `${name} deep`)),
+    );
+    expect(await check(requests)).toEqual([]);
+  });
+
+  it("timesheets: GET /api/timesheets", async () => {
+    const total = await countRows("shifts", "status = 'filled' and date <= '2026-11-26'");
+    const make = (as: SeedUser) => (query: string, name: string, allow?: Allow): Probe => ({
+      name: `${name} as ${as}`,
+      ...get(timesheetList, `/api/timesheets?${query}`, as),
+      allow,
+    });
+    const topN = { hours: "hours is computed from the shift times", nurseName: "the nurse name is in another table", agencyName: "the agency name is in another table" };
+    const requests: Probe[] = [];
+    for (const as of ["admin-1", "agency-a", "nurse-1"] as const) {
+      const at = make(as);
+      requests.push(
+        at("", "timesheets page 1 (default 50)"),
+        at(`limit=50&offset=${deep(as === "admin-1" ? total : 300)}`, "timesheets deep page"),
+        at("limit=50&q=lpn", "timesheets q=lpn"),
+        at("limit=50&q=shift-77", "timesheets q=shift-77"),
+        at("limit=50&q=Nurse 77", "timesheets q=Nurse 77 (nurse name)"),
+        at("limit=50&q=zzzz", "timesheets q=zzzz (no match)"),
+        ...sortRequests("timesheets", "limit=50", TIMESHEET_SORT_FIELDS, topN, at),
+      );
+    }
+    const admin = make("admin-1");
+    requests.push(
+      { ...admin("limit=50", "timesheets total"), total },
+      admin("limit=50&nurseId=nurse-1", "timesheets nurseId=nurse-1"),
+      admin("limit=50&nurseId=vol-nurse-77", "timesheets nurseId=rare"),
+      admin("limit=50&agencyId=agency-a", "timesheets agencyId=agency-a"),
+      admin("limit=50&agencyId=vol-agency-7", "timesheets agencyId=rare"),
+      admin("limit=50&agencyId=agency-a&nurseId=nurse-1", "timesheets agencyId+nurseId"),
+      admin(`limit=50&q=shift&offset=${deep(total)}`, "timesheets q=shift deep"),
+      ...sortRequests("timesheets", `limit=50&offset=${deep(total)}`, ["date"], {}, (query, name) => admin(query, `${name} deep`)),
+    );
+    expect(await check(requests)).toEqual([]);
+  });
+
+  it("counts: GET /api/shifts/counts and /api/agencies/:agencyId/shifts/counts", async () => {
+    const requests: Probe[] = [];
+    for (const as of ["admin-1", "agency-a", "nurse-1"] as const) {
+      requests.push({ name: `shift counts as ${as}`, ...get(shiftCounts, "/api/shifts/counts", as) });
+    }
+    for (const [as, agencyId] of [["agency-a", "agency-a"], ["admin-1", "agency-a"], ["admin-1", "vol-agency-7"]] as const) {
+      requests.push({
+        name: `agency counts (${agencyId}) as ${as}`,
+        ...get(agencyCounts, `/api/agencies/${agencyId}/shifts/counts`, as, { agencyId }),
+      });
+    }
+    expect(await check(requests)).toEqual([]);
+  });
+});
