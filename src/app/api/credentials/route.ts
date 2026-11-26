@@ -44,6 +44,8 @@ export const POST = route(async (request: Request) => {
   const fileName = file.name.split(/[\\/]/).pop()?.slice(0, 255) || "file";
 
   const created = await db.transaction(async (tx) => {
+    // A new upload replaces the nurse's earlier unreviewed one, so nobody can fill the database with files.
+    await tx.delete(credentials).where(and(eq(credentials.nurseId, user.id), eq(credentials.status, "pending")));
     const [row] = await tx
       .insert(credentials)
       .values({ nurseId: user.id, expiresOn: expiresOn.data, fileName, fileType, fileData: Buffer.from(data) })

@@ -16,7 +16,7 @@ process.env.JWT_SECRET = "test-secret-test-secret-test-secret-1234";
 beforeAll(() => migrate(testDb, { migrationsFolder: "drizzle" }));
 
 beforeEach(async () => {
-  // Fixed clock: nurse-1's credential expires 2027-01-01, so tests must not depend on today's date.
+  // Fixed clock, so "today" (timesheets, token expiry) is the same on every run.
   vi.useFakeTimers({ now: new Date("2026-11-26T12:00:00Z"), toFake: ["Date"] });
   await seed(testDb as never);
 });

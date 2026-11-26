@@ -95,7 +95,8 @@ examples depend on them, so "fixing" them fails the automated checks.
     it, and the admin, with either reason. This may change: see `PENDING.md`.
 30. An uploaded credential is "pending" until the admin approves it. Only an
     approved, unexpired credential allows claims.
-31. Uploaded files are private, PDF, JPG or PNG only, 5 MB at most.
+31. Uploaded files are private, PDF, JPG or PNG only, 4 MB at most. (Vercel refuses any request
+    over 4.5 MB before our code runs.)
 32. Screens:
     - The root address shows the login form.
     - Each role's page shows everything for that role, with no menu needed.
@@ -107,6 +108,25 @@ examples depend on them, so "fixing" them fails the automated checks.
 34. Passwords are stored hashed. No secrets in code.
 35. Our own lists get server-side search and paging. The required answer shapes
     stay untouched.
+
+## D. Additions outside the spec (owner approved 2026-11-26)
+
+The spec defines none of these. `README.md` lists every route and its parameters.
+
+36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations.
+37. Filters and paging (`status`, `claimedBy`, `limit`, `offset`, total in `X-Total-Count`) are
+    optional. With no parameters the two spec lists answer exactly as the spec shows.
+38. Any signed-in role can list all shifts. The admin can read any agency's list.
+39. Shifts are listed in creation order. New ids continue the seed: `shift-4`, `shift-5`.
+40. A shift's `role` is any short name. The spec's data uses RN and LPN and lists no allowed values.
+41. Status codes: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id or address,
+    405 wrong method, 409 `Shift is not claimed` when cancelling an open shift.
+42. Login tokens last 12 hours. A wrong email, a wrong password and a missing field all get the
+    same 401, in the same time.
+43. A credential is judged on the day of the shift, and counts through its expiry date.
+44. A new upload replaces the nurse's earlier unreviewed upload.
+45. Timesheets: one row per filled shift dated today or earlier. Hours come from the shift times.
+46. Security headers on every answer. Deploys run migrations. Nothing seeds automatically.
 
 ## Commands
 

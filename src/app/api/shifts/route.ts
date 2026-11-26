@@ -16,7 +16,8 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "must be a 24-hour ti
 
 // No "end after start" and no "date in the future" checks, on purpose: AGENTS.md rules 19 and 20.
 const NewShift = z.object({
-  role: z.enum(["RN", "LPN", "CNA"]),
+  // The spec lists no allowed roles (its data uses RN and LPN), so any short role name passes.
+  role: z.string().regex(/^[A-Za-z][A-Za-z0-9 -]{0,19}$/, "must be a short role name like RN"),
   date: z.iso.date(),
   startTime: time,
   endTime: time,
@@ -33,11 +34,14 @@ export const POST = route(async (request) => {
   const input = await readBody(request, NewShift);
 
   // The agency always comes from the token, never from the body (rule 11).
-  const [{ id }] = await db
-    .insert(shifts)
-    .values({ ...input, agencyId: agency.id })
-    .returning({ id: shifts.id });
-  await audit({ actorId: agency.id, action: "shift.post", outcome: "ok", target: id });
+  const id = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(shifts)
+      .values({ ...input, agencyId: agency.id })
+      .returning({ id: shifts.id });
+    await audit({ actorId: agency.id, action: "shift.post", outcome: "ok", target: created.id }, tx);
+    return created.id;
+  });
 
   const shift = await findShift(id);
   if (!shift) throw new HttpError(500, "Internal server error");

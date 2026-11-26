@@ -7,9 +7,10 @@ import { signToken } from "@/lib/auth";
 import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
 import { hashPassword, verifyPassword } from "@/lib/password";
 
+// A missing field counts as a wrong one, so every failed login gets the spec's single 401.
 const Body = z.object({
-  email: z.string().max(254).trim().toLowerCase(),
-  password: z.string().max(200),
+  email: z.string().max(254).trim().toLowerCase().default(""),
+  password: z.string().max(200).default(""),
 });
 
 // Verified when the email is unknown, so a wrong email takes as long as a wrong password.
@@ -21,7 +22,8 @@ export const POST = route(async (request) => {
   const passwordMatches = await verifyPassword(password, user?.passwordHash ?? (await decoyHash));
 
   if (!user || !passwordMatches) {
-    await audit({ actorId: user?.id, action: "auth.login", outcome: "denied", detail: { email } });
+    // The typed email is not stored: people sometimes type a password into that field.
+    await audit({ actorId: user?.id, action: "auth.login", outcome: "denied" });
     throw new HttpError(401, "Invalid email or password");
   }
 

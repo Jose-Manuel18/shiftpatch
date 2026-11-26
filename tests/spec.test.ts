@@ -1,7 +1,7 @@
 // Contract tests written from docs/ShiftPatch-Technical-Spec.md. The expected values are copied from it.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GET as agencyShifts } from "@/app/api/agencies/[agencyId]/shifts/route";
-import { POST as login } from "@/app/api/auth/login/route";
+import { GET as loginWithWrongMethod, POST as login } from "@/app/api/auth/login/route";
 import { POST as cancel } from "@/app/api/shifts/[id]/cancel/route";
 import { POST as claim } from "@/app/api/shifts/[id]/claim/route";
 import { GET as listShifts, POST as postShift } from "@/app/api/shifts/route";
@@ -197,5 +197,63 @@ describe("6. GET /api/agencies/:agencyId/shifts", () => {
     expect((await forAgency("agency-b", "admin-1")).status).toBe(200);
     expect((await forAgency("agency-a", "nurse-1")).status).toBe(403);
     expect(await forAgency("agency-z", "admin-1")).toMatchObject({ status: 404, body: { error: "Agency not found" } });
+  });
+});
+
+describe("Edge cases found by the independent review", () => {
+  const dayShift = (date: string, role = "RN") => ({ role, date, startTime: "07:00", endTime: "19:00" });
+  const idOf = (result: { body: unknown }) => (result.body as { id: string }).id;
+
+  it("still lets Maria claim an October shift once the calendar is past her expiry date", async () => {
+    vi.setSystemTime(new Date("2027-02-01T12:00:00Z"));
+    expect((await claimShift("shift-1", "nurse-1")).status).toBe(200);
+  });
+
+  it("judges the credential on the day of the shift: the expiry day is allowed, the day after is not", async () => {
+    const onExpiryDay = await postNewShift("agency-b", dayShift("2027-01-01"));
+    const dayAfter = await postNewShift("agency-b", dayShift("2027-01-02"));
+    expect((await claimShift(idOf(onExpiryDay), "nurse-1")).status).toBe(200);
+    expect(await claimShift(idOf(dayAfter), "nurse-1")).toMatchObject({
+      status: 403,
+      body: { error: "Credential expired, cannot claim shift" },
+    });
+  });
+
+  it("answers 400, not 500, for values the database cannot store", async () => {
+    expect(await claimShift("\u0000", "nurse-1")).toEqual(expect.objectContaining({ status: 400, body: { error: "Invalid input" } }));
+    expect((await postNewShift("agency-a", dayShift("0000-01-01"))).status).toBe(400);
+  });
+
+  it("treats a missing login field as a wrong one", async () => {
+    expect(await callJson(login, "POST", "/api/auth/login", { body: { email: "maria.lopez@example.com" } })).toMatchObject({
+      status: 401,
+      body: { error: "Invalid email or password" },
+    });
+  });
+
+  it("answers a wrong HTTP method in the error shape", async () => {
+    const response = loginWithWrongMethod();
+    expect([response.status, await response.json()]).toEqual([405, { error: "Method not allowed" }]);
+  });
+
+  it("lists shifts in creation order whatever their date, accepts any short role, and applies offset alone", async () => {
+    await postNewShift("agency-a", dayShift("2026-09-01", "NP")); // dated before every seed shift
+    const { body } = await callJson(listShifts, "GET", "/api/shifts?offset=2", { as: "nurse-1" });
+    expect((body as { shifts: { id: string }[] }).shifts.map((shift) => shift.id)).toEqual(["shift-3", "shift-4"]);
+  });
+
+  it("writes one audit row per change, and never stores what was typed into a failed login", async () => {
+    await claimShift("shift-1", "nurse-1");
+    await postNewShift("agency-a", dayShift("2026-10-05"));
+    await callJson(login, "POST", "/api/auth/login", { body: { email: "oops-my-password", password: "x" } });
+    const rows = await db
+      .select({ actorId: auditLog.actorId, action: auditLog.action, outcome: auditLog.outcome, target: auditLog.target, detail: auditLog.detail })
+      .from(auditLog)
+      .orderBy(auditLog.id);
+    expect(rows).toEqual([
+      { actorId: "nurse-1", action: "shift.claim", outcome: "ok", target: "shift-1", detail: null },
+      { actorId: "agency-a", action: "shift.post", outcome: "ok", target: "shift-4", detail: null },
+      { actorId: null, action: "auth.login", outcome: "denied", target: null, detail: null },
+    ]);
   });
 });

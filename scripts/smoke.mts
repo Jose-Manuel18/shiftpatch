@@ -65,6 +65,11 @@ check("agency posts a shift", await api("POST", "/api/shifts", agencyA, { role: 
   status: 201,
   body: { id: "shift-4", ...sunrise, role: "RN", date: "2026-10-05", startTime: "07:00", endTime: "19:00", status: "open", claimedBy: null },
 });
+// Two claims at the same moment on the real database: exactly one wins.
+const race = await Promise.all([api("POST", "/api/shifts/shift-4/claim", maria), api("POST", "/api/shifts/shift-4/claim", maria)]);
+check("simultaneous claims", race.map((answer) => answer.status).sort(), [200, 409]);
+check("value the database cannot store", await api("GET", "/api/shifts?claimedBy=%00", maria), { status: 400, body: { error: "Invalid input" } });
+check("wrong method", await api("GET", "/api/auth/login"), { status: 405, body: { error: "Method not allowed" } });
 check("nurse cannot post", (await api("POST", "/api/shifts", maria, { role: "RN", date: "2026-10-05", startTime: "07:00", endTime: "19:00" })).status, 403);
 
 // Overlap rule on the real database: Maria now holds shift-1 (2026-10-02 19:00 to 07:00).

@@ -12,6 +12,12 @@ export class HttpError extends Error {
 
 export const json = (body: unknown, status = 200, headers?: HeadersInit) => Response.json(body, { status, headers });
 
+/** The Postgres error code behind a failed query, if any. Drizzle wraps the driver's error in `cause`. */
+export function pgErrorCode(error: unknown): string | undefined {
+  const cause = error instanceof Error ? error.cause : undefined;
+  return cause instanceof Error && "code" in cause && typeof cause.code === "string" ? cause.code : undefined;
+}
+
 /** Each route file exports this for the methods it does not handle, so that also answers in the error shape. */
 export const methodNotAllowed = () => json({ error: "Method not allowed" }, 405);
 
@@ -22,6 +28,8 @@ export function route<Args extends unknown[]>(handler: (request: Request, ...arg
       return await handler(request, ...args);
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, error.status);
+      // Class 22 is "data exception": a value Postgres cannot store, such as a NUL byte or the year 0000.
+      if (pgErrorCode(error)?.startsWith("22")) return json({ error: "Invalid input" }, 400);
       console.error(error);
       return json({ error: "Internal server error" }, 500);
     }

@@ -1,4 +1,4 @@
-import { and, count, eq, type SQL } from "drizzle-orm";
+import { and, count, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
 import { shifts, users } from "@/db/schema";
 
@@ -38,8 +38,8 @@ type ShiftFilter = {
 };
 
 /**
- * Lists shifts oldest first. With no `limit` it returns every match, because the spec's
- * `GET /api/shifts` "lists every shift" with no paging in its answer shape.
+ * Lists shifts in the order they were created (seed first, newest post last). With no `limit` it
+ * returns every match, because the spec's `GET /api/shifts` "lists every shift" with no paging.
  */
 export async function listShifts(filter: ShiftFilter = {}): Promise<{ shifts: Shift[]; total: number }> {
   const conditions: SQL[] = [];
@@ -48,8 +48,10 @@ export async function listShifts(filter: ShiftFilter = {}): Promise<{ shifts: Sh
   if (filter.claimedBy) conditions.push(eq(shifts.claimedBy, filter.claimedBy));
   const where = and(...conditions);
 
-  const query = selectShifts().where(where).orderBy(shifts.date, shifts.startTime, shifts.id).$dynamic();
-  if (filter.limit) query.limit(filter.limit).offset(filter.offset ?? 0);
+  // Ids are "shift-<n>", so shorter-then-alphabetical is numeric order: shift-2 before shift-10.
+  const query = selectShifts().where(where).orderBy(sql`length(${shifts.id})`, shifts.id).$dynamic();
+  if (filter.limit) query.limit(filter.limit);
+  if (filter.offset) query.offset(filter.offset);
 
   const [rows, [{ total }]] = await Promise.all([query, db.select({ total: count() }).from(shifts).where(where)]);
   return { shifts: rows.map(toShift), total };

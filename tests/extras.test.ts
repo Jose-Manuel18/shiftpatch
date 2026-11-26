@@ -46,6 +46,14 @@ describe("POST /api/credentials", () => {
     expect(JSON.stringify(body)).not.toContain("fileData");
   });
 
+  it("replaces the nurse's earlier unreviewed upload, so files cannot pile up", async () => {
+    const first = await uploaded("nurse-1");
+    const second = await uploaded("nurse-1");
+    const pending = await db.select({ id: credentials.id }).from(credentials).where(eq(credentials.status, "pending"));
+    expect(first).not.toBe(second);
+    expect(pending).toEqual([{ id: second }]);
+  });
+
   it("detects the type from the bytes, not the name", async () => {
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
     const { body } = await uploadAs("nurse-1", form(png, "scan.pdf"));
