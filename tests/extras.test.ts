@@ -288,6 +288,30 @@ describe("GET /api/cancellations", () => {
     expect((await get("admin-1", "?reason=nope")).status).toBe(400);
   });
 
+  // PENDING.md item 3: the admin table marks shifts reopened by a cancel, with one call per page of shifts.
+  it("takes a comma list of shift ids, so one call covers a page of shifts", async () => {
+    await insert();
+    const shiftIds = (body: unknown) => (body as { cancellations: { shiftId: string }[] }).cancellations.map((c) => c.shiftId);
+    const both = await get("admin-1", "?shiftId=shift-1,shift-2,shift-3");
+    expect(both.headers.get("X-Total-Count")).toBe("2");
+    expect(shiftIds(both.body)).toEqual(["shift-3", "shift-2"]);
+    expect(shiftIds((await get("admin-1", "?shiftId=%20shift-2%20,,")).body)).toEqual(["shift-2"]);
+    expect(shiftIds((await get("admin-1", "?shiftId=shift-1,shift-99")).body)).toEqual([]);
+  });
+
+  it("keeps each role's scope when given a list of shift ids", async () => {
+    await insert();
+    expect(await get("agency-a", "?shiftId=shift-2,shift-3")).toMatchObject({ body: { cancellations: [{ shiftId: "shift-2" }] } });
+    expect(await get("nurse-2", "?shiftId=shift-2,shift-3")).toMatchObject({ body: { cancellations: [{ shiftId: "shift-3" }] } });
+  });
+
+  it("answers 400 for more than 100 shift ids", async () => {
+    const many = Array.from({ length: 101 }, (_, i) => `shift-${i + 1}`).join(",");
+    expect(await get("admin-1", `?shiftId=${many}`)).toMatchObject({ status: 400, body: { error: "shiftId: must list at most 100 ids" } });
+    const hundred = Array.from({ length: 100 }, (_, i) => `shift-${i + 1}`).join(",");
+    expect((await get("admin-1", `?shiftId=${hundred}`)).status).toBe(200);
+  });
+
   it("answers 401 with no token", async () => {
     expect((await get()).status).toBe(401);
   });

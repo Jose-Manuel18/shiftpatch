@@ -2,15 +2,17 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GET as agencyCounts } from "@/app/api/agencies/[agencyId]/shifts/counts/route";
 import { GET as agencyShifts } from "@/app/api/agencies/[agencyId]/shifts/route";
+import { GET as auditExport } from "@/app/api/audit-log/export/route";
 import { GET as auditLogList } from "@/app/api/audit-log/route";
 import { GET as cancellationList } from "@/app/api/cancellations/route";
 import { GET as credentialList } from "@/app/api/credentials/route";
 import { GET as shiftCounts } from "@/app/api/shifts/counts/route";
 import { GET as shiftList } from "@/app/api/shifts/route";
+import { GET as timesheetExport } from "@/app/api/timesheets/export/route";
 import { GET as timesheetList } from "@/app/api/timesheets/route";
 import { db } from "@/db/client";
 import { seed } from "@/db/seed";
-import { AUDIT_SORT_FIELDS } from "@/lib/audit";
+import { AUDIT_SORT_FIELDS } from "@/lib/audit-log";
 import { CANCELLATION_SORT_FIELDS } from "@/lib/cancellations";
 import { CREDENTIAL_SORT_FIELDS } from "@/lib/credentials";
 import { SHIFT_SORT_FIELDS } from "@/lib/shifts";
@@ -51,6 +53,9 @@ import { recorder } from "./recorder";
  *       ordered index and filters. Searches that match often stop after one page and pass.
  *   (g) An agency's cancellations. A cancellation has no agency of its own, so the agency filter goes
  *       through `shifts`. Postgres reads the cancellations table, or walks it, to find them.
+ *   The CSV exports (B4) page through the same list functions, 1,000 rows at a time, so each of their batch queries
+ *   gets the same check with its own limit and offset. An export is allowed to take longer (`export`): it
+ *   sends every matching row, by design.
  *   A deep page needs no special case: its budget grows with its `offset`, because OFFSET cannot skip rows.
  */
 
@@ -67,6 +72,7 @@ const AUDIT_ROWS = 50_000 * (SCALE === 1 ? 1 : 10);
 // so a slow CI runner never fails this test for being slow. The plan check does not depend on speed.
 const PAGE_CEILING_MS = 250;
 const FULL_LIST_CEILING_MS = 2_000;
+const EXPORT_CEILING_MS = 5_000;
 const REFERENCE_MS = 45;
 let slowness = 1;
 /** Rows a page may look at: a page read from an index looks at about `offset + limit`; this leaves room for filters. */
@@ -200,7 +206,7 @@ function describePlan(node: PlanNode, depth = 0): string {
   return ["  ".repeat(depth) + label + rows, ...children(node).map((child) => describePlan(child, depth + 1))].join("\n");
 }
 
-type Allow = { full?: string; topN?: string; gap?: string };
+type Allow = { full?: string; topN?: string; gap?: string; export?: string };
 
 const GAP_Q = "(f) q: the OR with a users sub-select cannot use the trigram indexes (B12)";
 const GAP_AGENCY_SCOPE = "(g) agency scope on cancellations goes through shifts (B12)";
@@ -220,6 +226,12 @@ type Probe = {
 
 type Result = { name: string; ms: number; rows: number; queries: number; read: number; note: string };
 const results: Result[] = [];
+
+/** The budget of one recorded query, from its own `limit` and `offset` (an export sends batches of 1,000). */
+function queryBudget(text: string, params: unknown[]): number {
+  const [, limit, offset] = /\blimit \$(\d+)(?: offset \$(\d+))?/i.exec(text) ?? [];
+  return readBudget(offset ? Number(params[Number(offset) - 1]) : 0, limit ? Number(params[Number(limit) - 1]) : Infinity);
+}
 
 const isCount = (query: string) => /^select count\(/i.test(query.trim());
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -252,19 +264,22 @@ async function check(requests: Probe[]): Promise<string[]> {
       failures.push(`${request.name}: answered ${response.status}`);
       continue;
     }
-    const body = (await response.json()) as Record<string, unknown[]>;
-    const list = Object.values(body).find(Array.isArray) ?? [];
+    const isCsv = response.headers.get("content-type")?.startsWith("text/csv");
+    const list: unknown[] = isCsv
+      ? (await response.text()).split("\r\n").slice(1, -1)
+      : Object.values((await response.json()) as Record<string, unknown[]>).find(Array.isArray) ?? [];
     if (request.total !== undefined && Number(response.headers.get("X-Total-Count")) !== request.total) {
       failures.push(`${request.name}: X-Total-Count ${response.headers.get("X-Total-Count")}, expected ${request.total}`);
     }
 
     const query = new URL(`http://test${request.path}`).searchParams;
     const allow: Allow = { ...(query.has("q") ? { gap: GAP_Q } : {}), ...request.allow };
-    const budget = readBudget(Number(query.get("offset") ?? 0), Number(query.get("limit") ?? 50));
     let read = 0;
 
     for (const { sql: text, params } of queries) {
+      if (!/^select\b/i.test(text.trim())) continue; // EXPLAIN ANALYZE runs the query, so never an insert
       if (isCount(text)) continue; // (b): a count must touch every matching row
+      const budget = queryBudget(text, params);
       const plan = await explain(text, params);
       const over = [...rowsLooked(plan)].filter(([, rows]) => rows > budget);
       read = Math.max(read, ...[...rowsLooked(plan).values()]);
@@ -275,9 +290,10 @@ async function check(requests: Probe[]): Promise<string[]> {
 
     const ms = median(times);
     // A request that may read a whole table takes longer as the table grows.
-    const ceiling = slowness * (allow.full ? FULL_LIST_CEILING_MS : allow.gap ? PAGE_CEILING_MS * SCALE : PAGE_CEILING_MS);
+    const ceiling =
+      slowness * (allow.export ? EXPORT_CEILING_MS * SCALE : allow.full ? FULL_LIST_CEILING_MS : allow.gap ? PAGE_CEILING_MS * SCALE : PAGE_CEILING_MS);
     if (ms > ceiling) failures.push(`${request.name}: median ${ms.toFixed(0)} ms is over ${ceiling} ms`);
-    const note = allow.full ? "full list" : allow.topN ? "top-N sort" : allow.gap ? "known gap" : "";
+    const note = allow.export ? "export" : allow.full ? "full list" : allow.topN ? "top-N sort" : allow.gap ? "known gap" : "";
     results.push({ name: request.name, ms, rows: list.length, queries: queries.length, read, note });
   }
   return failures;
@@ -556,6 +572,21 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       admin(`limit=50&q=shift&offset=${deep(total)}`, "timesheets q=shift deep"),
       ...sortRequests("timesheets", `limit=50&offset=${deep(total)}`, ["date"], {}, (query, name) => admin(query, `${name} deep`)),
     );
+    expect(await check(requests)).toEqual([]);
+  });
+
+  // Last, because each export writes an audit row, which would change the totals the tests above expect.
+  it("exports: GET /api/audit-log/export and GET /api/timesheets/export", async () => {
+    const allow = { export: "an export sends every matching row, in batches of 1,000" };
+    const requests: Probe[] = [
+      { name: "audit export actorId=admin-1 as admin-1", ...get(auditExport, "/api/audit-log/export?actorId=admin-1", "admin-1"), allow },
+      { name: "audit export outcome=denied sort=-createdAt as admin-1", ...get(auditExport, "/api/audit-log/export?outcome=denied&sort=-createdAt", "admin-1"), allow },
+      { name: "audit export actorId=rare as admin-1", ...get(auditExport, "/api/audit-log/export?actorId=vol-nurse-77", "admin-1"), allow },
+      { name: "timesheets export as admin-1", ...get(timesheetExport, "/api/timesheets/export", "admin-1"), allow },
+      { name: "timesheets export as agency-a", ...get(timesheetExport, "/api/timesheets/export", "agency-a"), allow },
+      { name: "timesheets export as nurse-1", ...get(timesheetExport, "/api/timesheets/export", "nurse-1"), allow },
+      { name: "timesheets export nurseId=rare as admin-1", ...get(timesheetExport, "/api/timesheets/export?nurseId=vol-nurse-77", "admin-1"), allow },
+    ];
     expect(await check(requests)).toEqual([]);
   });
 

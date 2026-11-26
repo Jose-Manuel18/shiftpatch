@@ -17,12 +17,12 @@ sign-in does not work.
 
 ## Decisions (owner)
 
-- [ ] **D1. How the frontend keeps the login token.** Today the backend only accepts the token in
-  the `Authorization` header. The safer option is a cookie that page scripts cannot read, which
-  needs a backend change (B7).
+- [x] **D1. How the frontend keeps the login token.** Decided 2026-11-26: the HttpOnly cookie
+  (option B, opt-in). Today the backend only accepts the token in the `Authorization` header. The
+  safer option is a cookie that page scripts cannot read, which needs a backend change (B7).
   Depends on: nothing.
-- [ ] **D2. Limit login attempts or not.** It stops password guessing, but a tight limit could lock
-  out the reviewers' own scripts.
+- [x] **D2. Limit login attempts or not.** Decided 2026-11-26: yes, a generous limit: failed logins
+  only, 20 per IP and email and 100 per IP, per 15 minutes.
   Depends on: nothing.
 - [x] **D3. Final scope.** Decided 2026-11-26. Firm: everything on the wish list except email,
   PostHog and the export. Stretch: PostHog and email. Out on purpose: the export as asked.
@@ -50,6 +50,10 @@ sign-in does not work.
   Depends on: F1.
 - [ ] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
   Depends on: F1. Also I4, if PostHog is built.
+- [x] **I6. Production build in CI.** Done 2026-11-26: a `build` job runs `pnpm build` on every pull
+  request. B4 passed CI but failed on Vercel: two files imported each other, and only the production
+  build loads them in the order that crashes. This job catches that before Vercel does.
+  Depends on: nothing.
 
 ## Backend
 
@@ -66,23 +70,33 @@ sign-in does not work.
   answer exactly as before. Migration 0002 adds `pg_trgm` and trigram indexes. Each list's filter,
   search, sort and scope lives in one function in `src/lib/`, for B4 to reuse.
   Depends on: nothing.
-- [ ] **B4. Export to a file.** CSV download of the audit log and the timesheets, with the same
-  filters and permissions as the lists. This is not the inspector export (see `ESCALATION.md`).
+- [x] **B4. Export to a file.** Done 2026-11-26: `GET /api/audit-log/export` (admin) and
+  `GET /api/timesheets/export` (scoped like the list) stream every matching row as CSV with the
+  lists' own filters, `q` and `sort`, a byte-order mark, CRLF, formula escaping and one `ok` audit
+  row each. Not the inspector export (see `ESCALATION.md`).
   Depends on: B3.
 - [ ] **B5. Volume test.** Load 10,000+ shifts and audit rows into the test database and check every
   list stays paged and fast. Add indexes where a query scans the whole table. Note: the shift list
   sorts on an expression (`length(id), id`).
   Depends on: B3.
-- [ ] **B6. Login attempt limit.** Must be generous enough for scripted logins.
+- [x] **B6. Login attempt limit.** Done 2026-11-26: failed logins only, 20 per IP and email and 100
+  per IP per 15 minutes; past it, 429 `Too many failed logins, try again later` with `Retry-After`,
+  checked before the password. A correct login never counts and clears its pair's count. Counters
+  live in the `login_attempts` table (migration 0003) under an HMAC key, so no raw email or address
+  is stored. Listed in README.
   Depends on: D2.
-- [ ] **B7. Cookie sign-in.** Login also sets the cookie, routes accept header or cookie, and cookie
-  requests are protected against cross-site calls. The spec's header flow stays as is.
+- [x] **B7. Cookie sign-in.** Done 2026-11-26: login sets the HttpOnly cookie
+  `__Host-shiftpatch_session` only when the request sends `X-Auth-Mode: cookie`. Routes accept the
+  header or the cookie (the header wins; a bad header is never rescued by the cookie). Cookie requests
+  that change data need a same-origin `Origin` (403 otherwise). New `POST /api/auth/logout` (204).
+  The spec's header flow is unchanged. Listed in README ("Cookie sign-in").
   Depends on: D1 (only if the decision is "cookie").
 - [ ] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
   the seed addresses (`example.com`, `.example`).
   Depends on: F1.
-- [ ] **B9. Apply the recruiter's answers.** `PENDING.md` items 2 (who may cancel) and 3 (when the
-  badge reads "cancelled"). Update `AGENTS.md` rule 29 if it changes.
+- [x] **B9. Apply the recruiter's answers.** Done 2026-11-26: the recruiter answered "up to your
+  judgment" for all three `PENDING.md` items, so each fallback is now the decision. Rule 29 stays.
+  `GET /api/cancellations?shiftId=` takes a comma list of up to 100 ids, for the admin badge marker.
   Depends on: the recruiter's reply.
 - [x] **B10. Close the review leftovers.** Done 2026-11-26: (1) a shift whose end time equals its
   start time keeps lasting 24 hours (documented in rule 20, locked in by tests); (2) a nurse gets
@@ -90,8 +104,10 @@ sign-in does not work.
   an unknown id); (3) 400 and 404 answers to a signed-in user now write an audit row, and requests
   without a valid token (401), wrong methods (405) and unknown addresses still write none.
   Depends on: nothing.
-- [ ] **B11. Credential type.** License or TB test.
-  Depends on: the founder's answer to `ESCALATION.md`.
+- [x] **B11. Credential type.** License or TB test. Closed 2026-11-26, not built: it was only for
+  the case where the founder picks "store less" (option E) in `ESCALATION.md`. No reply comes during
+  the trial (rule 18), so the escalation stands as the answer and the follow-up stays in it.
+  Depends on: nothing.
 
 ## Frontend (owner's thread)
 

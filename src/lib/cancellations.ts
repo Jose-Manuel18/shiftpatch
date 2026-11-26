@@ -11,7 +11,8 @@ type CancellationFilter = {
   agencyId?: string;
   /** Scope: only cancellations of shifts this nurse held. */
   previousNurseId?: string;
-  shiftId?: string;
+  /** One or more shift ids. The admin table asks for a whole page of shifts in one call. */
+  shiftIds?: string[];
   reason?: (typeof cancellations.$inferSelect)["reason"];
   /** Case-insensitive "contains" on the shift id and the previous nurse's name. */
   q?: string;
@@ -25,7 +26,7 @@ export async function listCancellations(filter: CancellationFilter = {}) {
   const conditions: (SQL | undefined)[] = [];
   if (filter.agencyId) conditions.push(eq(shifts.agencyId, filter.agencyId));
   if (filter.previousNurseId) conditions.push(eq(cancellations.previousNurseId, filter.previousNurseId));
-  if (filter.shiftId) conditions.push(eq(cancellations.shiftId, filter.shiftId));
+  if (filter.shiftIds?.length) conditions.push(inArray(cancellations.shiftId, filter.shiftIds));
   if (filter.reason) conditions.push(eq(cancellations.reason, filter.reason));
   conditions.push(
     search(filter.q, (like) => [

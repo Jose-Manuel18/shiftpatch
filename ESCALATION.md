@@ -1,6 +1,7 @@
 # Escalation: one-click export of license documents and TB test results
 
-Raised on 2026-11-26, for the founder. Status: open, waiting for a decision.
+Raised on 2026-11-26, to the founder. Status: escalated. This delivery ships without the export and
+does not wait for an answer.
 
 ## Problem
 

@@ -1,0 +1,26 @@
+import { requireUser } from "@/lib/auth";
+import { auditExport, CSV_BATCH_SIZE, csvResponse } from "@/lib/csv";
+import { methodNotAllowed, readQuery, route } from "@/lib/http";
+import { listTimesheets, timesheetQuery, timesheetScope } from "@/lib/timesheets";
+
+const COLUMNS = ["shiftId", "date", "startTime", "endTime", "hours", "role", "nurseId", "nurseName", "agencyId", "agencyName"] as const;
+
+/** The timesheets as a CSV file: same scope, filters, `q` and `sort` as the list, every matching row, no paging. */
+export const GET = route(async (request: Request) => {
+  const user = await requireUser(request);
+  // `limit` and `offset` are read by the shared query but ignored: an export is every matching row.
+  const { q, sort, nurseId, agencyId } = readQuery(request, timesheetQuery);
+  const query = { q, sort, nurseId, agencyId };
+  const filter = { ...timesheetScope(user, query), q, sort };
+
+  const first = await listTimesheets({ ...filter, limit: CSV_BATCH_SIZE });
+  return csvResponse({
+    name: "timesheets",
+    columns: COLUMNS,
+    first: { rows: first.timesheets, total: first.total },
+    next: async (offset) => (await listTimesheets({ ...filter, limit: CSV_BATCH_SIZE, offset, countTotal: false })).timesheets,
+    done: auditExport(user.id, "timesheets.export", query),
+  });
+});
+
+export { methodNotAllowed as DELETE, methodNotAllowed as PATCH, methodNotAllowed as POST, methodNotAllowed as PUT };

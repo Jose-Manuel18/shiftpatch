@@ -62,7 +62,8 @@ unedited as part of the trial.
     no secrets in git history.
 18. An `ESCALATION.md` (Problem, Root cause, Alternative solutions considered,
     Recommended solution, Impact/urgency) is committed the moment we hit a real
-    escalation. Never as a defensive habit.
+    escalation. Never as a defensive habit. Escalating means saying what we can't
+    build, why, and to whom. No reply comes during the trial, so nothing waits for one.
 
 ## B. Must stay allowed
 
@@ -95,7 +96,8 @@ examples depend on them, so "fixing" them fails the automated checks.
 27. An agency reads and changes only its own shifts. The admin sees all.
 28. A claim on a shift that is not open gets 409. Only one nurse can win.
 29. Cancel is allowed for the nurse who holds the shift, the agency that owns
-    it, and the admin, with either reason. This may change: see `PENDING.md`.
+    it, and the admin, with either reason. The recruiter left this to our judgment
+    (`PENDING.md` item 2, 2026-11-26).
 30. An uploaded credential is "pending" until the admin approves it. Only an
     approved, unexpired credential allows claims.
 31. Uploaded files are private, PDF, JPG or PNG only, 4 MB at most. (Vercel refuses any request
@@ -119,7 +121,10 @@ examples depend on them, so "fixing" them fails the automated checks.
 The spec defines none of these. `README.md` lists every route and its parameters.
 
 36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
-    who am I (`GET /api/me`), shift counts (all, and per agency).
+    who am I (`GET /api/me`), shift counts (all, and per agency), CSV export (audit log, timesheets),
+    logout (`POST /api/auth/logout`), and the opt-in cookie sign-in (login with `X-Auth-Mode: cookie`).
+    Routes also accept that cookie when there is no `Authorization` header (the header wins), and a
+    cookie request that changes data from another origin is a 403. The spec's header flow is unchanged.
 37. Filters, search, sort and paging (`status`, `claimedBy`, `q`, `sort`, `limit`, `offset`, total in
     `X-Total-Count`) are optional. With no parameters, or an empty `q` or `sort`, the two spec lists
     answer exactly as the spec shows.
@@ -127,9 +132,11 @@ The spec defines none of these. `README.md` lists every route and its parameters
 39. Shifts are listed in creation order. New ids continue the seed: `shift-4`, `shift-5`.
 40. A shift's `role` is any short name. The spec's data uses RN and LPN and lists no allowed values.
 41. Status codes: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id or address,
-    405 wrong method, 409 `Shift is not claimed` when cancelling an open shift.
+    405 wrong method, 409 `Shift is not claimed` when cancelling an open shift,
+    429 `Too many failed logins, try again later` (with `Retry-After`) on login.
 42. Login tokens last 12 hours. A wrong email, a wrong password and a missing field all get the
-    same 401, in the same time.
+    same 401, in the same time. Only failed logins count toward a limit: 20 per IP and email and
+    100 per IP, per 15 minutes. A correct login is never counted.
 43. A credential is judged on the day of the shift, and counts through its expiry date.
 44. A new upload replaces the nurse's earlier unreviewed upload.
 45. Timesheets: one row per filled shift dated today or earlier. Hours come from the shift times.
@@ -159,6 +166,8 @@ The spec defines none of these. `README.md` lists every route and its parameters
 ## Commands
 
 - `pnpm verify`: type check, lint and tests. Run it before saying anything is done.
+- `pnpm build`: the production build. CI runs it as its own job. Run it too when a change moves imports
+  between files in `src/lib/`: a circular import passes the tests but breaks the build.
 - `pnpm security`: dependency audit, Semgrep static scan (OWASP Top 10 and more) and gitleaks over
   the git history. Needs Docker. CI runs the same three as separate jobs. A false positive gets a
   narrow `nosemgrep` comment with its reason, never a blanket ignore.
