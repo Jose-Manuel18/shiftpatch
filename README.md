@@ -66,6 +66,7 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | `drizzle/0003_login_attempts.sql` | The failed-login counters behind the login limit |
 | `drizzle/0004_list_indexes.sql` | The indexes that let every list read one page instead of the whole table (see Volume) |
 | `drizzle/0005_cancellation_agency.sql` | `cancellations.agency_id` (filled from the shift for rows that already exist) and the indexes behind search and an agency's cancellations |
+| `drizzle/0006_scoped_search_indexes.sql` | The `btree_gin` extension and the composite indexes that make a search inside an agency or a nurse read only that scope (see Volume) |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
 | `tests/volume.test.ts` | The volume test (see Volume) |
 
@@ -100,10 +101,18 @@ At that size a page without `q` is a median of 8 ms (slowest 224 ms), a page wit
 1.6 s: a deep page of `q=shift`, which matches 416,667 audit rows), the full spec lists 774 to 780 ms, and the
 largest export (48,573 timesheet rows) 4.2 s. The default reporter hides the table of times; `--reporter=verbose` prints it.
 
-One case is named as an exception and may read more: a search inside a small scope (one agency's shifts, one
-nurse's credentials) for text that matches a large share of the whole table, such as `q=lpn` inside an agency
-that has no LPN shifts. It passes at the normal size. At ten times it reads every row `q` matches in the whole
-table (never more) and then drops the ones outside the scope. It is task B13 in `TASKS.md`.
+A search inside a small scope (one agency's shifts, one nurse's credentials or timesheets, an agency's
+cancellations) for text that many rows outside the scope match, such as `q=lpn` inside agency-a, used to read every match in
+the whole table (40,001 shifts at ten times, for 1 result). It no longer does
+(B13). The scope goes into every branch of the search, and seven composite `btree_gin` indexes (migration 0006:
+the scope column and the trigram of the text column in one index) answer "this scope and this text" in one probe.
+At ten times that search reads 1 row and takes 4 ms (it read 40,001 rows in 121 ms), and `q=cna`, which matches
+nothing inside agency-a, reads 0 rows in 3 ms. Scoped searches
+have no exception list. They follow the same rule as any `q`, plus one bound for a small scope: a search may read
+its whole scope, up to 2,500 rows, because walking a scope's own index range is bounded by the scope and not by the
+table (2,000 rows take 1.1 ms, against 0.77 ms through the GIN index). So the rule is
+`rows read <= max(4 x matches + 10 x (offset + limit) + 1,000, min(scopeRows, 2,500))`, with `scopeRows` counted
+with a plain `count(*)`. Above 2,500 rows in the scope Postgres chooses the GIN index by itself.
 
 `vacuum analyze` runs after the load, as autovacuum does in production. Without the `vacuum`, the rows the bulk
 inserts leave waiting in each trigram index make Postgres price every search at a full Seq Scan.

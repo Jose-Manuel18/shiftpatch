@@ -93,13 +93,14 @@ sign-in does not work.
   `tests/volume.test.ts`: a `q` request may now read `4 x matches` extra rows, since `X-Total-Count` touches
   every match. Every answer is unchanged.
   Depends on: B5.
-- [ ] **B13. Search inside a small scope for text that matches much of the table.** Found by B12. An agency's
-  shifts (or a nurse's credentials, an agency's cancellations or timesheets) searched for text that many other
-  rows match, such as `q=lpn` inside an agency with no LPN shifts, reads every row `q` matches in the whole table
-  and then drops the ones outside the scope: 40,001 shifts at ten times for 0 results. The volume test names it
-  (`KNOWN_SCOPED_Q`); it passes at the normal size. Passing the scope into each `UNION` branch was tried and does
-  not help (the planner scans the agency's rows once per branch). To try: `btree_gin` composite indexes
-  `(agency_id, trigram)`, or a two-step search that counts first. Delete `KNOWN_SCOPED_Q` when done.
+- [x] **B13. Search inside a small scope for text that matches much of the table.** Done 2026-11-26: `search()`
+  takes the scope the list already applies and repeats it in every branch; migration 0006 adds `btree_gin` and
+  seven composite GIN indexes (scope column + trigram) for shifts (agency, nurse), a nurse's credentials and
+  an agency's or nurse's cancellations. A branch whose column is the scope column becomes a one-time filter, so a
+  scope that does not match reads no rows. `q=lpn` inside agency-a at ten times: 40,001 shifts and 121 ms before,
+  1 row and 4 ms after (`q=cna`, which matches nothing in agency-a: 0 rows, 3 ms after). `KNOWN_SCOPED_Q` is gone. Scoped cases follow the `q` rule plus one
+  bound for a small scope: reading the whole scope (up to 2,500 rows) through its own index is allowed, because the
+  planner prices it about the same as the GIN probe; above 2,500 rows the normal rule applies. Every answer is unchanged.
   Depends on: B12.
 - [x] **B6. Login attempt limit.** Done 2026-11-26: failed logins only, 20 per IP and email and 100
   per IP per 15 minutes; past it, 429 `Too many failed logins, try again later` with `Retry-After`,

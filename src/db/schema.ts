@@ -74,6 +74,12 @@ export const shifts = pgTable(
       .where(sql`${t.status} = 'filled'`),
     index("shifts_role_trgm_idx").using("gin", t.role.op("gin_trgm_ops")),
     index("shifts_id_trgm_idx").using("gin", t.id.op("gin_trgm_ops")),
+    // B13: `q` inside a scope (an agency's shifts, a nurse's timesheets) in one probe: the scope column and the trigram
+    // of the text column in one `btree_gin` index (migration 0006), so text that many other rows match costs nothing.
+    index("shifts_agency_id_trgm_idx").using("gin", t.agencyId, t.id.op("gin_trgm_ops")),
+    index("shifts_agency_role_trgm_idx").using("gin", t.agencyId, t.role.op("gin_trgm_ops")),
+    index("shifts_claimed_by_id_trgm_idx").using("gin", t.claimedBy, t.id.op("gin_trgm_ops")),
+    index("shifts_claimed_by_role_trgm_idx").using("gin", t.claimedBy, t.role.op("gin_trgm_ops")),
   ],
 );
 
@@ -101,6 +107,8 @@ export const credentials = pgTable(
     index("credentials_file_name_trgm_idx").using("gin", t.fileName.op("gin_trgm_ops")),
     // B12: `q` also matches the nurse id.
     index("credentials_nurse_id_trgm_idx").using("gin", t.nurseId.op("gin_trgm_ops")),
+    // B13: a nurse's own credentials, searched by file name.
+    index("credentials_nurse_file_name_trgm_idx").using("gin", t.nurseId, t.fileName.op("gin_trgm_ops")),
   ],
 );
 
@@ -126,6 +134,9 @@ export const cancellations = pgTable(
     // The owner screens filter an agency's cancellations by reason: `reason` is a filter, so it comes before the sort columns.
     index("cancellations_agency_reason_idx").on(t.agencyId, t.reason, t.createdAt, t.id),
     index("cancellations_shift_id_trgm_idx").using("gin", t.shiftId.op("gin_trgm_ops")),
+    // B13: an agency's, or a nurse's, cancellations searched by shift id.
+    index("cancellations_agency_shift_id_trgm_idx").using("gin", t.agencyId, t.shiftId.op("gin_trgm_ops")),
+    index("cancellations_nurse_shift_id_trgm_idx").using("gin", t.previousNurseId, t.shiftId.op("gin_trgm_ops")),
   ],
 );
 

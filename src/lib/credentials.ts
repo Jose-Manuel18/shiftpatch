@@ -71,6 +71,7 @@ export async function listCredentials(filter: CredentialFilter = {}) {
       key: credentials.id,
       text: [credentials.fileName, credentials.nurseId],
       userNames: [credentials.nurseId],
+      scope: [[credentials.nurseId, filter.nurseId]],
     }),
   );
   const where = and(...conditions);

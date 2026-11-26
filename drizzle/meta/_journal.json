@@ -43,6 +43,13 @@
       "when": 1795734435492,
       "tag": "0005_cancellation_agency",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795735936458,
+      "tag": "0006_scoped_search_indexes",
+      "breakpoints": true
     }
   ]
 }

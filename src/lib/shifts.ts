@@ -60,7 +60,13 @@ export async function listShifts(filter: ShiftFilter = {}): Promise<{ shifts: Sh
   if (filter.status) conditions.push(eq(shifts.status, filter.status));
   if (filter.claimedBy) conditions.push(eq(shifts.claimedBy, filter.claimedBy));
   conditions.push(
-    search(filter.q, { table: shifts, key: shifts.id, text: [shifts.id, shifts.role], userNames: [shifts.agencyId] }),
+    search(filter.q, {
+      table: shifts,
+      key: shifts.id,
+      text: [shifts.id, shifts.role],
+      userNames: [shifts.agencyId],
+      scope: [[shifts.agencyId, filter.agencyId], [shifts.claimedBy, filter.claimedBy]],
+    }),
   );
   const where = and(...conditions);
 

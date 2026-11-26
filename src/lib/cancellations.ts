@@ -34,6 +34,7 @@ export async function listCancellations(filter: CancellationFilter = {}) {
       key: cancellations.id,
       text: [cancellations.shiftId],
       userNames: [cancellations.previousNurseId],
+      scope: [[cancellations.agencyId, filter.agencyId], [cancellations.previousNurseId, filter.previousNurseId]],
     }),
   );
   const where = and(...conditions);
