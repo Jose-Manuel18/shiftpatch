@@ -1,0 +1,112 @@
+import { sql } from "drizzle-orm";
+import {
+  bigserial,
+  check,
+  customType,
+  date,
+  index,
+  jsonb,
+  pgEnum,
+  pgSequence,
+  pgTable,
+  text,
+  time,
+  timestamp,
+} from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+export const userRole = pgEnum("user_role", ["nurse", "agency", "admin"]);
+export const shiftStatus = pgEnum("shift_status", ["open", "filled"]);
+export const cancelReason = pgEnum("cancel_reason", ["no-show", "advance"]);
+export const credentialStatus = pgEnum("credential_status", ["pending", "approved", "rejected"]);
+
+/** Nurses, agencies and the admin all log in, so they share one table. An agency's `name` is the agency name. */
+export const users = pgTable("users", {
+  id: text().primaryKey(),
+  email: text().notNull().unique(),
+  name: text().notNull(),
+  role: userRole().notNull(),
+  passwordHash: text("password_hash").notNull(),
+});
+
+export const shiftIdSeq = pgSequence("shift_id_seq");
+export const credentialIdSeq = pgSequence("credential_id_seq");
+
+/**
+ * `date`, `start_time` and `end_time` are facility-local wall-clock values (AGENTS.md rule 5).
+ * Migration 0001 adds a generated `during` range and the no-overlap constraint (rule 23).
+ */
+export const shifts = pgTable(
+  "shifts",
+  {
+    id: text().primaryKey().default(sql`'shift-' || nextval('shift_id_seq')`),
+    agencyId: text("agency_id").notNull().references(() => users.id),
+    role: text().notNull(),
+    date: date({ mode: "string" }).notNull(),
+    startTime: time("start_time").notNull(),
+    endTime: time("end_time").notNull(),
+    status: shiftStatus().notNull().default("open"),
+    claimedBy: text("claimed_by").references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("shifts_filled_has_nurse", sql`(${t.status} = 'filled') = (${t.claimedBy} is not null)`),
+    index("shifts_agency_idx").on(t.agencyId, t.date),
+    index("shifts_status_date_idx").on(t.status, t.date),
+    index("shifts_claimed_by_idx").on(t.claimedBy),
+  ],
+);
+
+/** Seed credentials have no file. Uploaded ones keep the file in `file_data` (private, rule 31). */
+export const credentials = pgTable(
+  "credentials",
+  {
+    id: text().primaryKey().default(sql`'cred-' || nextval('credential_id_seq')`),
+    nurseId: text("nurse_id").notNull().references(() => users.id),
+    expiresOn: date("expires_on", { mode: "string" }).notNull(),
+    status: credentialStatus().notNull().default("pending"),
+    fileName: text("file_name"),
+    fileType: text("file_type"),
+    fileData: bytea("file_data"),
+    createdAt: createdAt(),
+    reviewedBy: text("reviewed_by").references(() => users.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("credentials_nurse_idx").on(t.nurseId, t.status, t.expiresOn),
+    index("credentials_status_idx").on(t.status, t.createdAt),
+  ],
+);
+
+export const cancellations = pgTable(
+  "cancellations",
+  {
+    id: bigserial({ mode: "number" }).primaryKey(),
+    shiftId: text("shift_id").notNull().references(() => shifts.id),
+    reason: cancelReason().notNull(),
+    previousNurseId: text("previous_nurse_id").notNull().references(() => users.id),
+    cancelledBy: text("cancelled_by").notNull().references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("cancellations_shift_idx").on(t.shiftId, t.createdAt),
+    index("cancellations_nurse_idx").on(t.previousNurseId, t.createdAt),
+  ],
+);
+
+/** One row per change and per denied attempt (rule 33). `actorId` is null for a failed login. */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: bigserial({ mode: "number" }).primaryKey(),
+    createdAt: createdAt(),
+    actorId: text("actor_id").references(() => users.id),
+    action: text().notNull(),
+    outcome: text({ enum: ["ok", "denied"] }).notNull(),
+    target: text(),
+    detail: jsonb().$type<Record<string, unknown>>(),
+  },
+  (t) => [index("audit_log_created_idx").on(t.createdAt), index("audit_log_actor_idx").on(t.actorId, t.createdAt)],
+);
