@@ -62,8 +62,13 @@ const CREDENTIALS = 10_000 * SCALE;
 const CANCELLATIONS = 10_000 * SCALE;
 const AUDIT_ROWS = 50_000 * (SCALE === 1 ? 1 : 10);
 
+// The ceilings are for a machine as fast as the one they were written on (an Apple M-series laptop). A slower
+// machine gets proportionally more time, measured with a fixed, data-free reference query (see `speedFactor`),
+// so a slow CI runner never fails this test for being slow. The plan check does not depend on speed.
 const PAGE_CEILING_MS = 250;
 const FULL_LIST_CEILING_MS = 2_000;
+const REFERENCE_MS = 45;
+let slowness = 1;
 /** Rows a page may look at: a page read from an index looks at about `offset + limit`; this leaves room for filters. */
 const readBudget = (offset: number, limit: number) => 10 * (offset + limit) + 1_000;
 const BIG_TABLES = new Set(["shifts", "audit_log", "credentials", "cancellations"]);
@@ -131,6 +136,18 @@ async function load() {
 
   // The planner must see a full database's statistics, or it would pick plans for a small one.
   await run(sql`analyze`);
+}
+
+/** How many times slower than the reference machine this one is (at least 1): the median of a fixed query. */
+async function speedFactor(): Promise<number> {
+  const client = (db as unknown as { $client: { query: (text: string) => Promise<unknown> } }).$client;
+  const times: number[] = [];
+  for (let run = 0; run < 8; run++) {
+    const start = performance.now();
+    await client.query("select count(*) from generate_series(1, 300000) g where g % 7 = 0");
+    times.push(performance.now() - start);
+  }
+  return Math.min(25, Math.max(1, median(times.slice(1)) / REFERENCE_MS));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -252,7 +269,7 @@ async function check(requests: Probe[]): Promise<string[]> {
 
     const ms = median(times);
     // A request that may read a whole table takes longer as the table grows.
-    const ceiling = allow.full ? FULL_LIST_CEILING_MS : allow.gap ? PAGE_CEILING_MS * SCALE : PAGE_CEILING_MS;
+    const ceiling = slowness * (allow.full ? FULL_LIST_CEILING_MS : allow.gap ? PAGE_CEILING_MS * SCALE : PAGE_CEILING_MS);
     if (ms > ceiling) failures.push(`${request.name}: median ${ms.toFixed(0)} ms is over ${ceiling} ms`);
     const note = allow.full ? "full list" : allow.topN ? "top-N sort" : allow.gap ? "known gap" : "";
     results.push({ name: request.name, ms, rows: list.length, queries: queries.length, read, note });
@@ -286,10 +303,12 @@ const sortRequests = (
     [field, `-${field}`].map((sort) => make(`${path}&sort=${sort}`, `${label} sort=${sort}`, topN[field] ? { topN: topN[field] } : undefined)),
   );
 
-describe("volume (B5)", () => {
+// Loading and checking take seconds on a laptop and much longer on a slow runner, so no test gets the 5 s default.
+describe("volume (B5)", { timeout: 600_000 }, () => {
   beforeAll(async () => {
     recorder.keepData = true;
     await load();
+    slowness = await speedFactor();
   }, 600_000);
 
   afterAll(() => {
@@ -299,7 +318,7 @@ describe("volume (B5)", () => {
     const slowest = [...paged].sort((a, b) => b.ms - a.ms)[0];
     console.log(
       [
-        `Volume x${SCALE}: ${SHIFTS} shifts, ${NURSES} nurses, ${AGENCIES + 2} agencies, ${CREDENTIALS} credentials, ${CANCELLATIONS} cancellations, ${AUDIT_ROWS} audit rows`,
+        `Volume x${SCALE} (this machine is ${slowness.toFixed(1)}x the reference, so ceilings are ${(slowness * PAGE_CEILING_MS).toFixed(0)} ms paged and ${(slowness * FULL_LIST_CEILING_MS).toFixed(0)} ms full list): ${SHIFTS} shifts, ${NURSES} nurses, ${AGENCIES + 2} agencies, ${CREDENTIALS} credentials, ${CANCELLATIONS} cancellations, ${AUDIT_ROWS} audit rows`,
         `${results.length} requests. Paged: median of medians ${median(paged.map((r) => r.ms)).toFixed(0)} ms, slowest ${slowest?.ms.toFixed(0)} ms (${slowest?.name}). Full lists: ${results
           .filter((r) => r.note.startsWith("full"))
           .map((r) => `${r.name} ${r.ms.toFixed(0)} ms`)
