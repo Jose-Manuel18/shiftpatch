@@ -98,8 +98,31 @@ describe("csvResponse", () => {
       done,
     });
     await expect(response.arrayBuffer()).rejects.toThrow("database went away");
-    expect(done).not.toHaveBeenCalled();
+    // The first row already left, so the audit row still records it, marked as not complete.
+    expect(done).toHaveBeenCalledExactlyOnceWith(1, false);
     vi.restoreAllMocks();
+  });
+
+  it("still records the rows already sent when the downloader stops halfway", async () => {
+    const done = vi.fn(async () => undefined);
+    const response = csvResponse({
+      name: "x",
+      columns: ["a"],
+      first: { rows: [{ a: 1 }, { a: 2 }], total: 5 },
+      next: async () => [{ a: 3 }],
+      done,
+    });
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    expect(done).toHaveBeenCalledExactlyOnceWith(2, false);
+  });
+
+  it("calls done once, as complete, after the last row", async () => {
+    const done = vi.fn(async () => undefined);
+    const response = csvResponse({ name: "x", columns: ["a"], first: { rows: [{ a: 1 }], total: 1 }, next: async () => [], done });
+    await response.arrayBuffer();
+    expect(done).toHaveBeenCalledExactlyOnceWith(1, true);
   });
 });
 

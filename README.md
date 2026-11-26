@@ -150,7 +150,8 @@ count. Bad input is a normal JSON error. The answer is `text/csv; charset=utf-8`
 - The body streams in batches of 1,000 rows. If the database fails part way, the stream errors, so a
   half file never looks complete. Rows written during a long export can shift between batches
   (paging by `limit` and `offset`); keyset paging could replace that later.
-- Each finished export writes one `ok` audit row (`audit-log.export` or `timesheets.export`) with
-  `detail: { filters, rows }`. Refusals are logged like any other.
+- Each export writes one `ok` audit row (`audit-log.export` or `timesheets.export`) with
+  `detail: { filters, rows }`. If the download fails or is stopped halfway, the row still records the
+  rows already sent, with `complete: false`. Refusals are logged like any other.
 - The routes need the `Authorization` header, so a browser downloads the file with `fetch` and saves
   the blob until cookie sign-in (B7) exists.

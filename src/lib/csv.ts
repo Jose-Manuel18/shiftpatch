@@ -36,8 +36,11 @@ type Download<Row> = {
   first: Batch<Row>;
   /** The rows after `offset`, in the list's order. */
   next: (offset: number) => Promise<Row[]>;
-  /** Runs once, after the last row has been written. A failure here fails the download. */
-  done: (rows: number) => Promise<void>;
+  /**
+   * Runs once: after the last row (`complete` true; a failure here fails the download), or when the download
+   * fails or the downloader stops halfway (`complete` false), so rows that already left are still on record.
+   */
+  done: (rows: number, complete: boolean) => Promise<void>;
 };
 
 /**
@@ -48,6 +51,12 @@ export function csvResponse<Row extends Record<string, unknown>>({ name, columns
   const encoder = new TextEncoder();
   let sent = 0;
   let started = false;
+  let finished = false;
+  const finish = async (complete: boolean) => {
+    if (finished) return;
+    finished = true;
+    await done(sent, complete);
+  };
 
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -59,13 +68,17 @@ export function csvResponse<Row extends Record<string, unknown>>({ name, columns
         sent += rows.length;
         controller.enqueue(encoder.encode(chunk));
         if (rows.length === 0 || sent >= first.total) {
-          await done(sent);
+          await finish(true);
           controller.close();
         }
       } catch (error) {
         console.error(error);
+        await finish(false).catch(console.error);
         controller.error(error);
       }
+    },
+    async cancel() {
+      await finish(false).catch(console.error);
     },
   });
 
@@ -80,6 +93,6 @@ export function csvResponse<Row extends Record<string, unknown>>({ name, columns
   });
 }
 
-/** Writes the one `ok` audit row for a finished export: who, which filters, how many rows. */
-export const auditExport = (actorId: string, action: string, filters: Record<string, unknown>) => (rows: number) =>
-  audit({ actorId, action, outcome: "ok", detail: { filters, rows } });
+/** Writes the one `ok` audit row for an export: who, which filters, how many rows, and `complete: false` if it stopped early. */
+export const auditExport = (actorId: string, action: string, filters: Record<string, unknown>) => (rows: number, complete: boolean) =>
+  audit({ actorId, action, outcome: "ok", detail: complete ? { filters, rows } : { filters, rows, complete: false } });
