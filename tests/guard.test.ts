@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seedTargetError, smokeTargetError } from "../scripts/guard";
+import { migrateTargetError, seedTargetError, smokeTargetError } from "../scripts/guard";
 
 const production = "postgresql://neondb_owner:pw@ep-soft-water-bbrulb3i-pooler.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
 const productionDirect = "postgresql://neondb_owner:pw@ep-soft-water-bbrulb3i.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
@@ -26,6 +26,23 @@ describe("seed guard", () => {
 
   it("refuses an unknown flag instead of ignoring it", () => {
     expect(seedTargetError([dev], ["--prod"])).toMatch(/Unknown option "--prod"/);
+  });
+});
+
+describe("migrate guard", () => {
+  it("migrates production from a production build, and anything from a local machine", () => {
+    expect(migrateTargetError([production, productionDirect], "production")).toBeNull();
+    expect(migrateTargetError([production, productionDirect], undefined)).toBeNull();
+    expect(migrateTargetError([dev, devDirect], undefined)).toBeNull();
+  });
+
+  it("migrates the dev database from a QA (preview) build", () => {
+    expect(migrateTargetError([dev, devDirect], "preview")).toBeNull();
+  });
+
+  it("refuses the production database from a preview or development build (also used by db:check)", () => {
+    expect(migrateTargetError([production, undefined], "preview")).toMatch(/points at the production database/);
+    expect(migrateTargetError([dev, productionDirect], "development")).toMatch(/production database/);
   });
 });
 

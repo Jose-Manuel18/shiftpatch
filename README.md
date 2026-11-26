@@ -26,8 +26,11 @@ There are two databases, both branches of one Neon project:
 
 | Neon branch | Used by | How it gets there |
 |---|---|---|
-| `main` | Production and preview deploys | Vercel's Neon integration |
-| `dev` | Local machines | `vercel env pull .env.local` (Vercel's Development environment) |
+| `main` | Production | Vercel's Neon integration (Production environment only) |
+| `dev` | Local machines, the QA site and every other preview | Vercel's Development and Preview environments. `vercel env pull .env.local` gives it to a local machine |
+
+Each Vercel environment has its own `JWT_SECRET`, so a token from one site does not work on another.
+A local `pnpm db:seed` also resets the QA site.
 
 `pnpm db:seed` refuses the production database and `pnpm smoke` refuses any address but
 `localhost`. Both take `--production` for the live app (see `AGENTS.md`, How we work).
@@ -35,7 +38,10 @@ There are two databases, both branches of one Neon project:
 `pnpm verify` runs the type check, lint and tests. Tests use an in-memory Postgres, so they need no
 database and never touch the real one.
 
-Every production deploy runs `pnpm db:migrate` first. Nothing runs `pnpm db:seed` automatically.
+Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other preview builds run
+`pnpm db:check` instead. Any preview build that points at the production database stops there
+(`scripts/guard.ts`), so no preview ever runs on live data. Nothing runs
+`pnpm db:seed` automatically.
 
 ## Where things are
 

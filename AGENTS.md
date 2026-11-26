@@ -152,14 +152,17 @@ The spec defines none of these. `README.md` lists every route and its parameters
 ## Commands
 
 - `pnpm verify`: type check, lint and tests. Run it before saying anything is done.
-- `pnpm db:migrate`: apply the SQL migrations in `drizzle/`. Also runs on every production deploy.
+- `pnpm db:migrate`: apply the SQL migrations in `drizzle/`. Also runs on every production deploy
+  and every QA deploy. Other preview builds run `pnpm db:check` instead, and any preview build that
+  points at the production database fails.
 - `pnpm db:seed`: WIPES the database and loads the spec's sample data. Local `.env.local`
-  (`vercel env pull .env.local`) points at the Neon branch `dev`, so this resets only `dev`. It
+  (`vercel env pull .env.local`) points at the Neon branch `dev`, which the QA site also uses, so
+  this resets `dev` and the QA site, never the live app. It
   refuses the production database (Neon branch `main`) unless you pass `--production`, and that
   needs the owner's OK.
 - `pnpm smoke <url>`: replays the spec's examples against a running app and changes its data. It
-  runs on `localhost` only, unless you pass `--production`. Deployed apps, previews included, use
-  the production database.
+  runs on `localhost` only, unless you pass `--production`. Previews sit behind Vercel's sign-in, so
+  it cannot reach the QA site.
 - `pnpm transcripts`: copy every AI session about this project into `../shiftpatch-transcripts`,
   with an index. The owner's private details are replaced with `[REDACTED: ...]` markers, using
   rules kept outside the repo. Start new threads inside this project so their sessions are found.
