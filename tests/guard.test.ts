@@ -40,8 +40,8 @@ describe("migrate guard", () => {
     expect(migrateTargetError([dev, devDirect], "preview")).toBeNull();
   });
 
-  it("refuses the production database from a preview or development build", () => {
-    expect(migrateTargetError([production, undefined], "preview")).toMatch(/production database/);
+  it("refuses the production database from a preview or development build (also used by db:check)", () => {
+    expect(migrateTargetError([production, undefined], "preview")).toMatch(/points at the production database/);
     expect(migrateTargetError([dev, productionDirect], "development")).toMatch(/production database/);
   });
 });

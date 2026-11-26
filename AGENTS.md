@@ -153,7 +153,8 @@ The spec defines none of these. `README.md` lists every route and its parameters
 
 - `pnpm verify`: type check, lint and tests. Run it before saying anything is done.
 - `pnpm db:migrate`: apply the SQL migrations in `drizzle/`. Also runs on every production deploy
-  and every QA deploy. Other preview builds skip it, and no preview build may migrate production.
+  and every QA deploy. Other preview builds run `pnpm db:check` instead, and any preview build that
+  points at the production database fails.
 - `pnpm db:seed`: WIPES the database and loads the spec's sample data. Local `.env.local`
   (`vercel env pull .env.local`) points at the Neon branch `dev`, which the QA site also uses, so
   this resets `dev` and the QA site, never the live app. It

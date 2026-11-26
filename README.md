@@ -38,8 +38,9 @@ A local `pnpm db:seed` also resets the QA site.
 `pnpm verify` runs the type check, lint and tests. Tests use an in-memory Postgres, so they need no
 database and never touch the real one.
 
-Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other preview builds skip it,
-and a preview build refuses to migrate the production database (`scripts/guard.ts`). Nothing runs
+Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other preview builds run
+`pnpm db:check` instead. Any preview build that points at the production database stops there
+(`scripts/guard.ts`), so no preview ever runs on live data. Nothing runs
 `pnpm db:seed` automatically.
 
 ## Where things are

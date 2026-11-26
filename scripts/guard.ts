@@ -36,7 +36,7 @@ export function seedTargetError(urls: (string | undefined)[], args: string[]): s
 export function migrateTargetError(urls: (string | undefined)[], vercelEnv: string | undefined): string | null {
   if (!vercelEnv || vercelEnv === "production") return null;
   if (urls.some((url) => url?.includes(PRODUCTION_DATABASE_ENDPOINT))) {
-    return `Refusing to migrate the production database from a ${vercelEnv} build. Check its DATABASE_URL in Vercel.`;
+    return `A ${vercelEnv} build points at the production database. Stopping the build: check its DATABASE_URL in Vercel.`;
   }
   return null;
 }
