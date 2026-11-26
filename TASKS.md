@@ -83,8 +83,9 @@ sign-in does not work.
 - [ ] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
   the seed addresses (`example.com`, `.example`).
   Depends on: F1.
-- [ ] **B9. Apply the recruiter's answers.** `PENDING.md` items 2 (who may cancel) and 3 (when the
-  badge reads "cancelled"). Update `AGENTS.md` rule 29 if it changes.
+- [x] **B9. Apply the recruiter's answers.** Done 2026-11-26: the recruiter answered "up to your
+  judgment" for all three `PENDING.md` items, so each fallback is now the decision. Rule 29 stays.
+  `GET /api/cancellations?shiftId=` takes a comma list of up to 100 ids, for the admin badge marker.
   Depends on: the recruiter's reply.
 - [x] **B10. Close the review leftovers.** Done 2026-11-26: (1) a shift whose end time equals its
   start time keeps lasting 24 hours (documented in rule 20, locked in by tests); (2) a nurse gets
