@@ -15,6 +15,7 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/db.mts migrate",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/db.mts seed",
     "smoke": "tsx scripts/smoke.mts",
+    "security": "scripts/security.sh",
     "transcripts": "tsx scripts/transcripts.mts"
   },
   "dependencies": {
