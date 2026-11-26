@@ -56,8 +56,9 @@ sign-in does not work.
 - [x] **B1. "Who am I" route.** Done 2026-11-26: `GET /api/me` answers `{ id, name, role }` from
   the token alone, 401 for a missing, tampered or expired token, never cached. Listed in README.
   Depends on: nothing.
-- [ ] **B2. Counts route.** Shift counts per status, for the admin dashboard and each agency's own
-  page. Computed in the database. Done when: tested with the seed (2 open, 1 filled), in README.
+- [x] **B2. Counts route.** Done 2026-11-26: `GET /api/shifts/counts` and
+  `GET /api/agencies/:agencyId/shifts/counts` answer open, filled and cancelled (open now and
+  reopened by a cancel) from one database query. Tested with the seed (2 open, 1 filled), in README.
   Depends on: nothing.
 - [ ] **B3. Search and sort on lists.** Server-side `q` and `sort` on shifts, credentials, audit log
   and timesheets. The two spec lists must answer exactly as today when no parameter is given.

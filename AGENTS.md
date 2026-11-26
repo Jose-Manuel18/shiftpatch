@@ -116,7 +116,7 @@ examples depend on them, so "fixing" them fails the automated checks.
 The spec defines none of these. `README.md` lists every route and its parameters.
 
 36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
-    who am I (`GET /api/me`).
+    who am I (`GET /api/me`), shift counts (all, and per agency).
 37. Filters and paging (`status`, `claimedBy`, `limit`, `offset`, total in `X-Total-Count`) are
     optional. With no parameters the two spec lists answer exactly as the spec shows.
 38. Any signed-in role can list all shifts. The admin can read any agency's list.
