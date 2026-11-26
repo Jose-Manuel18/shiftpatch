@@ -336,13 +336,13 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
   afterAll(() => {
     recorder.keepData = false;
     const rows = results.map((r) => `${r.ms.toFixed(0).padStart(6)} ms  ${String(r.rows).padStart(6)} rows returned  ${String(Math.round(r.read)).padStart(7)} rows read  ${r.name}${r.note ? `  (${r.note})` : ""}`);
-    const paged = results.filter((r) => !r.note.startsWith("full"));
+    const paged = results.filter((r) => !r.note.startsWith("full") && r.note !== "export");
     const slowest = [...paged].sort((a, b) => b.ms - a.ms)[0];
     console.log(
       [
         `Volume x${SCALE} (this machine is ${slowness.toFixed(1)}x the reference, so ceilings are ${(slowness * PAGE_CEILING_MS).toFixed(0)} ms paged and ${(slowness * FULL_LIST_CEILING_MS).toFixed(0)} ms full list): ${SHIFTS} shifts, ${NURSES} nurses, ${AGENCIES + 2} agencies, ${CREDENTIALS} credentials, ${CANCELLATIONS} cancellations, ${AUDIT_ROWS} audit rows`,
-        `${results.length} requests. Paged: median of medians ${median(paged.map((r) => r.ms)).toFixed(0)} ms, slowest ${slowest?.ms.toFixed(0)} ms (${slowest?.name}). Full lists: ${results
-          .filter((r) => r.note.startsWith("full"))
+        `${results.length} requests. Paged: median of medians ${median(paged.map((r) => r.ms)).toFixed(0)} ms, slowest ${slowest?.ms.toFixed(0)} ms (${slowest?.name}). Full lists and exports: ${results
+          .filter((r) => r.note.startsWith("full") || r.note === "export")
           .map((r) => `${r.name} ${r.ms.toFixed(0)} ms`)
           .join(", ")}`,
         ...rows,

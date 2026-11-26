@@ -75,10 +75,22 @@ sign-in does not work.
   lists' own filters, `q` and `sort`, a byte-order mark, CRLF, formula escaping and one `ok` audit
   row each. Not the inspector export (see `ESCALATION.md`).
   Depends on: B3.
-- [ ] **B5. Volume test.** Load 10,000+ shifts and audit rows into the test database and check every
-  list stays paged and fast. Add indexes where a query scans the whole table. Note: the shift list
-  sorts on an expression (`length(id), id`).
+- [x] **B5. Volume test.** Done 2026-11-26: `tests/volume.test.ts` loads 12,003 shifts, 2,000 nurses,
+  52 agencies, 10,002 credentials, 10,000 cancellations and 50,000 audit rows (`VOLUME_SCALE=10`: 120,003
+  shifts, 500,000 audit rows, never in CI), runs `EXPLAIN ANALYZE` on every query of every list, counts route
+  and export, and fails any page that reads more than `10 x (offset + limit) + 1,000` rows of a big table.
+  Migration 0004 adds 13 indexes (shifts, credentials, cancellations, audit log) and replaces 4 old ones after the plans showed
+  Seq Scans and full sorts. Paged requests: median 4 ms, slowest 20 ms at the normal size; 20 ms and 200 ms
+  at ten times. Two known gaps remain (B12).
   Depends on: B3.
+- [ ] **B12. Search and agency cancellations read the whole table.** Found by B5. (1) `q` on a list is an
+  OR of ILIKEs plus a `users.name` sub-select, which Postgres cannot answer from the trigram indexes, so
+  a search that matches little walks the whole ordered index (500,000 audit rows: 600 ms). Rewrite the
+  filter so each part can use its index (for example find the matching user ids first, then `UNION` the parts).
+  A one-line `= any(array(...))` change was tried and does not help. (2) An agency's cancellations filter through
+  `shifts`, so Postgres reads the cancellations table; give `cancellations` its own `agency_id` and an index
+  `(agency_id, created_at, id)`. When done, delete `GAP_Q` and `GAP_AGENCY_SCOPE` in `tests/volume.test.ts`.
+  Depends on: B5.
 - [x] **B6. Login attempt limit.** Done 2026-11-26: failed logins only, 20 per IP and email and 100
   per IP per 15 minutes; past it, 429 `Too many failed logins, try again later` with `Retry-After`,
   checked before the password. A correct login never counts and clears its pair's count. Counters

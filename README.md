@@ -64,7 +64,35 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
 | `drizzle/0002_search_indexes.sql` | `pg_trgm` and the trigram indexes behind search (`q`) |
 | `drizzle/0003_login_attempts.sql` | The failed-login counters behind the login limit |
+| `drizzle/0004_list_indexes.sql` | The indexes that let every list read one page instead of the whole table (see Volume) |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
+| `tests/volume.test.ts` | The volume test (see Volume) |
+
+## Volume
+
+`tests/volume.test.ts` loads 12,003 shifts (half filled), 2,000 nurses, 52 agencies, 10,002 credentials,
+10,000 cancellations and 50,000 audit rows on top of the seed, calls the real routes and runs
+`EXPLAIN ANALYZE` on every query they send. A page may look at no more than `10 x (offset + limit) + 1,000`
+rows of a big table, so a Seq Scan, or an index walked end to end, fails. It covers every list, the counts
+routes and both CSV exports, as each role, with every filter, `q`, every `sort` value, page 1 and deep pages. It runs in about 10 seconds and is part of `pnpm verify`.
+
+Times on the Mac (median of 3 runs): paged requests 4 ms, slowest 20 ms. The two spec lists with no
+parameters (every shift) 76 to 90 ms. The exports (up to 10,000 rows) up to 78 ms. The ceilings are 250 ms
+a page and 2 s a full list, scaled up on a slower machine (the test measures that), so a slow runner never
+fails it for being slow.
+
+`VOLUME_SCALE=10` runs ten times the data (120,003 shifts, 500,000 audit rows, 100,000 credentials and
+cancellations). It takes about 100 seconds on the Mac, needs about 2 GB of memory and is never run in CI:
+
+```sh
+VOLUME_SCALE=10 pnpm vitest run tests/volume.test.ts --reporter=verbose
+```
+
+At that size a page is a median of 20 ms (slowest 200 ms), the full spec lists 744 to 784 ms, and the
+largest export (48,573 timesheet rows) 3.8 s. The default reporter hides the table of times; `--reporter=verbose` prints it.
+
+Two cases may still read a whole table. The test names them, and they are task B12 in `TASKS.md`:
+search (`q`) when it matches little, and an agency's cancellations. Indexes cannot fix them.
 
 ## API
 
