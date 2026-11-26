@@ -55,6 +55,7 @@ Every route except login needs `Authorization: Bearer <token>`. Every error is `
 
 | Route | Who | What |
 |---|---|---|
+| `GET /api/me` | any role | Who the token belongs to, as `{ id, name, role }`. Never cached |
 | `POST /api/credentials` | nurse | Uploads a credential. Form fields `file` (PDF, JPG or PNG) and `expiresOn` (`YYYY-MM-DD`). Starts as `pending` |
 | `GET /api/credentials` | nurse (own), admin (all) | `{ credentials }`. Admin filters: `status`, `nurseId` |
 | `POST /api/credentials/:id/review` | admin | Body `{ decision: "approved" \| "rejected" }` |
