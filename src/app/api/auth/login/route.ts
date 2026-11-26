@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { users } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { signToken } from "@/lib/auth";
+import { sessionCookie, signToken, wantsCookie } from "@/lib/auth";
 import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
 import { clearLoginFailures, loginKeys, loginRetryAfter, recordLoginFailure } from "@/lib/login-limit";
 import { hashPassword, verifyPassword } from "@/lib/password";
@@ -42,7 +42,9 @@ export const POST = route(async (request) => {
   await clearLoginFailures(keys);
   const session = { id: user.id, name: user.name, role: user.role };
   await audit({ actorId: user.id, action: "auth.login", outcome: "ok" });
-  return json({ token: await signToken(session), user: session });
+  const token = await signToken(session);
+  // The cookie is opt-in (B7): a script that logs in the spec's way gets exactly the spec's answer and no cookie.
+  return json({ token, user: session }, 200, wantsCookie(request) ? { "Set-Cookie": sessionCookie(token) } : undefined);
 });
 
 export { methodNotAllowed as DELETE, methodNotAllowed as GET, methodNotAllowed as PATCH, methodNotAllowed as PUT };
