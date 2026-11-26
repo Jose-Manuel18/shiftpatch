@@ -107,3 +107,18 @@ examples depend on them, so "fixing" them fails the automated checks.
 34. Passwords are stored hashed. No secrets in code.
 35. Our own lists get server-side search and paging. The required answer shapes
     stay untouched.
+
+## Commands
+
+- `pnpm verify`: type check, lint and tests. Run it before saying anything is done.
+- `pnpm db:migrate`: apply the SQL migrations in `drizzle/`. Also runs on every deploy.
+- `pnpm db:seed`: WIPES the database and loads the spec's sample data. Local `.env.local` points at
+  the live database, so this resets the live app. Never run it without the owner's OK.
+- `pnpm db:generate`: create a migration after changing `src/db/schema.ts`.
+- Tests run on an in-memory Postgres (`tests/setup.ts`) and never touch the real database.
+
+## Building outside the spec
+
+Anything that is not in the spec (a route, a status code, a validation, a field) needs the owner's
+approval. Build it, then report it with one line on what it is for, after an independent subagent
+confirmed it is not in the spec. In Claude Code, `/spec-check <items>` runs that check.

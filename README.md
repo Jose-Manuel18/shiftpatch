@@ -1,0 +1,71 @@
+# ShiftPatch
+
+A nurse shift marketplace. Agencies post open nursing shifts, nurses claim them, and an admin
+watches everything live. Built as a trial project.
+
+- Project rules: [AGENTS.md](AGENTS.md)
+- The spec we were given: [docs/ShiftPatch-Technical-Spec.md](docs/ShiftPatch-Technical-Spec.md)
+- Open questions: [PENDING.md](PENDING.md)
+
+## Stack
+
+TypeScript, Next.js (App Router), Neon Postgres with Drizzle, deployed on Vercel.
+
+## Run it
+
+```sh
+pnpm install
+vercel env pull .env.local   # or copy .env.example and fill it in
+pnpm db:migrate              # create the tables
+pnpm db:seed                 # WIPES the database and loads the spec's sample data
+pnpm dev
+```
+
+`pnpm verify` runs the type check, lint and tests. Tests use an in-memory Postgres, so they need no
+database and never touch the real one.
+
+Every deploy runs `pnpm db:migrate` first. Nothing runs `pnpm db:seed` automatically.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `src/app/api/` | One folder per route |
+| `src/lib/` | Shared helpers: errors and paging (`http`), tokens and roles (`auth`), audit rows (`audit`) |
+| `src/db/schema.ts` | Tables. `drizzle/` holds the SQL migrations |
+| `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
+| `tests/spec.test.ts` | Contract tests copied from the spec's examples |
+
+## API
+
+Every route except login needs `Authorization: Bearer <token>`. Every error is `{ "error": "<message>" }`.
+
+### Required by the spec
+
+| Route | Who | What |
+|---|---|---|
+| `POST /api/auth/login` | anyone | Returns `{ token, user }` |
+| `GET /api/shifts` | any role | Every shift, as `{ shifts }` |
+| `POST /api/shifts` | agency | Posts an open shift for the agency in the token |
+| `POST /api/shifts/:id/claim` | nurse | Claims an open shift |
+| `POST /api/shifts/:id/cancel` | holder nurse, owning agency, admin | Reopens a claimed shift. Body `{ reason: "no-show" \| "advance" }` |
+| `GET /api/agencies/:agencyId/shifts` | that agency, admin | That agency's shifts, as `{ agencyId, shifts }` |
+
+### Added by us
+
+| Route | Who | What |
+|---|---|---|
+| `POST /api/credentials` | nurse | Uploads a credential. Form fields `file` (PDF, JPG or PNG) and `expiresOn` (`YYYY-MM-DD`). Starts as `pending` |
+| `GET /api/credentials` | nurse (own), admin (all) | `{ credentials }`. Admin filters: `status`, `nurseId` |
+| `POST /api/credentials/:id/review` | admin | Body `{ decision: "approved" \| "rejected" }` |
+| `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file |
+| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome` |
+| `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours` |
+| `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId`, `reason` |
+
+Our lists take `limit` (1 to 100, default 50) and `offset`, and return the full count in the
+`X-Total-Count` header. The two spec shift lists take the same parameters plus `status` (and
+`claimedBy` on `GET /api/shifts`), but return every shift when no `limit` is given, as the spec asks.
+
+Status codes beyond the spec: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id,
+409 for a shift that is no longer open, overlaps one the nurse holds, or is not claimed.
