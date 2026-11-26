@@ -36,9 +36,10 @@ sign-in does not work.
   production and `smoke` refuses remote addresses unless given `--production`. Pointing the QA site
   at `dev` is I2.
   Depends on: nothing.
-- [ ] **I2. A working QA site.** Give the QA site (the `qa` branch on Vercel) its own token secret
-  and the database from I1, loaded with the seed. Then turn migrations back on for QA builds: today
-  `vercel.json` only migrates on production, because QA still points at the production database.
+- [x] **I2. A working QA site.** Done 2026-11-26: Vercel's Preview environment (the QA site and
+  every other preview) now uses the `dev` database from I1, seeded, and its own `JWT_SECRET`. The
+  Neon integration covers Production only. QA builds migrate again (`vercel.json`); other preview
+  builds skip migrations, and a preview build refuses to migrate production (`scripts/guard.ts`).
   Depends on: I1.
 - [ ] **I3. Security checks in CI.** A static scan with OWASP rules and a dependency audit, both
   green. The reviewers run both on the repo.

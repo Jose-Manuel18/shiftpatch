@@ -1,5 +1,6 @@
-// Stops `pnpm db:seed` and `pnpm smoke` from wiping or changing the live app by accident.
-// Local machines get the Neon branch "dev" from `vercel env pull`; production runs on branch "main".
+// Stops `pnpm db:seed`, `pnpm smoke` and preview builds from changing the live app by accident.
+// Production runs on the Neon branch "main". Local machines and the QA site (Vercel's Development
+// and Preview environments) run on the branch "dev".
 
 // The compute endpoint of Neon branch "main" (the live app). A host name, not a secret.
 export const PRODUCTION_DATABASE_ENDPOINT = "ep-soft-water-bbrulb3i";
@@ -27,6 +28,19 @@ export function seedTargetError(urls: (string | undefined)[], args: string[]): s
   return null;
 }
 
+/**
+ * Why migrating these database addresses is refused, or null when it may go ahead. A Vercel build
+ * that is not production (`VERCEL_ENV` preview or development) must never reach the production
+ * database: if Vercel's settings ever point a preview there again, its build stops here.
+ */
+export function migrateTargetError(urls: (string | undefined)[], vercelEnv: string | undefined): string | null {
+  if (!vercelEnv || vercelEnv === "production") return null;
+  if (urls.some((url) => url?.includes(PRODUCTION_DATABASE_ENDPOINT))) {
+    return `Refusing to migrate the production database from a ${vercelEnv} build. Check its DATABASE_URL in Vercel.`;
+  }
+  return null;
+}
+
 /** The app address to smoke, or why it is refused. */
 export function smokeTargetError(args: string[]): { base: string } | { error: string } {
   const flagError = unknownFlag(args);
@@ -42,7 +56,7 @@ export function smokeTargetError(args: string[]): { base: string } | { error: st
   if (LOCAL_HOSTS.has(url.hostname) || args.includes(PRODUCTION_FLAG)) return { base };
   return {
     error:
-      `Refusing to smoke ${base}: it changes data, and every deployed app (production and previews) ` +
-      `uses the production database. Run it against a local app, or pass ${PRODUCTION_FLAG} for the final live check.`,
+      `Refusing to smoke ${base}: it changes data, and only local apps are allowed by default. ` +
+      `Pass ${PRODUCTION_FLAG} to smoke the live app.`,
   };
 }
