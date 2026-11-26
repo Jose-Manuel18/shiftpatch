@@ -24,7 +24,7 @@ pnpm dev
 `pnpm verify` runs the type check, lint and tests. Tests use an in-memory Postgres, so they need no
 database and never touch the real one.
 
-Every deploy runs `pnpm db:migrate` first. Nothing runs `pnpm db:seed` automatically.
+Every production deploy runs `pnpm db:migrate` first. Nothing runs `pnpm db:seed` automatically.
 
 ## Where things are
 
