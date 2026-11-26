@@ -1,0 +1,264 @@
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { db } from "@/db/client";
+import { auditLog, cancellations, credentials } from "@/db/schema";
+import { call, callJson } from "./api";
+import { GET as listAudit } from "@/app/api/audit-log/route";
+import { GET as listCancellations } from "@/app/api/cancellations/route";
+import { GET as getFile } from "@/app/api/credentials/[id]/file/route";
+import { POST as review } from "@/app/api/credentials/[id]/review/route";
+import { GET as listCredentials, POST as upload } from "@/app/api/credentials/route";
+import { GET as listTimesheets } from "@/app/api/timesheets/route";
+
+const FILE_ERROR = { error: "File must be a PDF, JPG or PNG under 4 MB" };
+const PDF = Buffer.from("%PDF-1.4 test");
+
+const form = (bytes: Uint8Array, name = "license.pdf", expiresOn = "2027-06-30") => {
+  const data = new FormData();
+  data.set("file", new File([new Uint8Array(bytes)], name));
+  data.set("expiresOn", expiresOn);
+  return data;
+};
+
+const uploadAs = (as: "nurse-1" | "nurse-2", data: FormData) => callJson(upload, "POST", "/api/credentials", { as, form: data });
+
+const uploaded = async (as: "nurse-1" | "nurse-2" = "nurse-1") => {
+  const { body } = await uploadAs(as, form(PDF));
+  return (body as { id: string }).id;
+};
+
+const deniedRows = () => db.select().from(auditLog).where(eq(auditLog.outcome, "denied"));
+
+describe("POST /api/credentials", () => {
+  it("stores a pending credential for the nurse in the token", async () => {
+    const { status, body } = await uploadAs("nurse-1", form(PDF, "C:\\docs\\license.pdf"));
+    expect(status).toBe(201);
+    expect(body).toMatchObject({
+      nurseId: "nurse-1",
+      nurseName: "Maria Lopez",
+      expiresOn: "2027-06-30",
+      status: "pending",
+      fileName: "license.pdf",
+      hasFile: true,
+      reviewedBy: null,
+      reviewedAt: null,
+    });
+    expect(JSON.stringify(body)).not.toContain("fileData");
+  });
+
+  it("detects the type from the bytes, not the name", async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
+    const { body } = await uploadAs("nurse-1", form(png, "scan.pdf"));
+    const [row] = await db.select().from(credentials).where(eq(credentials.id, (body as { id: string }).id));
+    expect(row.fileType).toBe("image/png");
+  });
+
+  it("refuses a .pdf name with non-PDF bytes", async () => {
+    expect(await uploadAs("nurse-1", form(Buffer.from("hello world"), "fake.pdf"))).toMatchObject({
+      status: 400,
+      body: FILE_ERROR,
+    });
+  });
+
+  it("refuses a file over 4 MB", async () => {
+    const big = Buffer.concat([PDF, Buffer.alloc(4 * 1024 * 1024)]);
+    expect(await uploadAs("nurse-1", form(big))).toMatchObject({ status: 400, body: FILE_ERROR });
+  });
+
+  it("refuses a missing file and a bad date", async () => {
+    expect(await uploadAs("nurse-1", new FormData())).toMatchObject({ status: 400, body: FILE_ERROR });
+    expect((await uploadAs("nurse-1", form(PDF, "a.pdf", "2027-02-30"))).status).toBe(400);
+  });
+
+  it("answers 401 with no token and 403 for an agency, with an audit row", async () => {
+    expect((await callJson(upload, "POST", "/api/credentials", { form: form(PDF) })).status).toBe(401);
+    expect((await callJson(upload, "POST", "/api/credentials", { as: "agency-a", form: form(PDF) })).status).toBe(403);
+    expect(await deniedRows()).toHaveLength(1);
+  });
+});
+
+describe("GET /api/credentials", () => {
+  it("shows a nurse only their own, and the admin all with filters", async () => {
+    await uploaded("nurse-1");
+    const mine = await callJson(listCredentials, "GET", "/api/credentials", { as: "nurse-2" });
+    expect(mine.body).toMatchObject({ credentials: [{ id: "cred-2", nurseId: "nurse-2", hasFile: false }] });
+
+    const all = await callJson(listCredentials, "GET", "/api/credentials", { as: "admin-1" });
+    expect(all.headers.get("X-Total-Count")).toBe("3");
+    expect((all.body as { credentials: { id: string }[] }).credentials[0].id).toBe("cred-3");
+
+    const pending = await callJson(listCredentials, "GET", "/api/credentials?status=pending&nurseId=nurse-1", { as: "admin-1" });
+    expect(pending.headers.get("X-Total-Count")).toBe("1");
+    const none = await callJson(listCredentials, "GET", "/api/credentials?status=rejected", { as: "admin-1" });
+    expect(none.body).toEqual({ credentials: [] });
+  });
+
+  it("pages the list", async () => {
+    const page = await callJson(listCredentials, "GET", "/api/credentials?limit=1&offset=1", { as: "admin-1" });
+    expect((page.body as { credentials: unknown[] }).credentials).toHaveLength(1);
+    expect(page.headers.get("X-Total-Count")).toBe("2");
+  });
+
+  it("answers 401 with no token and 403 for an agency", async () => {
+    expect((await callJson(listCredentials, "GET", "/api/credentials")).status).toBe(401);
+    expect((await callJson(listCredentials, "GET", "/api/credentials", { as: "agency-a" })).status).toBe(403);
+  });
+});
+
+describe("POST /api/credentials/:id/review", () => {
+  const post = (id: string, as?: "admin-1" | "nurse-1", decision: unknown = "approved") =>
+    callJson(review, "POST", `/api/credentials/${id}/review`, { as, params: { id }, body: { decision } });
+
+  it("approves a pending credential, audits it, and refuses a second review with 409", async () => {
+    const id = await uploaded();
+    const first = await post(id, "admin-1");
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject({ id, status: "approved", reviewedBy: "admin-1" });
+    expect((first.body as { reviewedAt: string }).reviewedAt).toBeTruthy();
+    expect(await db.select().from(auditLog).where(eq(auditLog.action, "credential.review"))).toHaveLength(1);
+
+    expect(await post(id, "admin-1", "rejected")).toMatchObject({
+      status: 409,
+      body: { error: "Credential was already reviewed" },
+    });
+    expect(await deniedRows()).toHaveLength(1);
+  });
+
+  it("answers 401, 403, 404 and 400", async () => {
+    expect((await post("cred-1")).status).toBe(401);
+    expect((await post("cred-1", "nurse-1")).status).toBe(403);
+    expect(await post("cred-99", "admin-1")).toMatchObject({ status: 404, body: { error: "Credential not found" } });
+    expect((await post("cred-1", "admin-1", "maybe")).status).toBe(400);
+  });
+});
+
+describe("GET /api/credentials/:id/file", () => {
+  const get = (id: string, as?: "nurse-1" | "nurse-2" | "admin-1" | "agency-a") =>
+    call(getFile, "GET", `/api/credentials/${id}/file`, { as, params: { id } });
+
+  it("sends the bytes to the owner and the admin, and audits the download", async () => {
+    const id = await uploaded();
+    for (const as of ["nurse-1", "admin-1"] as const) {
+      const response = await get(id, as);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Content-Type")).toBe("application/pdf");
+      expect(response.headers.get("Content-Disposition")).toContain("attachment");
+      expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(PDF);
+    }
+    expect(await db.select().from(auditLog).where(eq(auditLog.action, "credential.download"))).toHaveLength(2);
+  });
+
+  it("refuses another nurse and an agency with 403 and an audit row", async () => {
+    const id = await uploaded();
+    expect((await get(id, "nurse-2")).status).toBe(403);
+    expect((await get(id, "agency-a")).status).toBe(403);
+    expect(await deniedRows()).toHaveLength(2);
+  });
+
+  it("answers 401, and 404 for an unknown id or a seed credential with no file", async () => {
+    expect((await get("cred-1")).status).toBe(401);
+    expect((await get("cred-99", "admin-1")).status).toBe(404);
+    expect((await get("cred-1", "nurse-1")).status).toBe(404);
+  });
+});
+
+describe("GET /api/audit-log", () => {
+  it("lists entries newest first for the admin, with filters", async () => {
+    await callJson(upload, "POST", "/api/credentials", { as: "agency-a", form: form(PDF) }); // denied
+    await uploaded();
+    const all = await callJson(listAudit, "GET", "/api/audit-log", { as: "admin-1" });
+    expect(all.headers.get("X-Total-Count")).toBe("2");
+    const { entries } = all.body as { entries: { action: string; outcome: string; actorName: string }[] };
+    expect(entries[0]).toMatchObject({ action: "credential.upload", outcome: "ok", actorName: "Maria Lopez" });
+
+    const denied = await callJson(listAudit, "GET", "/api/audit-log?outcome=denied&actorId=agency-a", { as: "admin-1" });
+    expect(denied.body).toMatchObject({ entries: [{ outcome: "denied", actorId: "agency-a", actorName: "Sunrise Health Staffing" }] });
+    expect(denied.headers.get("X-Total-Count")).toBe("1");
+  });
+
+  it("answers 401 with no token and 403 for a nurse", async () => {
+    expect((await callJson(listAudit, "GET", "/api/audit-log")).status).toBe(401);
+    expect((await callJson(listAudit, "GET", "/api/audit-log", { as: "nurse-1" })).status).toBe(403);
+  });
+});
+
+describe("GET /api/timesheets", () => {
+  const get = (as?: "admin-1" | "nurse-1" | "nurse-2" | "agency-a" | "agency-b", query = "") =>
+    callJson(listTimesheets, "GET", `/api/timesheets${query}`, { as });
+
+  it("gives the admin exactly the one filled, past shift", async () => {
+    const { status, body, headers } = await get("admin-1");
+    expect(status).toBe(200);
+    expect(headers.get("X-Total-Count")).toBe("1");
+    expect(body).toEqual({
+      timesheets: [
+        {
+          shiftId: "shift-2",
+          date: "2026-10-03",
+          startTime: "07:00",
+          endTime: "19:00",
+          hours: 12,
+          role: "LPN",
+          nurseId: "nurse-1",
+          nurseName: "Maria Lopez",
+          agencyId: "agency-a",
+          agencyName: "Sunrise Health Staffing",
+        },
+      ],
+    });
+  });
+
+  it("computes night shifts as 12 hours", async () => {
+    await db.execute(`update shifts set status = 'filled', claimed_by = 'nurse-2' where id = 'shift-3'`);
+    const { body } = await get("nurse-2");
+    expect(body).toMatchObject({ timesheets: [{ shiftId: "shift-3", hours: 12, startTime: "19:00", endTime: "07:00" }] });
+  });
+
+  it("scopes by role and filters for the admin", async () => {
+    expect(await get("nurse-1")).toMatchObject({ body: { timesheets: [{ shiftId: "shift-2" }] } });
+    expect((await get("nurse-2")).body).toEqual({ timesheets: [] });
+    expect(await get("agency-a")).toMatchObject({ body: { timesheets: [{ shiftId: "shift-2" }] } });
+    expect((await get("agency-b")).body).toEqual({ timesheets: [] });
+    expect((await get("admin-1", "?agencyId=agency-b")).body).toEqual({ timesheets: [] });
+    expect((await get("admin-1", "?nurseId=nurse-1")).headers.get("X-Total-Count")).toBe("1");
+  });
+
+  it("answers 401 with no token", async () => {
+    expect((await get()).status).toBe(401);
+  });
+});
+
+describe("GET /api/cancellations", () => {
+  const get = (as?: "admin-1" | "nurse-1" | "nurse-2" | "agency-a" | "agency-b", query = "") =>
+    callJson(listCancellations, "GET", `/api/cancellations${query}`, { as });
+
+  const insert = async () => {
+    await db.insert(cancellations).values([
+      { shiftId: "shift-2", reason: "no-show", previousNurseId: "nurse-1", cancelledBy: "agency-a" },
+      { shiftId: "shift-3", reason: "advance", previousNurseId: "nurse-2", cancelledBy: "admin-1" },
+    ]);
+  };
+
+  it("scopes by role, newest first", async () => {
+    await insert();
+    const all = await get("admin-1");
+    expect(all.headers.get("X-Total-Count")).toBe("2");
+    expect((all.body as { cancellations: { shiftId: string }[] }).cancellations.map((c) => c.shiftId)).toEqual(["shift-3", "shift-2"]);
+    expect(await get("agency-a")).toMatchObject({ body: { cancellations: [{ shiftId: "shift-2", reason: "no-show" }] } });
+    expect(await get("agency-b")).toMatchObject({ body: { cancellations: [{ shiftId: "shift-3" }] } });
+    expect(await get("nurse-1")).toMatchObject({ body: { cancellations: [{ previousNurseId: "nurse-1" }] } });
+  });
+
+  it("filters by shift and reason", async () => {
+    await insert();
+    expect((await get("admin-1", "?shiftId=shift-2")).headers.get("X-Total-Count")).toBe("1");
+    expect((await get("admin-1", "?reason=advance")).body).toMatchObject({ cancellations: [{ shiftId: "shift-3" }] });
+    expect((await get("admin-1", "?reason=nope")).status).toBe(400);
+  });
+
+  it("answers 401 with no token", async () => {
+    expect((await get()).status).toBe(401);
+  });
+});
