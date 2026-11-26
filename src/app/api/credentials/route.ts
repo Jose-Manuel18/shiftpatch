@@ -5,7 +5,7 @@ import { credentials, credentialStatus } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { MAX_FILE_BYTES, selectCredentials } from "@/lib/credentials";
-import { HttpError, json, pageQuery, readQuery, route, totalHeader } from "@/lib/http";
+import { HttpError, json, methodNotAllowed, pageQuery, readQuery, route, totalHeader } from "@/lib/http";
 
 const FILE_ERROR = "File must be a PDF, JPG or PNG under 4 MB";
 
@@ -87,3 +87,4 @@ export const GET = route(async (request: Request) => {
   return json({ credentials: rows }, 200, totalHeader(total));
 });
 
+export { methodNotAllowed as DELETE, methodNotAllowed as PATCH, methodNotAllowed as PUT };

@@ -120,5 +120,17 @@ examples depend on them, so "fixing" them fails the automated checks.
 ## Building outside the spec
 
 Anything that is not in the spec (a route, a status code, a validation, a field) needs the owner's
-approval. Build it, then report it with one line on what it is for, after an independent subagent
-confirmed it is not in the spec. In Claude Code, `/spec-check <items>` runs that check.
+approval. Build it, then have an independent subagent confirm it is not in the spec
+(`.claude/commands/spec-check.md` holds the brief; in Claude Code run `/spec-check <items>`).
+Batch everything into ONE list for the owner, with one line each on what it is for.
+
+## How we work
+
+- Definition of done: `pnpm verify` is green before a step is reported as finished. Paste the real
+  command output in the report, not a summary of it.
+- Tests first. Write the tests from the spec's examples before the code they check.
+- Run independent work in parallel with subagents. Each gets one narrow job and the list of files
+  it may touch. Review their work before reporting it.
+- The live URL is https://shiftpatch-vert.vercel.app. Every push to `main` deploys there. After a
+  deploy, run `pnpm smoke <url>`: it replays the spec's examples against the live app. It changes
+  data, so it needs `pnpm db:seed` before and after.

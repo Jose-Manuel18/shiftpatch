@@ -12,7 +12,8 @@
     "verify": "pnpm typecheck && pnpm lint && pnpm test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/db.mts migrate",
-    "db:seed": "tsx --env-file-if-exists=.env.local scripts/db.mts seed"
+    "db:seed": "tsx --env-file-if-exists=.env.local scripts/db.mts seed",
+    "smoke": "tsx scripts/smoke.mts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

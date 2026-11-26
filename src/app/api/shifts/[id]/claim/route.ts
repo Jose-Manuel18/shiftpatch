@@ -4,7 +4,7 @@ import { shifts } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { deny, requireUser } from "@/lib/auth";
 import { hasValidCredential } from "@/lib/credentials";
-import { HttpError, json, route } from "@/lib/http";
+import { HttpError, json, methodNotAllowed, route } from "@/lib/http";
 import { findShift } from "@/lib/shifts";
 
 // Postgres error code for a broken exclusion constraint: here, shifts_no_overlap_per_nurse.
@@ -39,3 +39,5 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
   await audit({ actorId: nurse.id, action: "shift.claim", outcome: "ok", target: id });
   return json(shift);
 });
+
+export { methodNotAllowed as DELETE, methodNotAllowed as GET, methodNotAllowed as PATCH, methodNotAllowed as PUT };

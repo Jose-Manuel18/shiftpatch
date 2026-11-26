@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { users } from "@/db/schema";
 import { deny, requireUser } from "@/lib/auth";
-import { HttpError, json, pageQuery, readQuery, route, totalHeader } from "@/lib/http";
+import { HttpError, json, methodNotAllowed, pageQuery, readQuery, route, totalHeader } from "@/lib/http";
 import { listShifts } from "@/lib/shifts";
 
 const Query = z.object({ status: z.enum(["open", "filled"]).optional(), ...pageQuery });
@@ -26,3 +26,5 @@ export const GET = route(async (request, context: { params: Promise<{ agencyId: 
   const { shifts, total } = await listShifts({ ...readQuery(request, Query), agencyId });
   return json({ agencyId, shifts }, 200, totalHeader(total));
 });
+
+export { methodNotAllowed as DELETE, methodNotAllowed as PATCH, methodNotAllowed as POST, methodNotAllowed as PUT };

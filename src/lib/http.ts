@@ -12,6 +12,9 @@ export class HttpError extends Error {
 
 export const json = (body: unknown, status = 200, headers?: HeadersInit) => Response.json(body, { status, headers });
 
+/** Each route file exports this for the methods it does not handle, so that also answers in the error shape. */
+export const methodNotAllowed = () => json({ error: "Method not allowed" }, 405);
+
 /** Wraps a route handler so every failure answers `{ "error": "<message>" }` (AGENTS.md rule 7). */
 export function route<Args extends unknown[]>(handler: (request: Request, ...args: Args) => Promise<Response>) {
   return async (request: Request, ...args: Args): Promise<Response> => {

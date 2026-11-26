@@ -4,7 +4,7 @@ import { db } from "@/db/client";
 import { cancellations, shifts } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { deny, requireUser } from "@/lib/auth";
-import { HttpError, json, readBody, route } from "@/lib/http";
+import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
 import { findShift } from "@/lib/shifts";
 
 const Body = z.object({ reason: z.enum(["no-show", "advance"]) });
@@ -48,3 +48,5 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
 
   return json({ ...shift, status: "open", claimedBy: null, cancellation: { reason, previousNurseId } });
 });
+
+export { methodNotAllowed as DELETE, methodNotAllowed as GET, methodNotAllowed as PATCH, methodNotAllowed as PUT };

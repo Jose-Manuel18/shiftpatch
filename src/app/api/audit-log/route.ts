@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { auditLog, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { json, pageQuery, readQuery, route, totalHeader } from "@/lib/http";
+import { json, methodNotAllowed, pageQuery, readQuery, route, totalHeader } from "@/lib/http";
 
 const Query = z.object({
   ...pageQuery,
@@ -42,3 +42,5 @@ export const GET = route(async (request: Request) => {
   ]);
   return json({ entries }, 200, totalHeader(total));
 });
+
+export { methodNotAllowed as DELETE, methodNotAllowed as PATCH, methodNotAllowed as POST, methodNotAllowed as PUT };

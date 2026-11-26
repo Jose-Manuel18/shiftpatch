@@ -5,7 +5,7 @@ import { credentials } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { deny, requireUser } from "@/lib/auth";
 import { selectCredentials } from "@/lib/credentials";
-import { HttpError, json, readBody, route } from "@/lib/http";
+import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
 
 const Body = z.object({ decision: z.enum(["approved", "rejected"]) });
 
@@ -32,3 +32,5 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
   const [credential] = await selectCredentials().where(eq(credentials.id, id));
   return json(credential);
 });
+
+export { methodNotAllowed as DELETE, methodNotAllowed as GET, methodNotAllowed as PATCH, methodNotAllowed as PUT };

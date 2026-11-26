@@ -3,7 +3,7 @@ import { db } from "@/db/client";
 import { shifts } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
-import { HttpError, json, pageQuery, readBody, readQuery, route, totalHeader } from "@/lib/http";
+import { HttpError, json, methodNotAllowed, pageQuery, readBody, readQuery, route, totalHeader } from "@/lib/http";
 import { findShift, listShifts } from "@/lib/shifts";
 
 const Query = z.object({
@@ -43,3 +43,5 @@ export const POST = route(async (request) => {
   if (!shift) throw new HttpError(500, "Internal server error");
   return json(shift, 201);
 });
+
+export { methodNotAllowed as DELETE, methodNotAllowed as PATCH, methodNotAllowed as PUT };

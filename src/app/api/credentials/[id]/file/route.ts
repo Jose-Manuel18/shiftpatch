@@ -3,7 +3,7 @@ import { db } from "@/db/client";
 import { credentials } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { deny, requireUser } from "@/lib/auth";
-import { HttpError, route } from "@/lib/http";
+import { HttpError, methodNotAllowed, route } from "@/lib/http";
 
 export const GET = route(async (request, context: { params: Promise<{ id: string }> }) => {
   const user = await requireUser(request, "nurse", "admin");
@@ -35,3 +35,5 @@ export const GET = route(async (request, context: { params: Promise<{ id: string
     },
   });
 });
+
+export { methodNotAllowed as DELETE, methodNotAllowed as PATCH, methodNotAllowed as POST, methodNotAllowed as PUT };
