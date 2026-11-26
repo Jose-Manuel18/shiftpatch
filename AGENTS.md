@@ -62,7 +62,8 @@ unedited as part of the trial.
     no secrets in git history.
 18. An `ESCALATION.md` (Problem, Root cause, Alternative solutions considered,
     Recommended solution, Impact/urgency) is committed the moment we hit a real
-    escalation. Never as a defensive habit.
+    escalation. Never as a defensive habit. Escalating means saying what we can't
+    build, why, and to whom. No reply comes during the trial, so nothing waits for one.
 
 ## B. Must stay allowed
 
@@ -120,7 +121,7 @@ examples depend on them, so "fixing" them fails the automated checks.
 The spec defines none of these. `README.md` lists every route and its parameters.
 
 36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
-    who am I (`GET /api/me`), shift counts (all, and per agency).
+    who am I (`GET /api/me`), shift counts (all, and per agency), CSV export (audit log, timesheets).
 37. Filters, search, sort and paging (`status`, `claimedBy`, `q`, `sort`, `limit`, `offset`, total in
     `X-Total-Count`) are optional. With no parameters, or an empty `q` or `sort`, the two spec lists
     answer exactly as the spec shows.

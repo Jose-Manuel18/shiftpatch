@@ -66,8 +66,10 @@ sign-in does not work.
   answer exactly as before. Migration 0002 adds `pg_trgm` and trigram indexes. Each list's filter,
   search, sort and scope lives in one function in `src/lib/`, for B4 to reuse.
   Depends on: nothing.
-- [ ] **B4. Export to a file.** CSV download of the audit log and the timesheets, with the same
-  filters and permissions as the lists. This is not the inspector export (see `ESCALATION.md`).
+- [x] **B4. Export to a file.** Done 2026-11-26: `GET /api/audit-log/export` (admin) and
+  `GET /api/timesheets/export` (scoped like the list) stream every matching row as CSV with the
+  lists' own filters, `q` and `sort`, a byte-order mark, CRLF, formula escaping and one `ok` audit
+  row each. Not the inspector export (see `ESCALATION.md`).
   Depends on: B3.
 - [ ] **B5. Volume test.** Load 10,000+ shifts and audit rows into the test database and check every
   list stays paged and fast. Add indexes where a query scans the whole table. Note: the shift list
@@ -91,8 +93,10 @@ sign-in does not work.
   an unknown id); (3) 400 and 404 answers to a signed-in user now write an audit row, and requests
   without a valid token (401), wrong methods (405) and unknown addresses still write none.
   Depends on: nothing.
-- [ ] **B11. Credential type.** License or TB test.
-  Depends on: the founder's answer to `ESCALATION.md`.
+- [x] **B11. Credential type.** License or TB test. Closed 2026-11-26, not built: it was only for
+  the case where the founder picks "store less" (option E) in `ESCALATION.md`. No reply comes during
+  the trial (rule 18), so the escalation stands as the answer and the follow-up stays in it.
+  Depends on: nothing.
 
 ## Frontend (owner's thread)
 
