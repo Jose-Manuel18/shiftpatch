@@ -51,8 +51,14 @@ import { recorder } from "./recorder";
  *       those first and the other filters only cut them down. A search that matches little gets the plain budget,
  *       so a plan that walks the whole table for it fails, whatever its node types are. A trigram bitmap scan is
  *       not counted, because it is the way to find part of a word without reading the table.
- *   (f) One named exception, `KNOWN_SCOPED_Q` (B13): a search inside a small scope (an agency's shifts, a nurse's
- *       credentials) for text that matches a large share of the table. It passes at the normal size.
+ *   (f) A search inside a small scope (an agency's shifts, a nurse's credentials) for text that matches a large share of
+ *       the table, such as `q=lpn` inside an agency with no LPN shifts, gets the same budget as any other `q`, where
+ *       `matches` is counted inside the caller's scope (B13). The scope is passed into every branch of the search and a
+ *       composite `btree_gin` index (migration 0006) answers it, so the rows `q` matches outside the scope are never read.
+ *       One bound is added for a small scope: a search may read the whole scope, up to 2,500 rows, because walking
+ *       a scope's own btree range is bounded by the scope, not by the table, and costs about the same as the GIN probe
+ *       (2,000 rows: 1.1 ms against 0.77 ms). The rule is `read <= max(4 x matches + 10 x (offset + limit) + 1,000, min(scopeRows, 2,500))`.
+ *       Above 2,500 rows the planner chooses the GIN index by itself and only the normal budget applies.
  *   The CSV exports (B4) page through the same list functions, 1,000 rows at a time, so each of their batch queries
  *   gets the same check with its own limit and offset. An export is allowed to take longer (`export`): it
  *   sends every matching row, by design.
@@ -211,15 +217,7 @@ function describePlan(node: PlanNode, depth = 0): string {
   return ["  ".repeat(depth) + label + rows, ...children(node).map((child) => describePlan(child, depth + 1))].join("\n");
 }
 
-type Allow = { full?: string; topN?: string; export?: string; known?: string };
-
-/**
- * One named exception (B13 in TASKS.md). A search inside a small scope (one agency's shifts, one nurse's credentials)
- * for text that matches a large share of the whole table. Each part is broad and only the overlap is small, and
- * no single index finds the overlap, so Postgres reads every `q` match and then drops the ones outside the scope.
- * It passes at the normal size. At 10x it reads the matches of `q` for the whole table, never more.
- */
-const KNOWN_SCOPED_Q = "KNOWN (B13): q and the scope are each broad, and only their overlap is small";
+type Allow = { full?: string; topN?: string; export?: string };
 
 // ---------------------------------------------------------------------------------------------
 // Running requests
@@ -234,7 +232,12 @@ type Probe = {
   runAt?: (path: string) => Promise<Response>;
   /** Expected `X-Total-Count`, when the test knows it. */
   total?: number;
+  /** The rows in the caller's scope (an agency's shifts, a nurse's credentials), for a scoped `q` (B13). Counted with a plain `count(*)`. */
+  scopeRows?: number;
 };
+
+/** Above this many rows in its scope, a `q` search must use the composite GIN index and may not read the scope in full. */
+const SMALL_SCOPE = 2_500;
 
 type Result = { name: string; ms: number; rows: number; queries: number; read: number; note: string };
 const results: Result[] = [];
@@ -286,7 +289,6 @@ async function check(requests: Probe[]): Promise<string[]> {
 
     const allow: Allow = { ...request.allow };
     let read = 0;
-    let knownHit = false;
     // (e) A `q` request may read the rows that match it: X-Total-Count has to touch every one of them anyway, so the
     // page may too. Its budget grows by 4 rows per match (one pass per branch of the search, up to three, then the row itself), and
     // its time ceiling by `matches / 10,000`. A search that matches little still gets the plain budget, so a plan
@@ -304,12 +306,14 @@ async function check(requests: Probe[]): Promise<string[]> {
     for (const { sql: text, params } of queries) {
       if (!/^select\b/i.test(text.trim())) continue; // EXPLAIN ANALYZE runs the query, so never an insert
       if (isCount(text)) continue; // (b): a count must touch every matching row
-      const budget = queryBudget(text, params, matches);
+      // (f) Reading a small scope in full through its own index is bounded and cheap (about 1 ms for 2,000 rows). Above
+      // SMALL_SCOPE rows the planner picks the composite GIN index by itself, and only the normal budget applies.
+      const scopeBound = searched && request.scopeRows !== undefined ? Math.min(request.scopeRows, SMALL_SCOPE) : 0;
+      const budget = Math.max(queryBudget(text, params, matches), scopeBound);
       const plan = await explain(text, params);
       const over = [...rowsLooked(plan)].filter(([, rows]) => rows > budget);
       read = Math.max(read, ...[...rowsLooked(plan).values()]);
-      if (over.length > 0 && allow.known) knownHit = true;
-      else if (over.length > 0 && !allow.full && !allow.topN) {
+      if (over.length > 0 && !allow.full && !allow.topN) {
         failures.push(`${request.name}: looked at ${over.map(([table, rows]) => `${rows} rows of ${table}`).join(", ")}, budget ${budget}\n${describePlan(plan)}`);
       }
     }
@@ -319,7 +323,7 @@ async function check(requests: Probe[]): Promise<string[]> {
     const ceiling =
       slowness * (allow.export ? EXPORT_CEILING_MS * SCALE : allow.full ? FULL_LIST_CEILING_MS : PAGE_CEILING_MS * (1 + matches / 10_000));
     if (ms > ceiling) failures.push(`${request.name}: median ${ms.toFixed(0)} ms is over ${ceiling} ms`);
-    const note = allow.export ? "export" : allow.full ? "full list" : allow.topN ? "top-N sort" : knownHit ? allow.known! : searched ? `q: ${matches} matches` : "";
+    const note = allow.export ? "export" : allow.full ? "full list" : allow.topN ? "top-N sort" : searched ? `q: ${matches} matches` : "";
     results.push({ name: request.name, ms, rows: list.length, queries: queries.length, read, note });
   }
   return failures;
@@ -418,6 +422,8 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       admin(`limit=50&status=filled&offset=${deep(SHIFTS / 2)}`, "shifts status=filled deep"),
       admin("limit=50&claimedBy=nurse-1", "shifts claimedBy=nurse-1"),
       admin("limit=50&claimedBy=nurse-1&status=filled", "shifts claimedBy+status"),
+      admin("limit=50&claimedBy=nurse-1&q=lpn", "shifts claimedBy=nurse-1 q=lpn (B13)"),
+      admin("limit=50&claimedBy=nurse-1&q=zzzz", "shifts claimedBy=nurse-1 q=zzzz"),
       admin("limit=50&claimedBy=vol-nurse-77", "shifts claimedBy=vol-nurse-77"),
       // (e) q: the trigram indexes.
       admin("limit=50&q=shift-777", "shifts q=shift-777"),
@@ -436,10 +442,12 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
   it("agency shifts: GET /api/agencies/:agencyId/shifts", async () => {
     const agencyTotal = await countRows("shifts", "agency_id = 'agency-a'");
     const rare = "vol-agency-7";
-    const make = (as: SeedUser, agencyId: string) => (query: string, name: string, allow?: Allow): Probe => ({
+    const scopeRows = { "agency-a": agencyTotal, [rare]: await countRows("shifts", `agency_id = '${rare}'`) };
+    const make = (as: SeedUser, agencyId: keyof typeof scopeRows) => (query: string, name: string, allow?: Allow): Probe => ({
       name: `${name} (${agencyId}) as ${as}`,
       ...get(agencyShifts, `/api/agencies/${agencyId}/shifts?${query}`, as, { agencyId }),
       allow,
+      scopeRows: scopeRows[agencyId],
     });
     const requests: Probe[] = [];
     // The spec's agency list has no paging either: it answers every shift of one agency.
@@ -456,7 +464,10 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
         at(`limit=50&offset=${deep(agencyTotal)}`, "agency shifts deep page"),
         at("limit=50&status=open", "agency shifts status=open"),
         at("limit=50&status=filled", "agency shifts status=filled"),
-        at("limit=50&q=lpn", "agency shifts q=lpn", { known: KNOWN_SCOPED_Q }),
+        at("limit=50&q=lpn", "agency shifts q=lpn"),
+        // B13: text that a third of all shifts match, in an agency that has none of it: 0 rows, and none of the others read.
+        at("limit=50&q=cna", "agency shifts q=cna (zero rows in the agency)"),
+        at("limit=50&q=zzzz", "agency shifts q=zzzz (no match)"),
         at("limit=50&q=shift-77", "agency shifts q=shift-77"),
       );
     }
@@ -503,6 +514,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       name: `${name} as ${as}`,
       ...get(credentialList, `/api/credentials?${query}`, as),
       allow,
+      scopeRows: as === "nurse-1" ? nurseTotal : undefined,
     });
     const admin = make("admin-1");
     const nurse = make("nurse-1");
@@ -526,7 +538,10 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       ...sortRequests("credentials", `limit=50&offset=${deep(total)}`, ["createdAt"], {}, (query, name) => admin(query, `${name} deep`)),
       nurse("", "credentials own, page 1"),
       nurse(`limit=50&offset=${deep(nurseTotal)}`, "credentials own, deep page"),
-      nurse("limit=50&q=license-2", "credentials own, q=license-2", { known: KNOWN_SCOPED_Q }),
+      nurse("limit=50&q=license-2", "credentials own, q=license-2"),
+      nurse("limit=50&q=zzzz", "credentials own, q=zzzz (no match)"),
+      nurse("limit=50&q=maria", "credentials own, q=maria (own name)"),
+      nurse("limit=50&q=nurse-2", "credentials own, q=nurse-2 (another nurse's id)"),
       nurse("limit=50&sort=-createdAt", "credentials own, sort=-createdAt"),
       nurse("limit=50&sort=expiresOn", "credentials own, sort=expiresOn", { topN: "no index on the expiry date" }),
     ];
@@ -535,10 +550,15 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
 
   it("cancellations: GET /api/cancellations", async () => {
     const total = CANCELLATIONS;
+    const scopeRows: Partial<Record<SeedUser, number>> = {
+      "agency-a": await countRows("cancellations", "agency_id = 'agency-a'"),
+      "nurse-1": await countRows("cancellations", "previous_nurse_id = 'nurse-1'"),
+    };
     const make = (as: SeedUser) => (query: string, name: string, allow?: Allow): Probe => ({
       name: `${name} as ${as}`,
       ...get(cancellationList, `/api/cancellations?${query}`, as),
       allow,
+      scopeRows: scopeRows[as],
     });
     const topN = { shiftId: "the shift id is a text expression", reason: "an enum cast to text" };
     const requests: Probe[] = [];
@@ -551,7 +571,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
         at("limit=50&reason=advance", "cancellations reason=advance"),
         at("limit=50&shiftId=shift-77", "cancellations shiftId=shift-77"),
         at("limit=50&q=shift-77", "cancellations q=shift-77"),
-        at("limit=50&q=maria", "cancellations q=maria (nurse name)", { known: KNOWN_SCOPED_Q }),
+        at("limit=50&q=maria", "cancellations q=maria (nurse name)"),
         at("limit=50&q=zzzz", "cancellations q=zzzz (no match)"),
       );
     }
@@ -569,10 +589,16 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
 
   it("timesheets: GET /api/timesheets", async () => {
     const total = await countRows("shifts", "status = 'filled' and date <= '2026-11-26'");
+    // The search is scoped by the caller's agency or nurse on `shifts`, whatever the other filters leave.
+    const scopeRows: Partial<Record<SeedUser, number>> = {
+      "agency-a": await countRows("shifts", "agency_id = 'agency-a'"),
+      "nurse-1": await countRows("shifts", "claimed_by = 'nurse-1'"),
+    };
     const make = (as: SeedUser) => (query: string, name: string, allow?: Allow): Probe => ({
       name: `${name} as ${as}`,
       ...get(timesheetList, `/api/timesheets?${query}`, as),
       allow,
+      scopeRows: scopeRows[as],
     });
     const topN = { hours: "hours is computed from the shift times", nurseName: "the nurse name is in another table", agencyName: "the agency name is in another table" };
     const requests: Probe[] = [];
@@ -581,7 +607,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       requests.push(
         at("", "timesheets page 1 (default 50)"),
         at(`limit=50&offset=${deep(as === "admin-1" ? total : 300)}`, "timesheets deep page"),
-        at("limit=50&q=lpn", "timesheets q=lpn", { known: KNOWN_SCOPED_Q }),
+        at("limit=50&q=lpn", "timesheets q=lpn"),
         at("limit=50&q=shift-77", "timesheets q=shift-77"),
         at("limit=50&q=Nurse 77", "timesheets q=Nurse 77 (nurse name)"),
         at("limit=50&q=zzzz", "timesheets q=zzzz (no match)"),

@@ -61,6 +61,7 @@ export async function listTimesheets(filter: TimesheetFilter = {}) {
       key: shifts.id,
       text: [shifts.id, shifts.role],
       userNames: [shifts.claimedBy, shifts.agencyId],
+      scope: [[shifts.claimedBy, filter.nurseId], [shifts.agencyId, filter.agencyId]],
     }),
   );
   const where = and(...conditions);

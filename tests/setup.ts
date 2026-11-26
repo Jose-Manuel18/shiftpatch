@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { btree_gin } from "@electric-sql/pglite/contrib/btree_gin";
 import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { drizzle } from "drizzle-orm/pglite";
@@ -10,7 +11,7 @@ import { recorder } from "./recorder";
 
 // Tests run on an in-memory Postgres with the real migrations, so CI needs no database service.
 // The logger is how the volume test sees the real queries. It does nothing unless the recorder is on.
-const testDb = drizzle(new PGlite({ extensions: { btree_gist, pg_trgm } }), {
+const testDb = drizzle(new PGlite({ extensions: { btree_gin, btree_gist, pg_trgm } }), {
   schema,
   logger: { logQuery: (sql, params) => void (recorder.on && recorder.queries.push({ sql, params })) },
 });

@@ -14,6 +14,7 @@ import { POST as claimShift } from "@/app/api/shifts/[id]/claim/route";
 import { DELETE as deleteShifts, POST as postShift } from "@/app/api/shifts/route";
 import { POST as login } from "@/app/api/auth/login/route";
 import { GET as me, POST as postMe } from "@/app/api/me/route";
+import { GET as listAgencyShifts } from "@/app/api/agencies/[agencyId]/shifts/route";
 import { GET as listTimesheets } from "@/app/api/timesheets/route";
 
 const FILE_ERROR = { error: "File must be a PDF, JPG or PNG under 4 MB" };
@@ -807,5 +808,55 @@ describe("GET /api/me", () => {
     await callJson(me, "GET", "/api/me", { as: "nurse-1" });
     await callJson(me, "GET", "/api/me");
     expect((await db.select().from(auditLog)).length).toBe(before);
+  });
+});
+
+describe("B13: a search inside a scope answers as before", () => {
+  type Caller = "admin-1" | "agency-a" | "agency-b" | "nurse-1" | "nurse-2";
+  const shiftIdsOf = (body: unknown) => (body as { shifts: { id: string }[] }).shifts.map((shift) => shift.id);
+  const agencyShifts = (as: Caller, agencyId: string, q: string) =>
+    callJson(listAgencyShifts, "GET", `/api/agencies/${agencyId}/shifts?q=${encodeURIComponent(q)}`, { as, params: { agencyId } });
+  const timesheets = (as: Caller, q: string) => callJson(listTimesheets, "GET", `/api/timesheets?q=${encodeURIComponent(q)}`, { as });
+  const ownCredentials = (as: Caller, q: string) => callJson(listCredentials, "GET", `/api/credentials?q=${encodeURIComponent(q)}`, { as });
+  const ids = (body: unknown, key: "timesheets" | "credentials") =>
+    (body as Record<string, { shiftId?: string; id?: string }[]>)[key].map((row) => row.shiftId ?? row.id);
+
+  it("an agency's shifts: only its own rows, and none for text that only another agency's shifts match", async () => {
+    // Seed: shift-1 (agency-a, RN), shift-2 (agency-a, LPN), shift-3 (agency-b, RN).
+    expect(shiftIdsOf((await agencyShifts("agency-a", "agency-a", "rn")).body)).toEqual(["shift-1"]);
+    expect(shiftIdsOf((await agencyShifts("agency-a", "agency-a", "lpn")).body)).toEqual(["shift-2"]);
+    expect(shiftIdsOf((await agencyShifts("agency-b", "agency-b", "rn")).body)).toEqual(["shift-3"]);
+    expect(shiftIdsOf((await agencyShifts("agency-b", "agency-b", "lpn")).body)).toEqual([]); // only agency-a has an LPN shift
+    expect(shiftIdsOf((await agencyShifts("admin-1", "agency-b", "lpn")).body)).toEqual([]);
+    // By the agency's own name: every one of its shifts, and nothing from the other agency.
+    expect(shiftIdsOf((await agencyShifts("agency-a", "agency-a", "sunrise")).body)).toEqual(["shift-1", "shift-2"]);
+    expect(shiftIdsOf((await agencyShifts("agency-a", "agency-a", "metro")).body)).toEqual([]);
+    expect(shiftIdsOf((await agencyShifts("agency-a", "agency-a", "shift-3")).body)).toEqual([]);
+    expect(shiftIdsOf((await agencyShifts("agency-a", "agency-a", "shift-1")).body)).toEqual(["shift-1"]);
+  });
+
+  it("a nurse's timesheets and credentials", async () => {
+    expect(ids((await timesheets("nurse-1", "lpn")).body, "timesheets")).toEqual(["shift-2"]);
+    expect(ids((await timesheets("nurse-1", "rn")).body, "timesheets")).toEqual([]); // the RN shifts are open
+    expect(ids((await timesheets("nurse-2", "lpn")).body, "timesheets")).toEqual([]);
+    expect(ids((await timesheets("nurse-1", "sunrise")).body, "timesheets")).toEqual(["shift-2"]);
+    expect(ids((await timesheets("agency-a", "maria")).body, "timesheets")).toEqual(["shift-2"]);
+    expect(ids((await timesheets("agency-b", "maria")).body, "timesheets")).toEqual([]);
+    // Seed credentials have no file name, so only the nurse's id and name match; another nurse's text never does.
+    expect(ids((await ownCredentials("nurse-1", "maria")).body, "credentials")).toEqual(["cred-1"]);
+    expect(ids((await ownCredentials("nurse-1", "nurse-2")).body, "credentials")).toEqual([]);
+    expect(ids((await ownCredentials("nurse-2", "maria")).body, "credentials")).toEqual([]);
+  });
+
+  it("a nurse's and an agency's cancellations", async () => {
+    await callJson(cancelShift, "POST", "/api/shifts/shift-2/cancel", { as: "nurse-1", params: { id: "shift-2" }, body: { reason: "no-show" } });
+    const list = (as: Caller, q: string) => callJson(listCancellations, "GET", `/api/cancellations?q=${encodeURIComponent(q)}`, { as });
+    const found = (body: unknown) => (body as { cancellations: { shiftId: string }[] }).cancellations.map((c) => c.shiftId);
+    expect(found((await list("agency-a", "shift-2")).body)).toEqual(["shift-2"]);
+    expect(found((await list("agency-a", "maria")).body)).toEqual(["shift-2"]);
+    expect(found((await list("nurse-1", "shift-2")).body)).toEqual(["shift-2"]);
+    expect(found((await list("agency-b", "shift-2")).body)).toEqual([]);
+    expect(found((await list("agency-b", "maria")).body)).toEqual([]);
+    expect(found((await list("nurse-2", "shift-2")).body)).toEqual([]);
   });
 });
