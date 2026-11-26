@@ -19,12 +19,40 @@ vercel env pull .env.local   # or copy .env.example and fill it in
 pnpm db:migrate              # create the tables
 pnpm db:seed                 # WIPES the database and loads the spec's sample data
 pnpm dev
+pnpm smoke http://localhost:3000   # replays the spec's examples; changes data, so seed again after
 ```
+
+There are two databases, both branches of one Neon project:
+
+| Neon branch | Used by | How it gets there |
+|---|---|---|
+| `main` | Production | Vercel's Neon integration (Production environment only) |
+| `dev` | Local machines, the QA site and every other preview | Vercel's Development and Preview environments. `vercel env pull .env.local` gives it to a local machine |
+
+Each Vercel environment has its own `JWT_SECRET`, so a token from one site does not work on another.
+A local `pnpm db:seed` also resets the QA site.
+
+`pnpm db:seed` refuses the production database and `pnpm smoke` refuses any address but
+`localhost`. Both take `--production` for the live app (see `AGENTS.md`, How we work).
 
 `pnpm verify` runs the type check, lint and tests. Tests use an in-memory Postgres, so they need no
 database and never touch the real one.
 
-Every deploy runs `pnpm db:migrate` first. Nothing runs `pnpm db:seed` automatically.
+`pnpm security` runs the three security checks CI also runs (needs Docker):
+
+| Check | Tool | Fails on |
+|---|---|---|
+| Dependency audit | `pnpm audit` | any advisory in production dependencies; high or critical in dev tools |
+| Static scan | Semgrep: `p/owasp-top-ten`, `p/typescript`, `p/nextjs`, `p/secrets`, `p/jwt`, `p/github-actions` | any finding |
+| Secrets in git history | gitleaks, every commit | any finding |
+
+`pnpm-workspace.yaml` forces a fixed `esbuild` under `drizzle-kit`'s old loader, which otherwise
+pulls a version with a known advisory.
+
+Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other preview builds run
+`pnpm db:check` instead. Any preview build that points at the production database stops there
+(`scripts/guard.ts`), so no preview ever runs on live data. Nothing runs
+`pnpm db:seed` automatically.
 
 ## Where things are
 

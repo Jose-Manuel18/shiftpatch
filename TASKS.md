@@ -1,78 +1,113 @@
 # Tasks
 
-Everything still pending, as of 2026-11-26. One task is one piece of work for one thread or one
-subagent. When a task is done: `pnpm verify` is green, tick it here, and say in one line what
-changed. New work that comes up goes here too.
+Everything still pending. One task is one piece of work for one thread or one subagent.
 
-Questions waiting on the recruiter live in `PENDING.md`. Rules live in `AGENTS.md`.
+Rules for this file (`AGENTS.md`, section E):
+
+- Every task has a **Depends on** line. Do not start a task until everything on that line is
+  ticked. "Nothing" means it can start now.
+- A task is done when its pull request is merged by the owner and `pnpm verify` is green. Then
+  tick it here.
+- New work that comes up is added here first, with its own **Depends on** line.
+
+Questions waiting on the recruiter live in `PENDING.md`.
+
+Do I1 and I2 first. Until they are done, the QA site shares the production database and its
+sign-in does not work.
 
 ## Decisions (owner)
 
-These block other tasks. Each names what it blocks.
-
 - [ ] **D1. How the frontend keeps the login token.** Today the backend only accepts the token in
   the `Authorization` header. The safer option is a cookie that page scripts cannot read, which
-  needs a backend change (B7). Blocks: F1, B7.
+  needs a backend change (B7).
+  Depends on: nothing.
 - [ ] **D2. Limit login attempts or not.** It stops password guessing, but a tight limit could lock
-  out the reviewers' own scripts. Blocks: B6.
-- [ ] **D3. Final scope.** Confirm what is in and out: email notifications (B8), PostHog (I4),
-  reporting beyond counts. Send the "by the deadline I'll deliver up to here" email to the
-  recruiter if it has not gone out. Blocks: B8, I4.
+  out the reviewers' own scripts.
+  Depends on: nothing.
+- [x] **D3. Final scope.** Decided 2026-11-26. Firm: everything on the wish list except email,
+  PostHog and the export. Stretch: PostHog and email. Out on purpose: the export as asked.
 - [x] **D4. Private details in the transcripts.** Decided 2026-11-26: private details unrelated to
   this project are replaced with visible `[REDACTED: ...]` markers. Nothing else is edited.
 
+## Infrastructure
+
+- [x] **I1. A second database for QA and local work.** Done 2026-11-26: Neon branch `dev`, given
+  to local machines through Vercel's Development environment (`vercel env pull`). `db:seed` refuses
+  production and `smoke` refuses remote addresses unless given `--production`. Pointing the QA site
+  at `dev` is I2.
+  Depends on: nothing.
+- [x] **I2. A working QA site.** Done 2026-11-26: Vercel's Preview environment (the QA site and
+  every other preview) now uses the `dev` database from I1, seeded, and its own `JWT_SECRET`. The
+  Neon integration covers Production only. QA builds migrate again (`vercel.json`); other preview
+  builds skip migrations, and a preview build refuses to migrate production (`scripts/guard.ts`).
+  Depends on: I1.
+- [x] **I3. Security checks in CI.** Done 2026-11-26: CI jobs `audit` (`pnpm audit`), `semgrep`
+  (OWASP Top 10 and more) and `secrets` (gitleaks over the git history), all green. `pnpm security`
+  runs the same locally. Actions are pinned to commits.
+  Depends on: nothing.
+- [ ] **I4. PostHog (stretch).** Privacy-safe setup only: no session replay, no names, emails or
+  document data in events.
+  Depends on: F1.
+- [ ] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
+  Depends on: F1. Also I4, if PostHog is built.
+
 ## Backend
 
-- [x] **B1. "Who am I" route.** `GET /api/me` answers `{ id, name, role }` for the token. The
-  frontend needs it after a page reload. Done when: tested, listed in README. Done 2026-11-26:
-  answered from the token alone, 401 for a missing, tampered or expired token, never cached.
+- [x] **B1. "Who am I" route.** Done 2026-11-26: `GET /api/me` answers `{ id, name, role }` from
+  the token alone, 401 for a missing, tampered or expired token, never cached. Listed in README.
+  Depends on: nothing.
 - [ ] **B2. Counts route.** Shift counts per status, for the admin dashboard and each agency's own
   page. Computed in the database. Done when: tested with the seed (2 open, 1 filled), in README.
+  Depends on: nothing.
 - [ ] **B3. Search and sort on lists.** Server-side `q` and `sort` on shifts, credentials, audit log
   and timesheets. The two spec lists must answer exactly as today when no parameter is given.
+  Depends on: nothing.
 - [ ] **B4. Export to a file.** CSV download of the audit log and the timesheets, with the same
   filters and permissions as the lists. This is not the inspector export (see `ESCALATION.md`).
+  Depends on: B3.
 - [ ] **B5. Volume test.** Load 10,000+ shifts and audit rows into the test database and check every
   list stays paged and fast. Add indexes where a query scans the whole table. Note: the shift list
   sorts on an expression (`length(id), id`).
-- [ ] **B6. Login attempt limit.** Needs D2. Must be generous enough for scripted logins.
-- [ ] **B7. Cookie sign-in.** Needs D1. Login also sets the cookie, routes accept header or cookie,
-  and cookie requests are protected against cross-site calls. The spec's header flow stays as is.
-- [ ] **B8. Email notifications.** Needs D3. On claim, cancel and credential review. Never send to
+  Depends on: B3.
+- [ ] **B6. Login attempt limit.** Must be generous enough for scripted logins.
+  Depends on: D2.
+- [ ] **B7. Cookie sign-in.** Login also sets the cookie, routes accept header or cookie, and cookie
+  requests are protected against cross-site calls. The spec's header flow stays as is.
+  Depends on: D1 (only if the decision is "cookie").
+- [ ] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
   the seed addresses (`example.com`, `.example`).
+  Depends on: F1.
 - [ ] **B9. Apply the recruiter's answers.** `PENDING.md` items 2 (who may cancel) and 3 (when the
   badge reads "cancelled"). Update `AGENTS.md` rule 29 if it changes.
+  Depends on: the recruiter's reply.
 - [ ] **B10. Close the review leftovers.** Decide and record each: a shift whose end time equals its
   start time (today it counts as 24 hours); 403 versus 404 on another nurse's credential file;
   audit rows for bad input, missing token and unknown ids (today: none).
-- [ ] **B11. Credential type.** License or TB test. Only if the escalation is answered that way.
-
-## Infrastructure
-
-- [ ] **I1. A second database for local and preview.** Today production, preview deploys and local
-  machines share one database, so a local `pnpm db:seed` or `pnpm smoke` hits the live app.
-- [ ] **I2. Working preview deploys.** After I1: give previews the token secret and their own
-  database, so a branch build never migrates production.
-- [ ] **I3. Security checks in CI.** A static scan with OWASP rules and a dependency audit, both
-  green. The reviewers run both on the repo.
-- [ ] **I4. PostHog.** Needs D3. Privacy-safe setup only: no session replay, no names, emails or
-  document data in events.
-- [ ] **I5. Content-Security-Policy header.** Once the frontend exists, so it covers the real
-  scripts and styles.
+  Depends on: nothing.
+- [ ] **B11. Credential type.** License or TB test.
+  Depends on: the founder's answer to `ESCALATION.md`.
 
 ## Frontend (owner's thread)
 
 - [ ] **F1. The screens.** All 15 test IDs exactly as named, following `AGENTS.md` rule 32. Routes
-  and parameters are in `README.md`. Needs D1. Wants B1 and B2.
+  and parameters are in `README.md`.
+  Depends on: D1, B1, B2. Also B7, if D1 is "cookie".
 
 ## Delivery
 
 - [ ] **X1. Give the recruiter access to the repo.** It is private today.
+  Depends on: nothing. Do it when submitting.
 - [ ] **X2. Loom video.** Five minutes for the founder, no jargon: what was built, what was not, and
   why.
-- [ ] **X3. Transcripts.** Run `pnpm transcripts` one last time, read its `INDEX.md`, and search the
+  Depends on: F1, and every stretch task that will ship.
+- [ ] **X3. Last read of `README.md`, `PENDING.md` and `ESCALATION.md`** so they match what shipped.
+  Depends on: every Backend, Infrastructure and Frontend task that will ship.
+- [ ] **X4. Final live check.** With the production database address in `DATABASE_URL` (Neon
+  branch `main`; `vercel env pull` no longer gives it): `pnpm db:seed --production`,
+  `pnpm smoke <url> --production`, `pnpm db:seed --production` again, then do not touch the live
+  app (`PENDING.md` item 1).
+  Depends on: X3, and everything merged into `main`.
+- [ ] **X5. Transcripts.** Run `pnpm transcripts` one last time, read its `INDEX.md`, and search the
   folder for any private word before sending it. Tell the recruiter that private details are
   redacted and marked.
-- [ ] **X4. Final live check.** `pnpm db:seed`, `pnpm smoke <url>`, `pnpm db:seed` again, then do
-  not touch the live app (`PENDING.md` item 1).
-- [ ] **X5. Last read of `README.md`, `PENDING.md` and `ESCALATION.md`** so they match what shipped.
+  Depends on: X4. This is the last task, so the last session is included.
