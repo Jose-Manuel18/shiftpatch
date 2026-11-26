@@ -1,0 +1,50 @@
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db/client";
+import { cancellations, shifts } from "@/db/schema";
+import { audit } from "@/lib/audit";
+import { deny, requireUser } from "@/lib/auth";
+import { HttpError, json, readBody, route } from "@/lib/http";
+import { findShift } from "@/lib/shifts";
+
+const Body = z.object({ reason: z.enum(["no-show", "advance"]) });
+
+/**
+ * Reopens a claimed shift. Allowed for the nurse who holds it, the agency that owns it and the
+ * admin, with either reason (AGENTS.md rule 29, which may change: see PENDING.md item 2).
+ */
+export const POST = route(async (request, context: { params: Promise<{ id: string }> }) => {
+  const user = await requireUser(request);
+  const { id } = await context.params;
+
+  const shift = await findShift(id);
+  if (!shift) throw new HttpError(404, "Shift not found");
+
+  const isTheirs =
+    user.role === "admin" ||
+    (user.role === "agency" && shift.agencyId === user.id) ||
+    (user.role === "nurse" && shift.claimedBy === user.id);
+  if (!isTheirs) await deny(user, request);
+
+  const { reason } = await readBody(request, Body);
+  const previousNurseId = shift.claimedBy;
+  if (!previousNurseId) return deny(user, request, "Shift is not claimed", 409);
+
+  await db.transaction(async (tx) => {
+    // Matches only while the same nurse still holds the shift, so two cancels cannot both pass.
+    const [reopened] = await tx
+      .update(shifts)
+      .set({ status: "open", claimedBy: null })
+      .where(and(eq(shifts.id, id), eq(shifts.claimedBy, previousNurseId)))
+      .returning({ id: shifts.id });
+    if (!reopened) throw new HttpError(409, "Shift is not claimed");
+
+    await tx.insert(cancellations).values({ shiftId: id, reason, previousNurseId, cancelledBy: user.id });
+    await audit(
+      { actorId: user.id, action: "shift.cancel", outcome: "ok", target: id, detail: { reason, previousNurseId } },
+      tx,
+    );
+  });
+
+  return json({ ...shift, status: "open", claimedBy: null, cancellation: { reason, previousNurseId } });
+});

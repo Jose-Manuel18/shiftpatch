@@ -1,0 +1,45 @@
+import { z } from "zod";
+import { db } from "@/db/client";
+import { shifts } from "@/db/schema";
+import { audit } from "@/lib/audit";
+import { requireUser } from "@/lib/auth";
+import { HttpError, json, pageQuery, readBody, readQuery, route, totalHeader } from "@/lib/http";
+import { findShift, listShifts } from "@/lib/shifts";
+
+const Query = z.object({
+  status: z.enum(["open", "filled"]).optional(),
+  claimedBy: z.string().max(64).optional(),
+  ...pageQuery,
+});
+
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "must be a 24-hour time like 19:00");
+
+// No "end after start" and no "date in the future" checks, on purpose: AGENTS.md rules 19 and 20.
+const NewShift = z.object({
+  role: z.enum(["RN", "LPN", "CNA"]),
+  date: z.iso.date(),
+  startTime: time,
+  endTime: time,
+});
+
+export const GET = route(async (request) => {
+  await requireUser(request);
+  const { shifts: list, total } = await listShifts(readQuery(request, Query));
+  return json({ shifts: list }, 200, totalHeader(total));
+});
+
+export const POST = route(async (request) => {
+  const agency = await requireUser(request, "agency");
+  const input = await readBody(request, NewShift);
+
+  // The agency always comes from the token, never from the body (rule 11).
+  const [{ id }] = await db
+    .insert(shifts)
+    .values({ ...input, agencyId: agency.id })
+    .returning({ id: shifts.id });
+  await audit({ actorId: agency.id, action: "shift.post", outcome: "ok", target: id });
+
+  const shift = await findShift(id);
+  if (!shift) throw new HttpError(500, "Internal server error");
+  return json(shift, 201);
+});

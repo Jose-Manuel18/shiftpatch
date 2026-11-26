@@ -1,0 +1,51 @@
+import { z } from "zod";
+
+/** Thrown anywhere in a route to answer with that status and `{ "error": message }`. */
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export const json = (body: unknown, status = 200, headers?: HeadersInit) => Response.json(body, { status, headers });
+
+/** Wraps a route handler so every failure answers `{ "error": "<message>" }` (AGENTS.md rule 7). */
+export function route<Args extends unknown[]>(handler: (request: Request, ...args: Args) => Promise<Response>) {
+  return async (request: Request, ...args: Args): Promise<Response> => {
+    try {
+      return await handler(request, ...args);
+    } catch (error) {
+      if (error instanceof HttpError) return json({ error: error.message }, error.status);
+      console.error(error);
+      return json({ error: "Internal server error" }, 500);
+    }
+  };
+}
+
+function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (result.success) return result.data;
+  const [issue] = result.error.issues;
+  throw new HttpError(400, [issue.path.join("."), issue.message].filter(Boolean).join(": "));
+}
+
+export async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
+  const body: unknown = await request.json().catch(() => {
+    throw new HttpError(400, "Body must be valid JSON");
+  });
+  return parse(schema, body);
+}
+
+export const readQuery = <T>(request: Request, schema: z.ZodType<T>): T =>
+  parse(schema, Object.fromEntries(new URL(request.url).searchParams));
+
+/** Paging for our own lists (rule 35). The total goes in a header so required answer shapes stay untouched. */
+export const pageQuery = {
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+};
+
+export const totalHeader = (total: number) => ({ "X-Total-Count": String(total) });
