@@ -81,16 +81,26 @@ sign-in does not work.
   and export, and fails any page that reads more than `10 x (offset + limit) + 1,000` rows of a big table.
   Migration 0004 adds 13 indexes (shifts, credentials, cancellations, audit log) and replaces 4 old ones after the plans showed
   Seq Scans and full sorts. Paged requests: median 4 ms, slowest 20 ms at the normal size; 20 ms and 200 ms
-  at ten times. Two known gaps remain (B12).
+  at ten times. Two known gaps were left; B12 closed them.
   Depends on: B3.
-- [ ] **B12. Search and agency cancellations read the whole table.** Found by B5. (1) `q` on a list is an
-  OR of ILIKEs plus a `users.name` sub-select, which Postgres cannot answer from the trigram indexes, so
-  a search that matches little walks the whole ordered index (500,000 audit rows: 600 ms). Rewrite the
-  filter so each part can use its index (for example find the matching user ids first, then `UNION` the parts).
-  A one-line `= any(array(...))` change was tried and does not help. (2) An agency's cancellations filter through
-  `shifts`, so Postgres reads the cancellations table; give `cancellations` its own `agency_id` and an index
-  `(agency_id, created_at, id)`. When done, delete `GAP_Q` and `GAP_AGENCY_SCOPE` in `tests/volume.test.ts`.
+- [x] **B12. Search and agency cancellations read the whole table.** Done 2026-11-26: `q` now finds the
+  matching ids field by field (`src/lib/search.ts`: a trigram index per text field, the foreign key's index
+  per name, combined with `UNION` inside `key = any(array(...))`), so a search that matches nothing reads 0
+  rows instead of the whole table (audit log, 500,000 rows: 600 ms to 2 ms). `cancellations` has its own
+  `agency_id` (migration 0005 adds it empty, fills it from the shift, then makes it `NOT NULL`) with indexes
+  `(agency_id, created_at, id)` and `(agency_id, reason, created_at, id)`; two trigram indexes cover
+  `cancellations.shift_id` and `credentials.nurse_id`. `GAP_Q` and `GAP_AGENCY_SCOPE` are gone from
+  `tests/volume.test.ts`: a `q` request may now read `4 x matches` extra rows, since `X-Total-Count` touches
+  every match. Every answer is unchanged.
   Depends on: B5.
+- [ ] **B13. Search inside a small scope for text that matches much of the table.** Found by B12. An agency's
+  shifts (or a nurse's credentials, an agency's cancellations or timesheets) searched for text that many other
+  rows match, such as `q=lpn` inside an agency with no LPN shifts, reads every row `q` matches in the whole table
+  and then drops the ones outside the scope: 40,001 shifts at ten times for 0 results. The volume test names it
+  (`KNOWN_SCOPED_Q`); it passes at the normal size. Passing the scope into each `UNION` branch was tried and does
+  not help (the planner scans the agency's rows once per branch). To try: `btree_gin` composite indexes
+  `(agency_id, trigram)`, or a two-step search that counts first. Delete `KNOWN_SCOPED_Q` when done.
+  Depends on: B12.
 - [x] **B6. Login attempt limit.** Done 2026-11-26: failed logins only, 20 per IP and email and 100
   per IP per 15 minutes; past it, 429 `Too many failed logins, try again later` with `Retry-After`,
   checked before the password. A correct login never counts and clears its pair's count. Counters

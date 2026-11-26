@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { SignJWT } from "jose";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db/client";
@@ -9,6 +9,7 @@ import { GET as listCancellations } from "@/app/api/cancellations/route";
 import { GET as getFile } from "@/app/api/credentials/[id]/file/route";
 import { POST as review } from "@/app/api/credentials/[id]/review/route";
 import { GET as listCredentials, POST as upload } from "@/app/api/credentials/route";
+import { POST as cancelShift } from "@/app/api/shifts/[id]/cancel/route";
 import { POST as claimShift } from "@/app/api/shifts/[id]/claim/route";
 import { DELETE as deleteShifts, POST as postShift } from "@/app/api/shifts/route";
 import { POST as login } from "@/app/api/auth/login/route";
@@ -31,6 +32,8 @@ const uploaded = async (as: "nurse-1" | "nurse-2" = "nurse-1") => {
   const { body } = await uploadAs(as, form(PDF));
   return (body as { id: string }).id;
 };
+
+const claimShift_ = (id: string) => callJson(claimShift, "POST", `/api/shifts/${id}/claim`, { as: "nurse-1", params: { id } });
 
 const deniedRows = () => db.select().from(auditLog).where(eq(auditLog.outcome, "denied"));
 
@@ -266,8 +269,8 @@ describe("GET /api/cancellations", () => {
 
   const insert = async () => {
     await db.insert(cancellations).values([
-      { shiftId: "shift-2", reason: "no-show", previousNurseId: "nurse-1", cancelledBy: "agency-a" },
-      { shiftId: "shift-3", reason: "advance", previousNurseId: "nurse-2", cancelledBy: "admin-1" },
+      { shiftId: "shift-2", reason: "no-show", previousNurseId: "nurse-1", agencyId: "agency-a", cancelledBy: "agency-a" },
+      { shiftId: "shift-3", reason: "advance", previousNurseId: "nurse-2", agencyId: "agency-b", cancelledBy: "admin-1" },
     ]);
   };
 
@@ -320,6 +323,58 @@ describe("GET /api/cancellations", () => {
 // ---- B3: search (`q`) and sort on our own lists ----
 
 const tooLong = "a".repeat(101);
+
+// B12: a cancellation keeps its shift's agency, so an agency's list reads one index and joins nothing. Search finds
+// each row through its own fields and combines them, so a row that matches in several places still comes back once.
+describe("B12: cancellations carry their agency, and search finds each row once", () => {
+  const cancelAs = (id: string, as: "admin-1" | "nurse-1" | "agency-a", reason: "no-show" | "advance" = "no-show") =>
+    callJson(cancelShift, "POST", `/api/shifts/${id}/cancel`, { as, params: { id }, body: { reason } });
+  const list = (as: "admin-1" | "agency-a" | "agency-b", query = "") => callJson(listCancellations, "GET", `/api/cancellations${query}`, { as });
+  const shiftIds = (body: unknown) => (body as { cancellations: { shiftId: string }[] }).cancellations.map((c) => c.shiftId);
+
+  it("stores the agency of the shift on the row, whoever cancels", async () => {
+    expect((await cancelAs("shift-2", "nurse-1")).status).toBe(200); // agency-a's shift, cancelled by the nurse who held it
+    await db.update(shifts).set({ status: "filled", claimedBy: "nurse-2" }).where(eq(shifts.id, "shift-3")); // agency-b's shift
+    expect((await cancelAs("shift-3", "admin-1", "advance")).status).toBe(200);
+    expect((await claimShift_("shift-1")).status).toBe(200);
+    expect((await cancelAs("shift-1", "agency-a")).status).toBe(200);
+
+    const rows = await db.select().from(cancellations).orderBy(asc(cancellations.id));
+    expect(rows.map((row) => [row.shiftId, row.agencyId, row.cancelledBy])).toEqual([
+      ["shift-2", "agency-a", "nurse-1"],
+      ["shift-3", "agency-b", "admin-1"],
+      ["shift-1", "agency-a", "agency-a"],
+    ]);
+  });
+
+  it("keeps every answer the same: an agency sees only its own cancellations, with the same fields", async () => {
+    await cancelAs("shift-2", "nurse-1");
+    await db.update(shifts).set({ status: "filled", claimedBy: "nurse-2" }).where(eq(shifts.id, "shift-3"));
+    await cancelAs("shift-3", "admin-1", "advance");
+
+    expect(shiftIds((await list("agency-a")).body)).toEqual(["shift-2"]);
+    expect(shiftIds((await list("agency-b")).body)).toEqual(["shift-3"]);
+    expect(shiftIds((await list("admin-1")).body)).toEqual(["shift-3", "shift-2"]);
+    expect((await list("agency-a")).headers.get("X-Total-Count")).toBe("1");
+    const [row] = ((await list("agency-a")).body as { cancellations: Record<string, unknown>[] }).cancellations;
+    expect(Object.keys(row).sort()).toEqual(["cancelledBy", "createdAt", "id", "previousNurseId", "reason", "shiftId"]);
+    // `q` stays inside the caller's scope: agency-b searching for agency-a's shift finds nothing.
+    expect(shiftIds((await list("agency-b", "?q=shift-2")).body)).toEqual([]);
+    expect(shiftIds((await list("agency-a", "?q=maria")).body)).toEqual(["shift-2"]);
+  });
+
+  it("returns a row once and counts it once when several fields match", async () => {
+    const { body } = await uploadAs("nurse-1", form(PDF, "maria-nurse-1.pdf")); // the name, the nurse id and the file name all match
+    const credentialId = (body as { id: string }).id;
+    const { body: found, headers } = await callJson(listCredentials, "GET", "/api/credentials?q=nurse-1", { as: "admin-1" });
+    const ids = (found as { credentials: { id: string }[] }).credentials.map((c) => c.id);
+    expect(ids).toHaveLength(new Set(ids).size);
+    expect(ids).toContain(credentialId);
+    expect(headers.get("X-Total-Count")).toBe(String(ids.length));
+    const named = await callJson(listCredentials, "GET", "/api/credentials?q=maria", { as: "admin-1" });
+    expect((named.body as { credentials: { id: string }[] }).credentials.filter((c) => c.id === credentialId)).toHaveLength(1);
+  });
+});
 
 describe("GET /api/credentials: q and sort", () => {
   const get = (as: "admin-1" | "nurse-1" | "nurse-2", query = "") => callJson(listCredentials, "GET", `/api/credentials${query}`, { as });
@@ -570,9 +625,9 @@ describe("GET /api/cancellations: q and sort", () => {
 
   const insert = () =>
     db.insert(cancellations).values([
-      { shiftId: "shift-2", reason: "no-show", previousNurseId: "nurse-1", cancelledBy: "agency-a", createdAt: new Date("2026-11-01T10:00:00Z") },
-      { shiftId: "shift-3", reason: "advance", previousNurseId: "nurse-2", cancelledBy: "admin-1", createdAt: new Date("2026-11-02T10:00:00Z") },
-      { shiftId: "shift-1", reason: "advance", previousNurseId: "nurse-2", cancelledBy: "admin-1", createdAt: new Date("2026-11-03T10:00:00Z") },
+      { shiftId: "shift-2", reason: "no-show", previousNurseId: "nurse-1", agencyId: "agency-a", cancelledBy: "agency-a", createdAt: new Date("2026-11-01T10:00:00Z") },
+      { shiftId: "shift-3", reason: "advance", previousNurseId: "nurse-2", agencyId: "agency-b", cancelledBy: "admin-1", createdAt: new Date("2026-11-02T10:00:00Z") },
+      { shiftId: "shift-1", reason: "advance", previousNurseId: "nurse-2", agencyId: "agency-a", cancelledBy: "admin-1", createdAt: new Date("2026-11-03T10:00:00Z") },
     ]);
 
   it("finds rows by shift id and by the previous nurse's name, in any case and by part", async () => {
@@ -622,7 +677,7 @@ describe("GET /api/cancellations: q and sort", () => {
   });
 
   it("keeps paging stable when rows sort the same", async () => {
-    await db.insert(cancellations).values(Array.from({ length: 12 }, () => ({ shiftId: "shift-2", reason: "advance" as const, previousNurseId: "nurse-1", cancelledBy: "admin-1" })));
+    await db.insert(cancellations).values(Array.from({ length: 12 }, () => ({ shiftId: "shift-2", reason: "advance" as const, previousNurseId: "nurse-1", agencyId: "agency-a", cancelledBy: "admin-1" })));
     const idsOf = (body: unknown) => (body as { cancellations: { id: number }[] }).cancellations.map((c) => c.id);
     for (const sort of ["reason", "-shiftId", "createdAt"]) {
       const whole = idsOf((await get("admin-1", `?sort=${sort}&limit=100`)).body);

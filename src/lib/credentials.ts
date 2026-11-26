@@ -1,8 +1,8 @@
-import { and, count, desc, eq, gte, ilike, inArray, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, sql, type SQL } from "drizzle-orm";
 import { db, type Db } from "@/db/client";
 import { credentials, users } from "@/db/schema";
-import { orderFor, search, type Sort } from "./http";
-import { userIdsNamed } from "./users";
+import { orderFor, type Sort } from "./http";
+import { search } from "./search";
 
 // ponytail: "today" is the server's UTC date. The spec says no time zone conversion; use the
 // facility's zone here if a day boundary ever needs to be exact.
@@ -66,11 +66,12 @@ export async function listCredentials(filter: CredentialFilter = {}) {
   if (filter.nurseId) conditions.push(eq(credentials.nurseId, filter.nurseId));
   if (filter.status) conditions.push(eq(credentials.status, filter.status));
   conditions.push(
-    search(filter.q, (like) => [
-      ilike(credentials.fileName, like),
-      ilike(credentials.nurseId, like),
-      inArray(credentials.nurseId, userIdsNamed(like)),
-    ]),
+    search(filter.q, {
+      table: credentials,
+      key: credentials.id,
+      text: [credentials.fileName, credentials.nurseId],
+      userNames: [credentials.nurseId],
+    }),
   );
   const where = and(...conditions);
 

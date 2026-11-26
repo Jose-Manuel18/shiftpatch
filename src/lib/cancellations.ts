@@ -1,8 +1,8 @@
-import { and, count, desc, eq, ilike, inArray, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
-import { cancellations, shifts } from "@/db/schema";
-import { orderFor, search, type Sort } from "./http";
-import { userIdsNamed } from "./users";
+import { cancellations } from "@/db/schema";
+import { orderFor, type Sort } from "./http";
+import { search } from "./search";
 
 export const CANCELLATION_SORT_FIELDS = ["createdAt", "shiftId", "reason"] as const;
 
@@ -24,15 +24,17 @@ type CancellationFilter = {
 /** The one place that filters, searches, sorts and scopes cancellations (the list, and any later export). Newest first by default. */
 export async function listCancellations(filter: CancellationFilter = {}) {
   const conditions: (SQL | undefined)[] = [];
-  if (filter.agencyId) conditions.push(eq(shifts.agencyId, filter.agencyId));
+  if (filter.agencyId) conditions.push(eq(cancellations.agencyId, filter.agencyId));
   if (filter.previousNurseId) conditions.push(eq(cancellations.previousNurseId, filter.previousNurseId));
   if (filter.shiftIds?.length) conditions.push(inArray(cancellations.shiftId, filter.shiftIds));
   if (filter.reason) conditions.push(eq(cancellations.reason, filter.reason));
   conditions.push(
-    search(filter.q, (like) => [
-      ilike(cancellations.shiftId, like),
-      inArray(cancellations.previousNurseId, userIdsNamed(like)),
-    ]),
+    search(filter.q, {
+      table: cancellations,
+      key: cancellations.id,
+      text: [cancellations.shiftId],
+      userNames: [cancellations.previousNurseId],
+    }),
   );
   const where = and(...conditions);
 
@@ -47,7 +49,6 @@ export async function listCancellations(filter: CancellationFilter = {}) {
       createdAt: cancellations.createdAt,
     })
     .from(cancellations)
-    .innerJoin(shifts, eq(shifts.id, cancellations.shiftId))
     .where(where)
     .orderBy(
       ...orderFor(
@@ -63,7 +64,7 @@ export async function listCancellations(filter: CancellationFilter = {}) {
 
   const [rows, [{ total }]] = await Promise.all([
     query,
-    db.select({ total: count() }).from(cancellations).innerJoin(shifts, eq(shifts.id, cancellations.shiftId)).where(where),
+    db.select({ total: count() }).from(cancellations).where(where),
   ]);
   return { cancellations: rows, total };
 }
