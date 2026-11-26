@@ -1,0 +1,109 @@
+# ShiftPatch
+
+A nurse shift marketplace, built as a hiring trial project. Agencies post open
+nursing shifts, nurses claim them, and an admin watches everything live.
+
+Nurses do not belong to an agency. There is one shared nurse roster, and any
+nurse can claim a shift from any agency.
+
+This file is the single source of project rules for every AI agent.
+`CLAUDE.md` only imports it. Every AI session on this project is submitted
+unedited as part of the trial.
+
+## Sources of truth
+
+- `docs/ShiftPatch-Technical-Spec.md` is the spec we were given: seed data, six
+  routes with exact formats, 15 test IDs. Automated checks run against it. If
+  this file and the spec disagree, the spec wins. Stop and say so.
+- `PENDING.md` holds the questions we sent to the recruiter that are not
+  answered yet, and the fallback we build meanwhile. Read it before touching
+  cancel, the admin status badge, or seed data handling. The project is not done
+  while it has open items.
+
+## Stack
+
+- TypeScript, Next.js, Neon Postgres. Deployed on Vercel. CI on GitHub Actions.
+- Uploaded credential files are stored in the database. No separate file
+  service.
+
+## A. Fixed by the brief and the spec. Never change these.
+
+1. TypeScript everywhere.
+2. Fictional, neutral brand ("ShiftPatch"). Never Designli's name or assets.
+3. Seed data loaded exactly: 2 agencies, 2 nurses, 1 admin, 3 shifts, with
+   their ids, names, emails, password and credential dates.
+4. Login roles are `nurse`, `agency`, `admin`.
+5. Times are 24-hour, facility-local. No time zone conversion.
+6. Authenticated routes take `Authorization: Bearer <token>`. Login returns a
+   JWT.
+7. Every error looks like `{ "error": "<message>" }`.
+8. Every shift has the same shape: `id, agencyId, agencyName, role, date,
+   startTime, endTime, status, claimedBy` (`null` when open).
+9. `POST /api/auth/login`: 200 `{ token, user: { id, name, role } }`.
+   401 `{ "error": "Invalid email or password" }`.
+10. `GET /api/shifts`: every shift across both agencies, as `{ shifts: [...] }`.
+11. `POST /api/shifts`: agency only, scoped to its own `agencyId`. 201 with the
+    shift.
+12. `POST /api/shifts/:id/claim`: nurse from the token, empty body, must check
+    credential expiry. 200 with the shift.
+    403 `{ "error": "Credential expired, cannot claim shift" }`.
+13. `POST /api/shifts/:id/cancel`: reason is `"no-show"` or `"advance"`. Reopens
+    the shift. 200 with the shift plus
+    `cancellation: { reason, previousNurseId }`.
+14. `GET /api/agencies/:agencyId/shifts`: that agency's own shifts, as
+    `{ agencyId, shifts }`.
+15. The 15 test IDs, exactly as named, on the element that does the action.
+    `notification-banner` is the same ID for success and error.
+16. Credential upload with an expiry date must exist on screen. Its route is
+    ours to design.
+17. Delivery: live URL with the seed data, CI green (type check, lint, tests),
+    no secrets in git history.
+18. An `ESCALATION.md` (Problem, Root cause, Alternative solutions considered,
+    Recommended solution, Impact/urgency) is committed the moment we hit a real
+    escalation. Never as a defensive habit.
+
+## B. Must stay allowed
+
+These look like missing validation. They are not. The spec's own seed data and
+examples depend on them, so "fixing" them fails the automated checks.
+
+19. Past dates on shifts. Every seed shift is dated October 2026.
+20. Night shifts: an end time before the start time means the shift ends the
+    next day (19:00 to 07:00).
+21. No license-type matching: an RN or LPN shift can be claimed by any nurse.
+22. Touching shifts: one ends at 07:00, the next starts at 07:00. In the spec,
+    `nurse-1` holds `shift-2` and claims `shift-1`, which touch.
+
+## C. Our rules
+
+23. Claim route (`POST /api/shifts/:id/claim`): a nurse cannot claim a shift
+    that overlaps in time with a shift that same nurse already holds.
+24. Details of rule 23:
+    - Touching is not overlapping (rule 22).
+    - The answer is 409
+      `{ "error": "Shift overlaps with a shift you already hold" }`.
+    - Claim checks run in this order: credential (403), shift still open (409),
+      overlap (409).
+    - The database enforces it too, so two claims at the same moment cannot
+      both pass.
+25. Every route checks in the same order: signed in (401), role allowed (403),
+    is it theirs (403), then the business rule.
+26. Every route needs a token, except login.
+27. An agency reads and changes only its own shifts. The admin sees all.
+28. A claim on a shift that is not open gets 409. Only one nurse can win.
+29. Cancel is allowed for the nurse who holds the shift, the agency that owns
+    it, and the admin, with either reason. This may change: see `PENDING.md`.
+30. An uploaded credential is "pending" until the admin approves it. Only an
+    approved, unexpired credential allows claims.
+31. Uploaded files are private, PDF, JPG or PNG only, 5 MB at most.
+32. Screens:
+    - The root address shows the login form.
+    - Each role's page shows everything for that role, with no menu needed.
+    - Claim and cancel are one click.
+    - The claim button is never disabled.
+    - The banner stays until the next action and shows the server's exact
+      message.
+33. The audit log gets a row for every change and every denied attempt.
+34. Passwords are stored hashed. No secrets in code.
+35. Our own lists get server-side search and paging. The required answer shapes
+    stay untouched.
