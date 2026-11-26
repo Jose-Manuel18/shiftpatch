@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { SignJWT } from "jose";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db/client";
-import { auditLog, cancellations, credentials } from "@/db/schema";
+import { auditLog, cancellations, credentials, shifts } from "@/db/schema";
 import { call, callJson } from "./api";
 import { GET as listAudit } from "@/app/api/audit-log/route";
 import { GET as listCancellations } from "@/app/api/cancellations/route";
@@ -290,6 +290,328 @@ describe("GET /api/cancellations", () => {
 
   it("answers 401 with no token", async () => {
     expect((await get()).status).toBe(401);
+  });
+});
+
+// ---- B3: search (`q`) and sort on our own lists ----
+
+const tooLong = "a".repeat(101);
+
+describe("GET /api/credentials: q and sort", () => {
+  const get = (as: "admin-1" | "nurse-1" | "nurse-2", query = "") => callJson(listCredentials, "GET", `/api/credentials${query}`, { as });
+  const ids = (body: unknown) => (body as { credentials: { id: string }[] }).credentials.map((c) => c.id);
+
+  it("finds credentials by nurse name, nurse id and file name, in any case and by part", async () => {
+    await uploaded("nurse-1"); // cred-3, file license.pdf, Maria Lopez
+    for (const [q, expected] of [
+      ["MARIA", ["cred-3", "cred-1"]],
+      ["opez", ["cred-3", "cred-1"]],
+      ["nurse-2", ["cred-2"]],
+      ["JAMES", ["cred-2"]],
+      ["licen", ["cred-3"]],
+      [".PDF", ["cred-3"]],
+      ["nobody", []],
+    ] as const) {
+      const { body, headers } = await get("admin-1", `?q=${q}`);
+      expect({ q, ids: ids(body) }).toEqual({ q, ids: [...expected] });
+      expect(headers.get("X-Total-Count")).toBe(String(expected.length));
+    }
+  });
+
+  it("answers exactly as before with no q or an empty q", async () => {
+    await uploaded("nurse-1");
+    const plain = await get("admin-1");
+    expect(ids(plain.body)).toEqual(["cred-3", "cred-2", "cred-1"]);
+    expect((await get("admin-1", "?q=&sort=")).body).toEqual(plain.body);
+  });
+
+  it("matches % and _ as plain characters", async () => {
+    for (const q of ["%", "_", "cred_1", "m%a"]) expect(ids((await get("admin-1", `?q=${encodeURIComponent(q)}`)).body)).toEqual([]);
+  });
+
+  it("only searches inside the caller's own credentials", async () => {
+    await uploaded("nurse-1");
+    expect(ids((await get("nurse-2", "?q=maria")).body)).toEqual([]);
+    expect(ids((await get("nurse-2", "?q=licen")).body)).toEqual([]);
+    expect(ids((await get("nurse-1", "?q=james")).body)).toEqual([]);
+    expect(ids((await get("nurse-1", "?q=maria")).body)).toEqual(["cred-3", "cred-1"]);
+    expect(ids((await get("nurse-2", "?q=nurse-2")).body)).toEqual(["cred-2"]);
+  });
+
+  it("combines q with the filters", async () => {
+    await uploaded("nurse-1");
+    expect(ids((await get("admin-1", "?q=maria&status=pending")).body)).toEqual(["cred-3"]);
+  });
+
+  it("sorts by createdAt, expiresOn, nurseName and status, both ways", async () => {
+    await uploaded("nurse-2"); // cred-3: pending, expires 2027-06-30, James Cook
+    await db.update(credentials).set({ createdAt: new Date("2026-01-01T00:00:00Z") }).where(eq(credentials.id, "cred-1"));
+    await db.update(credentials).set({ createdAt: new Date("2026-02-01T00:00:00Z") }).where(eq(credentials.id, "cred-2"));
+    for (const [sort, expected] of [
+      ["createdAt", ["cred-1", "cred-2", "cred-3"]],
+      ["-createdAt", ["cred-3", "cred-2", "cred-1"]],
+      ["expiresOn", ["cred-2", "cred-1", "cred-3"]],
+      ["-expiresOn", ["cred-3", "cred-1", "cred-2"]],
+      ["nurseName", ["cred-2", "cred-3", "cred-1"]],
+      ["-nurseName", ["cred-1", "cred-3", "cred-2"]],
+      ["status", ["cred-1", "cred-2", "cred-3"]],
+      ["-status", ["cred-3", "cred-2", "cred-1"]],
+    ] as const) {
+      expect({ sort, ids: ids((await get("admin-1", `?sort=${sort}`)).body) }).toEqual({ sort, ids: [...expected] });
+    }
+  });
+
+  it("keeps paging stable when rows sort the same", async () => {
+    for (let i = 0; i < 5; i++) await uploaded(i % 2 ? "nurse-1" : "nurse-2");
+    await db.insert(credentials).values(Array.from({ length: 8 }, () => ({ nurseId: "nurse-1", expiresOn: "2027-01-01", status: "approved" as const })));
+    for (const sort of ["status", "-nurseName", "expiresOn", "createdAt"]) {
+      const whole = ids((await get("admin-1", `?sort=${sort}&limit=100`)).body);
+      const pages: string[] = [];
+      for (let offset = 0; offset < whole.length; offset += 4) pages.push(...ids((await get("admin-1", `?sort=${sort}&limit=4&offset=${offset}`)).body));
+      expect({ sort, pages }).toEqual({ sort, pages: whole });
+      expect(new Set(whole).size).toBe(whole.length);
+    }
+  });
+
+  it("answers 400 for a bad sort or a q over 100 characters", async () => {
+    for (const sort of ["fileName", "--createdAt", "reason"]) {
+      expect(await get("admin-1", `?sort=${sort}`)).toMatchObject({ status: 400, body: { error: "sort: must be one of createdAt, expiresOn, nurseName, status" } });
+      expect((await get("nurse-1", `?sort=${sort}`)).status).toBe(400);
+    }
+    expect((await get("admin-1", `?q=${tooLong}`)).status).toBe(400);
+  });
+});
+
+describe("GET /api/audit-log: q and sort", () => {
+  const get = (query = "") => callJson(listAudit, "GET", `/api/audit-log${query}`, { as: "admin-1" });
+  const entries = (body: unknown) => (body as { entries: { id: number; action: string; actorName: string | null; target: string | null }[] }).entries;
+
+  const fill = async () => {
+    await db.insert(auditLog).values([
+      { actorId: "nurse-1", action: "shift.claim", outcome: "ok", target: "shift-2", detail: { secret: "zebra" }, createdAt: new Date("2026-11-01T10:00:00Z") },
+      { actorId: "agency-a", action: "shift.post", outcome: "ok", target: "shift-4", createdAt: new Date("2026-11-02T10:00:00Z") },
+      { actorId: "nurse-2", action: "credential.upload", outcome: "ok", target: "cred-3", createdAt: new Date("2026-11-03T10:00:00Z") },
+      { actorId: null, action: "POST /api/auth/login", outcome: "denied", target: null, createdAt: new Date("2026-11-04T10:00:00Z") },
+    ]);
+  };
+
+  it("finds entries by actor name, action and target, in any case and by part", async () => {
+    await fill();
+    for (const [q, expected] of [
+      ["MARIA", ["shift.claim"]],
+      ["sunrise", ["shift.post"]],
+      ["shift.", ["shift.post", "shift.claim"]],
+      ["LOGIN", ["POST /api/auth/login"]],
+      ["cred-3", ["credential.upload"]],
+      ["shift-4", ["shift.post"]],
+      ["nobody", []],
+    ] as const) {
+      const { body, headers } = await get(`?q=${encodeURIComponent(q)}`);
+      expect({ q, actions: entries(body).map((e) => e.action) }).toEqual({ q, actions: [...expected] });
+      expect(headers.get("X-Total-Count")).toBe(String(expected.length));
+    }
+  });
+
+  it("does not search the detail", async () => {
+    await fill();
+    expect(entries((await get("?q=zebra")).body)).toEqual([]);
+  });
+
+  it("answers as before with no q, and matches % and _ as plain characters", async () => {
+    await fill();
+    const plain = await get();
+    expect(entries(plain.body).map((e) => e.action)).toEqual(["POST /api/auth/login", "credential.upload", "shift.post", "shift.claim"]);
+    expect((await get("?q=&sort=")).body).toEqual(plain.body);
+    for (const q of ["%", "_", "shift_", "s%m"]) expect(entries((await get(`?q=${encodeURIComponent(q)}`)).body)).toEqual([]);
+  });
+
+  it("combines q with the other filters", async () => {
+    await fill();
+    expect(entries((await get("?q=login&outcome=ok")).body)).toEqual([]);
+    expect(entries((await get("?q=login&outcome=denied")).body)).toHaveLength(1);
+  });
+
+  it("sorts by createdAt, action and actorName, both ways", async () => {
+    await fill();
+    const actions = async (sort: string) => entries((await get(`?sort=${sort}`)).body).map((e) => e.action);
+    expect(await actions("createdAt")).toEqual(["shift.claim", "shift.post", "credential.upload", "POST /api/auth/login"]);
+    expect(await actions("-createdAt")).toEqual(["POST /api/auth/login", "credential.upload", "shift.post", "shift.claim"]);
+    expect(await actions("action")).toEqual(["POST /api/auth/login", "credential.upload", "shift.claim", "shift.post"]);
+    expect(await actions("-action")).toEqual(["shift.post", "shift.claim", "credential.upload", "POST /api/auth/login"]);
+    // James Cook, Maria Lopez, Sunrise Health Staffing; the failed login has no actor and sorts last (first when descending).
+    expect(await actions("actorName")).toEqual(["credential.upload", "shift.claim", "shift.post", "POST /api/auth/login"]);
+    expect(await actions("-actorName")).toEqual(["POST /api/auth/login", "shift.post", "shift.claim", "credential.upload"]);
+  });
+
+  it("keeps paging stable when many rows sort the same", async () => {
+    await db.insert(auditLog).values(Array.from({ length: 25 }, () => ({ actorId: "nurse-1", action: "shift.claim", outcome: "ok" as const, target: "shift-1" })));
+    for (const sort of ["action", "-actorName", "createdAt"]) {
+      const whole = entries((await get(`?sort=${sort}&limit=100`)).body).map((e) => e.id);
+      const pages: number[] = [];
+      for (let offset = 0; offset < whole.length; offset += 10) pages.push(...entries((await get(`?sort=${sort}&limit=10&offset=${offset}`)).body).map((e) => e.id));
+      expect({ sort, pages }).toEqual({ sort, pages: whole });
+      expect(new Set(whole).size).toBe(25);
+    }
+  });
+
+  it("answers 400 for a bad sort or a q over 100 characters", async () => {
+    expect(await get("?sort=target")).toMatchObject({ status: 400, body: { error: "sort: must be one of createdAt, action, actorName" } });
+    expect((await get(`?q=${tooLong}`)).status).toBe(400);
+  });
+});
+
+describe("GET /api/timesheets: q and sort", () => {
+  const get = (as: "admin-1" | "nurse-1" | "nurse-2" | "agency-a" | "agency-b", query = "") =>
+    callJson(listTimesheets, "GET", `/api/timesheets${query}`, { as });
+  const ids = (body: unknown) => (body as { timesheets: { shiftId: string }[] }).timesheets.map((t) => t.shiftId);
+
+  /** shift-2 (Maria, Sunrise, LPN, 12 h, Oct 3) plus shift-3 (James, Metro, RN, 3 h, Oct 4) plus shift-1 (James, Sunrise, RN, 8 h, Oct 2). */
+  const fill = async () => {
+    await db.execute(`update shifts set status = 'filled', claimed_by = 'nurse-2', end_time = '22:00' where id = 'shift-3'`);
+    await db.execute(`update shifts set status = 'filled', claimed_by = 'nurse-2', start_time = '07:00', end_time = '15:00' where id = 'shift-1'`);
+  };
+
+  it("finds rows by shift id, role, nurse name and agency name, in any case and by part", async () => {
+    await fill();
+    for (const [q, expected] of [
+      ["SHIFT-3", ["shift-3"]],
+      ["ift-2", ["shift-2"]],
+      ["lpn", ["shift-2"]],
+      ["maria", ["shift-2"]],
+      ["COOK", ["shift-1", "shift-3"]],
+      ["metro", ["shift-3"]],
+      ["sunrise", ["shift-1", "shift-2"]],
+      ["nobody", []],
+    ] as const) {
+      const { body, headers } = await get("admin-1", `?q=${q}`);
+      expect({ q, ids: ids(body) }).toEqual({ q, ids: [...expected] });
+      expect(headers.get("X-Total-Count")).toBe(String(expected.length));
+    }
+  });
+
+  it("answers as before with no q (date, then start time), and treats % and _ as plain characters", async () => {
+    await fill();
+    expect(ids((await get("admin-1")).body)).toEqual(["shift-1", "shift-2", "shift-3"]);
+    expect((await get("admin-1", "?q=&sort=")).body).toEqual((await get("admin-1")).body);
+    for (const q of ["%", "_", "shift_1", "m%a"]) expect(ids((await get("admin-1", `?q=${encodeURIComponent(q)}`)).body)).toEqual([]);
+  });
+
+  it("only searches inside the caller's scope", async () => {
+    await fill();
+    expect(ids((await get("nurse-1", "?q=cook")).body)).toEqual([]);
+    expect(ids((await get("nurse-1", "?q=sunrise")).body)).toEqual(["shift-2"]);
+    expect(ids((await get("agency-b", "?q=sunrise")).body)).toEqual([]);
+    expect(ids((await get("agency-b", "?q=cook")).body)).toEqual(["shift-3"]);
+    expect(ids((await get("agency-a", "?q=metro")).body)).toEqual([]);
+  });
+
+  it("sorts by date, hours, nurseName and agencyName, both ways", async () => {
+    await fill();
+    for (const [sort, expected] of [
+      ["date", ["shift-1", "shift-2", "shift-3"]],
+      ["-date", ["shift-3", "shift-2", "shift-1"]],
+      ["hours", ["shift-3", "shift-1", "shift-2"]],
+      ["-hours", ["shift-2", "shift-1", "shift-3"]],
+      ["nurseName", ["shift-1", "shift-3", "shift-2"]],
+      ["-nurseName", ["shift-2", "shift-3", "shift-1"]],
+      ["agencyName", ["shift-3", "shift-1", "shift-2"]],
+      ["-agencyName", ["shift-2", "shift-1", "shift-3"]],
+    ] as const) {
+      expect({ sort, ids: ids((await get("admin-1", `?sort=${sort}`)).body) }).toEqual({ sort, ids: [...expected] });
+    }
+  });
+
+  it("keeps paging stable when rows sort the same", async () => {
+    // One nurse cannot hold overlapping shifts (rule 23), so each row gets its own day; hours, nurse and agency still tie.
+    await db.insert(shifts).values(Array.from({ length: 9 }, (_, i) => ({ agencyId: "agency-b", role: "RN", date: `2026-09-0${i + 1}`, startTime: "07:00", endTime: "19:00", status: "filled" as const, claimedBy: "nurse-2" })));
+    for (const sort of ["hours", "-nurseName", "agencyName", "date"]) {
+      const whole = ids((await get("admin-1", `?sort=${sort}&limit=100`)).body);
+      const pages: string[] = [];
+      for (let offset = 0; offset < whole.length; offset += 3) pages.push(...ids((await get("admin-1", `?sort=${sort}&limit=3&offset=${offset}`)).body));
+      expect({ sort, pages }).toEqual({ sort, pages: whole });
+      expect(new Set(whole).size).toBe(whole.length);
+    }
+  });
+
+  it("answers 400 for a bad sort or a q over 100 characters", async () => {
+    expect(await get("admin-1", "?sort=role")).toMatchObject({ status: 400, body: { error: "sort: must be one of date, hours, nurseName, agencyName" } });
+    expect((await get("nurse-1", `?q=${tooLong}`)).status).toBe(400);
+  });
+});
+
+describe("GET /api/cancellations: q and sort", () => {
+  const get = (as: "admin-1" | "nurse-1" | "nurse-2" | "agency-a" | "agency-b", query = "") =>
+    callJson(listCancellations, "GET", `/api/cancellations${query}`, { as });
+  const ids = (body: unknown) => (body as { cancellations: { shiftId: string }[] }).cancellations.map((c) => c.shiftId);
+
+  const insert = () =>
+    db.insert(cancellations).values([
+      { shiftId: "shift-2", reason: "no-show", previousNurseId: "nurse-1", cancelledBy: "agency-a", createdAt: new Date("2026-11-01T10:00:00Z") },
+      { shiftId: "shift-3", reason: "advance", previousNurseId: "nurse-2", cancelledBy: "admin-1", createdAt: new Date("2026-11-02T10:00:00Z") },
+      { shiftId: "shift-1", reason: "advance", previousNurseId: "nurse-2", cancelledBy: "admin-1", createdAt: new Date("2026-11-03T10:00:00Z") },
+    ]);
+
+  it("finds rows by shift id and by the previous nurse's name, in any case and by part", async () => {
+    await insert();
+    for (const [q, expected] of [
+      ["SHIFT-3", ["shift-3"]],
+      ["ift-2", ["shift-2"]],
+      ["maria", ["shift-2"]],
+      ["COOK", ["shift-1", "shift-3"]],
+      ["alex", []], // the admin who cancelled is not searched
+      ["nobody", []],
+    ] as const) {
+      const { body, headers } = await get("admin-1", `?q=${q}`);
+      expect({ q, ids: ids(body) }).toEqual({ q, ids: [...expected] });
+      expect(headers.get("X-Total-Count")).toBe(String(expected.length));
+    }
+  });
+
+  it("answers as before with no q, and treats % and _ as plain characters", async () => {
+    await insert();
+    expect(ids((await get("admin-1")).body)).toEqual(["shift-1", "shift-3", "shift-2"]);
+    expect((await get("admin-1", "?q=&sort=")).body).toEqual((await get("admin-1")).body);
+    for (const q of ["%", "_", "shift_1", "m%a"]) expect(ids((await get("admin-1", `?q=${encodeURIComponent(q)}`)).body)).toEqual([]);
+  });
+
+  it("only searches inside the caller's scope", async () => {
+    await insert();
+    expect(ids((await get("nurse-1", "?q=cook")).body)).toEqual([]);
+    expect(ids((await get("nurse-1", "?q=maria")).body)).toEqual(["shift-2"]);
+    expect(ids((await get("agency-a", "?q=cook")).body)).toEqual(["shift-1"]);
+    expect(ids((await get("agency-b", "?q=shift-2")).body)).toEqual([]);
+  });
+
+  it("sorts by createdAt, shiftId and reason, both ways", async () => {
+    await insert();
+    for (const [sort, expected] of [
+      ["createdAt", ["shift-2", "shift-3", "shift-1"]],
+      ["-createdAt", ["shift-1", "shift-3", "shift-2"]],
+      ["shiftId", ["shift-1", "shift-2", "shift-3"]],
+      ["-shiftId", ["shift-3", "shift-2", "shift-1"]],
+      // advance (shift-3, shift-1) before no-show (shift-2). Ties fall back to the row id, oldest first.
+      ["reason", ["shift-3", "shift-1", "shift-2"]],
+      ["-reason", ["shift-2", "shift-1", "shift-3"]],
+    ] as const) {
+      expect({ sort, ids: ids((await get("admin-1", `?sort=${sort}`)).body) }).toEqual({ sort, ids: [...expected] });
+    }
+  });
+
+  it("keeps paging stable when rows sort the same", async () => {
+    await db.insert(cancellations).values(Array.from({ length: 12 }, () => ({ shiftId: "shift-2", reason: "advance" as const, previousNurseId: "nurse-1", cancelledBy: "admin-1" })));
+    const idsOf = (body: unknown) => (body as { cancellations: { id: number }[] }).cancellations.map((c) => c.id);
+    for (const sort of ["reason", "-shiftId", "createdAt"]) {
+      const whole = idsOf((await get("admin-1", `?sort=${sort}&limit=100`)).body);
+      const pages: number[] = [];
+      for (let offset = 0; offset < whole.length; offset += 5) pages.push(...idsOf((await get("admin-1", `?sort=${sort}&limit=5&offset=${offset}`)).body));
+      expect({ sort, pages }).toEqual({ sort, pages: whole });
+      expect(new Set(whole).size).toBe(12);
+    }
+  });
+
+  it("answers 400 for a bad sort or a q over 100 characters", async () => {
+    expect(await get("admin-1", "?sort=previousNurseId")).toMatchObject({ status: 400, body: { error: "sort: must be one of createdAt, shiftId, reason" } });
+    expect((await get("nurse-1", `?q=${tooLong}`)).status).toBe(400);
   });
 });
 

@@ -1,3 +1,4 @@
+import { asc, desc, or, type AnyColumn, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { auditRefusal } from "./audit";
 
@@ -68,3 +69,55 @@ export const pageQuery = {
 };
 
 export const totalHeader = (total: number) => ({ "X-Total-Count": String(total) });
+
+/** The longest `q` we accept. Anything longer is a 400, so a search never becomes a large query. */
+export const MAX_SEARCH_LENGTH = 100;
+
+/** `q` for our own lists: trimmed, at most 100 characters. Empty means "no search". */
+export const searchQuery = { q: z.string().trim().max(MAX_SEARCH_LENGTH, `must be at most ${MAX_SEARCH_LENGTH} characters`).optional() };
+
+/** One sorted column: `field` ascending, or `-field` descending. */
+export type Sort<Field extends string = string> = { field: Field; desc: boolean };
+
+/** `sort=field` or `sort=-field`, limited to the fields a list allows. A bad value is a 400 naming the allowed ones. */
+export const sortQuery = <const Field extends string>(fields: readonly Field[]) => ({
+  sort: z
+    .string()
+    .optional()
+    .transform((value, ctx): Sort<Field> | undefined => {
+      if (!value) return undefined;
+      const descending = value.startsWith("-");
+      const field = fields.find((allowed) => allowed === (descending ? value.slice(1) : value));
+      if (field) return { field, desc: descending };
+      ctx.addIssue({ code: "custom", message: `must be one of ${fields.join(", ")}` });
+      return z.NEVER;
+    }),
+});
+
+/** Escapes `\`, `%` and `_`, so a search for "50%" finds "50%" and not "50" followed by anything. */
+export const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
+
+/**
+ * Case-insensitive "contains" on whichever fields the list searches. `build` gets the ILIKE pattern
+ * and returns one condition per field; a row matches when any of them does. With no `q` there is
+ * no condition at all, so the list answers exactly as it did before search existed.
+ */
+export function search(q: string | undefined, build: (pattern: string) => SQL[]): SQL | undefined {
+  return q ? or(...build(`%${escapeLike(q)}%`)) : undefined;
+}
+
+/**
+ * The ORDER BY for a list. With no `sort` it is `fallback`, the list's own default order, unchanged. With one, it is the
+ * sorted field(s) in the asked direction, then the tie-breaker in the same direction, so two rows
+ * that sort the same never swap places between pages.
+ */
+export function orderFor<Field extends string>(
+  sort: Sort<Field> | undefined,
+  fields: Record<Field, (AnyColumn | SQL)[]>,
+  tieBreaker: (AnyColumn | SQL)[],
+  fallback: SQL[],
+): SQL[] {
+  if (!sort) return fallback;
+  const direction = sort.desc ? desc : asc;
+  return [...fields[sort.field], ...tieBreaker].map((column) => direction(column));
+}

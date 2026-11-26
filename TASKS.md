@@ -60,8 +60,11 @@ sign-in does not work.
   `GET /api/agencies/:agencyId/shifts/counts` answer open, filled and cancelled (open now and
   reopened by a cancel) from one database query. Tested with the seed (2 open, 1 filled), in README.
   Depends on: nothing.
-- [ ] **B3. Search and sort on lists.** Server-side `q` and `sort` on shifts, credentials, audit log
-  and timesheets. The two spec lists must answer exactly as today when no parameter is given.
+- [x] **B3. Search and sort on lists.** Done 2026-11-26: `q` (case-insensitive "contains", at most
+  100 characters) and `sort` (`field` or `-field`) on both spec shift lists, credentials, audit log,
+  timesheets and cancellations. A bad `sort` or a long `q` is a 400. With no parameter the spec lists
+  answer exactly as before. Migration 0002 adds `pg_trgm` and trigram indexes. Each list's filter,
+  search, sort and scope lives in one function in `src/lib/`, for B4 to reuse.
   Depends on: nothing.
 - [ ] **B4. Export to a file.** CSV download of the audit log and the timesheets, with the same
   filters and permissions as the lists. This is not the inspector export (see `ESCALATION.md`).

@@ -6,7 +6,7 @@ import { POST as cancel } from "@/app/api/shifts/[id]/cancel/route";
 import { POST as claim } from "@/app/api/shifts/[id]/claim/route";
 import { GET as listShifts, POST as postShift } from "@/app/api/shifts/route";
 import { db } from "@/db/client";
-import { auditLog } from "@/db/schema";
+import { auditLog, shifts, users } from "@/db/schema";
 import { callJson, type SeedUser } from "./api";
 
 const SUNRISE = { agencyId: "agency-a", agencyName: "Sunrise Health Staffing" };
@@ -197,6 +197,130 @@ describe("6. GET /api/agencies/:agencyId/shifts", () => {
     expect((await forAgency("agency-b", "admin-1")).status).toBe(200);
     expect((await forAgency("agency-a", "nurse-1")).status).toBe(403);
     expect(await forAgency("agency-z", "admin-1")).toMatchObject({ status: 404, body: { error: "Agency not found" } });
+  });
+});
+
+describe("Search and sort on the two shift lists (B3)", () => {
+  const ids = (body: unknown) => (body as { shifts: { id: string }[] }).shifts.map((shift) => shift.id);
+  const all = (query: string, as: "nurse-1" | "admin-1" = "nurse-1") =>
+    callJson(listShifts, "GET", `/api/shifts${query}`, { as });
+  const forAgency = (agencyId: string, query: string, as: "agency-a" | "agency-b" | "admin-1" = "admin-1") =>
+    callJson(agencyShifts, "GET", `/api/agencies/${agencyId}/shifts${query}`, { as, params: { agencyId } });
+
+  it("answers exactly as the spec shows with no parameter, and with an empty q", async () => {
+    for (const query of ["", "?q=", "?q=%20%20", "?sort="]) {
+      expect((await all(query)).body).toEqual({ shifts: [SHIFT_1, SHIFT_2, SHIFT_3] });
+      expect((await forAgency("agency-a", query, "agency-a")).body).toEqual({ agencyId: "agency-a", shifts: [SHIFT_1, SHIFT_2] });
+    }
+  });
+
+  it.each([
+    ["the shift id", "shift-2", ["shift-2"]],
+    ["part of the shift id", "ift-3", ["shift-3"]],
+    ["the role, in any case", "lpn", ["shift-2"]],
+    ["part of the role", "rn", ["shift-1", "shift-3"]],
+    ["the agency name, in any case", "SUNRISE", ["shift-1", "shift-2"]],
+    ["part of the agency name", "re part", ["shift-3"]],
+    ["a q with spaces around it", "  metro  ", ["shift-3"]],
+  ])("finds shifts by %s", async (_what, q, expected) => {
+    const { body, headers } = await all(`?q=${encodeURIComponent(q)}`);
+    expect(ids(body)).toEqual(expected);
+    expect(headers.get("X-Total-Count")).toBe(String(expected.length));
+  });
+
+  it("does not search the nurse's name", async () => {
+    expect(ids((await all("?q=maria")).body)).toEqual([]);
+    expect(ids((await all("?q=nurse-1")).body)).toEqual([]);
+  });
+
+  it("combines q with the other filters and with paging, and the total counts only matches", async () => {
+    const { body, headers } = await all("?q=sunrise&status=open");
+    expect(ids(body)).toEqual(["shift-1"]);
+    expect(headers.get("X-Total-Count")).toBe("1");
+    const page = await all("?q=rn&limit=1&offset=1");
+    expect(ids(page.body)).toEqual(["shift-3"]);
+    expect(page.headers.get("X-Total-Count")).toBe("2");
+  });
+
+  it("matches % and _ as plain characters, never as wildcards", async () => {
+    await db.insert(users).values({ id: "agency-c", email: "c@example.com", name: "50% Off_Staffing", role: "agency", passwordHash: "x" });
+    await db.insert(shifts).values({ id: "shift-9", agencyId: "agency-c", role: "RN", date: "2026-10-05", startTime: "07:00", endTime: "19:00" });
+    for (const [q, expected] of [
+      ["%", ["shift-9"]],
+      ["_", ["shift-9"]],
+      ["50% off_", ["shift-9"]],
+      ["50_", []],
+      ["s%f", []],
+      ["shift_1", []],
+      ["\\", []],
+    ] as const) {
+      const { status, body } = await all(`?q=${encodeURIComponent(q)}`);
+      expect({ q, status, ids: ids(body) }).toEqual({ q, status: 200, ids: [...expected] });
+    }
+  });
+
+  it("never shows rows outside the caller's scope", async () => {
+    expect((await forAgency("agency-a", "?q=metro", "agency-a")).body).toEqual({ agencyId: "agency-a", shifts: [] });
+    const miss = await forAgency("agency-a", "?q=shift-3", "agency-a");
+    expect(miss.body).toEqual({ agencyId: "agency-a", shifts: [] });
+    expect(miss.headers.get("X-Total-Count")).toBe("0");
+    expect((await forAgency("agency-a", "?q=sunrise", "agency-a")).body).toMatchObject({ shifts: [SHIFT_1, SHIFT_2] });
+    expect((await forAgency("agency-b", "?q=sunrise", "agency-b")).body).toEqual({ agencyId: "agency-b", shifts: [] });
+  });
+
+  it("still refuses another agency's list when q is given (403 before anything else)", async () => {
+    expect((await forAgency("agency-b", "?q=metro", "agency-a")).status).toBe(403);
+  });
+
+  it("sorts ascending with `field` and descending with `-field`", async () => {
+    for (const [sort, expected] of [
+      ["id", ["shift-1", "shift-2", "shift-3"]],
+      ["-id", ["shift-3", "shift-2", "shift-1"]],
+      ["date", ["shift-1", "shift-2", "shift-3"]],
+      ["-date", ["shift-3", "shift-2", "shift-1"]],
+      ["role", ["shift-2", "shift-1", "shift-3"]],
+      ["-role", ["shift-3", "shift-1", "shift-2"]],
+      ["agencyName", ["shift-3", "shift-1", "shift-2"]],
+      ["-agencyName", ["shift-2", "shift-1", "shift-3"]],
+      ["status", ["shift-2", "shift-1", "shift-3"]],
+      ["-status", ["shift-3", "shift-1", "shift-2"]],
+    ] as const) {
+      expect({ sort, ids: ids((await all(`?sort=${sort}`)).body) }).toEqual({ sort, ids: [...expected] });
+    }
+    expect(ids((await forAgency("agency-a", "?sort=-id")).body)).toEqual(["shift-2", "shift-1"]);
+  });
+
+  it("sorts ids as numbers (shift-10 after shift-9) and keeps the shape", async () => {
+    await db.insert(shifts).values(Array.from({ length: 8 }, () => ({ agencyId: "agency-b", role: "RN", date: "2026-10-05", startTime: "07:00", endTime: "19:00" })));
+    const sorted = ids((await all("?sort=id")).body);
+    expect(sorted.slice(-3)).toEqual(["shift-9", "shift-10", "shift-11"]);
+    expect(ids((await all("?sort=-id")).body)[0]).toBe("shift-11");
+  });
+
+  it("keeps paging stable when many rows sort the same", async () => {
+    await db.insert(shifts).values(Array.from({ length: 8 }, () => ({ agencyId: "agency-b", role: "RN", date: "2026-10-05", startTime: "07:00", endTime: "19:00" })));
+    for (const sort of ["role", "-role", "agencyName", "status", "date"]) {
+      const whole = ids((await all(`?sort=${sort}`)).body);
+      const pages: string[] = [];
+      for (let offset = 0; offset < whole.length; offset += 3) pages.push(...ids((await all(`?sort=${sort}&limit=3&offset=${offset}`)).body));
+      expect({ sort, pages }).toEqual({ sort, pages: whole });
+      expect(new Set(whole).size).toBe(whole.length);
+    }
+  });
+
+  it("answers 400 for a bad sort or a q over 100 characters, and allows exactly 100", async () => {
+    const sortError = { error: "sort: must be one of id, date, role, agencyName, status" };
+    for (const sort of ["nurseName", "--id", "claimedBy", "id,date", "ID", "-"]) {
+      expect({ sort, ...(await all(`?sort=${sort}`)) }).toMatchObject({ sort, status: 400, body: sortError });
+      expect((await forAgency("agency-a", `?sort=${sort}`)).status).toBe(400);
+    }
+    expect(await all(`?q=${"a".repeat(101)}`)).toMatchObject({ status: 400, body: { error: expect.stringMatching(/^q: /) } });
+    expect((await forAgency("agency-a", `?q=${"a".repeat(101)}`)).status).toBe(400);
+    expect((await all(`?q=${"a".repeat(100)}`)).status).toBe(200);
+  });
+
+  it("answers 400, not 500, for a q Postgres cannot store", async () => {
+    expect((await all("?q=a%00b")).status).toBe(400);
   });
 });
 
