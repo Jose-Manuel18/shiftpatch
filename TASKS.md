@@ -18,9 +18,8 @@ These block other tasks. Each names what it blocks.
 - [ ] **D3. Final scope.** Confirm what is in and out: email notifications (B8), PostHog (I4),
   reporting beyond counts. Send the "by the deadline I'll deliver up to here" email to the
   recruiter if it has not gone out. Blocks: B8, I4.
-- [ ] **D4. Private details in the transcripts.** The session files include the owner's global
-  instructions and a list of unrelated projects. The brief asks for transcripts "unedited". Decide
-  whether to ask the recruiter about redacting. Blocks: X4.
+- [x] **D4. Private details in the transcripts.** Decided 2026-11-26: private details unrelated to
+  this project are replaced with visible `[REDACTED: ...]` markers. Nothing else is edited.
 
 ## Backend
 
@@ -70,7 +69,9 @@ These block other tasks. Each names what it blocks.
 - [ ] **X1. Give the recruiter access to the repo.** It is private today.
 - [ ] **X2. Loom video.** Five minutes for the founder, no jargon: what was built, what was not, and
   why.
-- [ ] **X3. Transcripts.** Run `pnpm transcripts` to collect every session into one folder. Needs D4.
+- [ ] **X3. Transcripts.** Run `pnpm transcripts` one last time, read its `INDEX.md`, and search the
+  folder for any private word before sending it. Tell the recruiter that private details are
+  redacted and marked.
 - [ ] **X4. Final live check.** `pnpm db:seed`, `pnpm smoke <url>`, `pnpm db:seed` again, then do
   not touch the live app (`PENDING.md` item 1).
 - [ ] **X5. Last read of `README.md`, `PENDING.md` and `ESCALATION.md`** so they match what shipped.

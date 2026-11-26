@@ -137,7 +137,8 @@ The spec defines none of these. `README.md` lists every route and its parameters
 - `pnpm db:seed`: WIPES the database and loads the spec's sample data. Local `.env.local` points at
   the live database, so this resets the live app. Never run it without the owner's OK.
 - `pnpm transcripts`: copy every AI session about this project into `../shiftpatch-transcripts`,
-  with an index. Start new threads inside this project so their sessions are found.
+  with an index. The owner's private details are replaced with `[REDACTED: ...]` markers, using
+  rules kept outside the repo. Start new threads inside this project so their sessions are found.
 - `pnpm db:generate`: create a migration after changing `src/db/schema.ts`.
 - Tests run on an in-memory Postgres (`tests/setup.ts`) and never touch the real database.
 
