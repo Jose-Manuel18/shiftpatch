@@ -144,6 +144,10 @@ The spec defines none of these. `README.md` lists every route and its parameters
     `pnpm verify` green in CI.
 52. Every task in `TASKS.md` has a "Depends on" line. Never start a task before everything on that
     line is ticked. If a dependency is missing from the line, add it before starting.
+53. Rules 48 to 50 are also enforced on this machine. A git hook (`.githooks/pre-push`, switched on
+    by `pnpm verify` and by a fresh `pnpm install`) refuses any push to `main` or `qa`. Never skip it: no `--no-verify`, and no
+    change to `core.hooksPath`. Claude's project settings (`.claude/settings.json`) also refuse
+    `gh pr merge`, `--no-verify` and force pushes.
 
 ## Commands
 
