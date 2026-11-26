@@ -81,9 +81,11 @@ sign-in does not work.
 - [ ] **B9. Apply the recruiter's answers.** `PENDING.md` items 2 (who may cancel) and 3 (when the
   badge reads "cancelled"). Update `AGENTS.md` rule 29 if it changes.
   Depends on: the recruiter's reply.
-- [ ] **B10. Close the review leftovers.** Decide and record each: a shift whose end time equals its
-  start time (today it counts as 24 hours); 403 versus 404 on another nurse's credential file;
-  audit rows for bad input, missing token and unknown ids (today: none).
+- [x] **B10. Close the review leftovers.** Done 2026-11-26: (1) a shift whose end time equals its
+  start time keeps lasting 24 hours (documented in rule 20, locked in by tests); (2) a nurse gets
+  403 for any credential that is not theirs, whether it exists or not (the admin still gets 404 for
+  an unknown id); (3) 400 and 404 answers to a signed-in user now write an audit row, and requests
+  without a valid token (401), wrong methods (405) and unknown addresses still write none.
   Depends on: nothing.
 - [ ] **B11. Credential type.** License or TB test.
   Depends on: the founder's answer to `ESCALATION.md`.

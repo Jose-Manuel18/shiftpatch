@@ -71,7 +71,8 @@ examples depend on them, so "fixing" them fails the automated checks.
 
 19. Past dates on shifts. Every seed shift is dated October 2026.
 20. Night shifts: an end time before the start time means the shift ends the
-    next day (19:00 to 07:00).
+    next day (19:00 to 07:00). Equal start and end times also mean the next day:
+    a 24-hour shift (08:00 to 08:00).
 21. No license-type matching: an RN or LPN shift can be claimed by any nurse.
 22. Touching shifts: one ends at 07:00, the next starts at 07:00. In the spec,
     `nurse-1` holds `shift-2` and claims `shift-1`, which touch.
@@ -106,7 +107,9 @@ examples depend on them, so "fixing" them fails the automated checks.
     - The claim button is never disabled.
     - The banner stays until the next action and shows the server's exact
       message.
-33. The audit log gets a row for every change and every denied attempt.
+33. The audit log gets a row for every change and every denied attempt: 403, 409,
+    failed logins, and 400 or 404 answers to a signed-in user. Nothing is logged for
+    a request without a valid token (401), a wrong method (405) or an unknown address.
 34. Passwords are stored hashed. No secrets in code.
 35. Our own lists get server-side search and paging. The required answer shapes
     stay untouched.
@@ -130,6 +133,8 @@ The spec defines none of these. `README.md` lists every route and its parameters
 44. A new upload replaces the nurse's earlier unreviewed upload.
 45. Timesheets: one row per filled shift dated today or earlier. Hours come from the shift times.
 46. Security headers on every answer. Deploys run migrations. Nothing seeds automatically.
+54. A nurse gets 403 for any credential that is not theirs, whether it exists or not (owner approved
+    2026-11-26). The admin gets 404 for an unknown id.
 
 ## E. Branches, pull requests and tasks (owner's rules, 2026-11-26)
 
