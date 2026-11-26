@@ -63,6 +63,7 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | `src/db/schema.ts` | Tables. `drizzle/` holds the SQL migrations |
 | `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
 | `drizzle/0002_search_indexes.sql` | `pg_trgm` and the trigram indexes behind search (`q`) |
+| `drizzle/0003_login_attempts.sql` | The failed-login counters behind the login limit |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
 
 ## API
@@ -128,7 +129,26 @@ start time. Search and sort need the `pg_trgm` extension (migration 0002 creates
 
 Status codes beyond the spec: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id
 (a nurse asking for a credential file that is not theirs gets 403, not 404),
-409 for a shift that is no longer open, overlaps one the nurse holds, or is not claimed.
+409 for a shift that is no longer open, overlaps one the nurse holds, or is not claimed,
+429 `Too many failed logins, try again later` (see below).
+
+#### Login attempt limit
+
+Only **failed** logins count (wrong email, wrong password, missing field). A correct login never counts and
+clears the count for that address and email, so scripted logins with the right password are never blocked.
+Limits per 15 minute window: **20 failures per IP address and email**, and **100 failures per IP address**
+across all emails. Past a limit, `POST /api/auth/login` answers, before it looks at the password (so even the
+correct password):
+
+```
+429 { "error": "Too many failed logins, try again later" }
+Retry-After: <whole seconds left in the window>
+```
+
+It is the same answer for a known and an unknown email. The 401 for a failed login is unchanged. The address
+is `x-real-ip` (Vercel sets it), else the first `x-forwarded-for` entry. The counters are in the
+`login_attempts` table (migration 0003) under an HMAC of the address and email, never the raw values, and
+the audit log gets a `denied` row with `detail: { reason: "rate-limited" }` for each refusal.
 
 #### CSV export
 

@@ -129,9 +129,11 @@ The spec defines none of these. `README.md` lists every route and its parameters
 39. Shifts are listed in creation order. New ids continue the seed: `shift-4`, `shift-5`.
 40. A shift's `role` is any short name. The spec's data uses RN and LPN and lists no allowed values.
 41. Status codes: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id or address,
-    405 wrong method, 409 `Shift is not claimed` when cancelling an open shift.
+    405 wrong method, 409 `Shift is not claimed` when cancelling an open shift,
+    429 `Too many failed logins, try again later` (with `Retry-After`) on login.
 42. Login tokens last 12 hours. A wrong email, a wrong password and a missing field all get the
-    same 401, in the same time.
+    same 401, in the same time. Only failed logins count toward a limit: 20 per IP and email and
+    100 per IP, per 15 minutes. A correct login is never counted.
 43. A credential is judged on the day of the shift, and counts through its expiry date.
 44. A new upload replaces the nurse's earlier unreviewed upload.
 45. Timesheets: one row per filled shift dated today or earlier. Hours come from the shift times.

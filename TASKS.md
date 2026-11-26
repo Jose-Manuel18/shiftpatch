@@ -21,8 +21,8 @@ sign-in does not work.
   the `Authorization` header. The safer option is a cookie that page scripts cannot read, which
   needs a backend change (B7).
   Depends on: nothing.
-- [ ] **D2. Limit login attempts or not.** It stops password guessing, but a tight limit could lock
-  out the reviewers' own scripts.
+- [x] **D2. Limit login attempts or not.** Decided 2026-11-26: yes, a generous limit: failed logins
+  only, 20 per IP and email and 100 per IP, per 15 minutes.
   Depends on: nothing.
 - [x] **D3. Final scope.** Decided 2026-11-26. Firm: everything on the wish list except email,
   PostHog and the export. Stretch: PostHog and email. Out on purpose: the export as asked.
@@ -79,7 +79,11 @@ sign-in does not work.
   list stays paged and fast. Add indexes where a query scans the whole table. Note: the shift list
   sorts on an expression (`length(id), id`).
   Depends on: B3.
-- [ ] **B6. Login attempt limit.** Must be generous enough for scripted logins.
+- [x] **B6. Login attempt limit.** Done 2026-11-26: failed logins only, 20 per IP and email and 100
+  per IP per 15 minutes; past it, 429 `Too many failed logins, try again later` with `Retry-After`,
+  checked before the password. A correct login never counts and clears its pair's count. Counters
+  live in the `login_attempts` table (migration 0003) under an HMAC key, so no raw email or address
+  is stored. Listed in README.
   Depends on: D2.
 - [ ] **B7. Cookie sign-in.** Login also sets the cookie, routes accept header or cookie, and cookie
   requests are protected against cross-site calls. The spec's header flow stays as is.

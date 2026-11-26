@@ -22,6 +22,8 @@ type Options<Params> = {
   form?: FormData;
   /** Dynamic route params, for example `{ id: "shift-1" }`. */
   params?: Params;
+  /** Extra request headers, for example `{ "x-real-ip": "203.0.113.7" }` to say where the call came from. */
+  headers?: Record<string, string>;
 };
 
 /** Calls a route handler directly, the way Next.js would, and returns the raw Response. */
@@ -31,7 +33,7 @@ export async function call<Params = Record<string, never>>(
   path: string,
   options: Options<Params> = {},
 ): Promise<Response> {
-  const headers = new Headers();
+  const headers = new Headers(options.headers);
   if (options.as) headers.set("authorization", `Bearer ${await signToken(USERS[options.as])}`);
   let body: BodyInit | undefined = options.form;
   if (options.body !== undefined) {

@@ -5,6 +5,7 @@ import {
   customType,
   date,
   index,
+  integer,
   jsonb,
   pgEnum,
   pgSequence,
@@ -122,4 +123,18 @@ export const auditLog = pgTable(
     index("audit_log_action_trgm_idx").using("gin", t.action.op("gin_trgm_ops")),
     index("audit_log_target_trgm_idx").using("gin", t.target.op("gin_trgm_ops")),
   ],
+);
+
+/**
+ * Failed-login counters (B6, `src/lib/login-limit.ts`). `key` is an HMAC of the address and email, or of the address alone,
+ * never the raw values. A fixed window: `count` failures since `window_start`.
+ */
+export const loginAttempts = pgTable(
+  "login_attempts",
+  {
+    key: text().primaryKey(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer().notNull(),
+  },
+  (t) => [index("login_attempts_window_idx").on(t.windowStart)],
 );
