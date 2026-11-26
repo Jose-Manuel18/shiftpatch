@@ -130,10 +130,25 @@ The spec defines none of these. `README.md` lists every route and its parameters
 45. Timesheets: one row per filled shift dated today or earlier. Hours come from the shift times.
 46. Security headers on every answer. Deploys run migrations. Nothing seeds automatically.
 
+## E. Branches, pull requests and tasks (owner's rules, 2026-11-26)
+
+47. There are two permanent branches. `main` is production: https://shiftpatch-vert.vercel.app.
+    `qa` is QA: https://shiftpatch-git-qa-josemanuel18s-projects.vercel.app (a Vercel preview,
+    visible only when signed in to Vercel).
+48. Every feature or fix is built on its own short-lived branch, cut from `qa`, and reaches `qa`
+    only through a pull request.
+49. Production changes only through a pull request from `qa` into `main`.
+50. An AI agent never pushes to `main` or `qa`, never merges a pull request and never force-pushes.
+    It pushes its own branch, opens the pull request, and stops. Only the owner merges.
+51. A pull request says what changed and why, names the `TASKS.md` item it closes, and has
+    `pnpm verify` green in CI.
+52. Every task in `TASKS.md` has a "Depends on" line. Never start a task before everything on that
+    line is ticked. If a dependency is missing from the line, add it before starting.
+
 ## Commands
 
 - `pnpm verify`: type check, lint and tests. Run it before saying anything is done.
-- `pnpm db:migrate`: apply the SQL migrations in `drizzle/`. Also runs on every deploy.
+- `pnpm db:migrate`: apply the SQL migrations in `drizzle/`. Also runs on every production deploy.
 - `pnpm db:seed`: WIPES the database and loads the spec's sample data. Local `.env.local` points at
   the live database, so this resets the live app. Never run it without the owner's OK.
 - `pnpm transcripts`: copy every AI session about this project into `../shiftpatch-transcripts`,
@@ -157,6 +172,6 @@ Batch everything into ONE list for the owner, with one line each on what it is f
 - Tests first. Write the tests from the spec's examples before the code they check.
 - Run independent work in parallel with subagents. Each gets one narrow job and the list of files
   it may touch. Review their work before reporting it.
-- The live URL is https://shiftpatch-vert.vercel.app. Every push to `main` deploys there. After a
-  deploy, run `pnpm smoke <url>`: it replays the spec's examples against the live app. It changes
+- A merge into `qa` deploys the QA site. A merge into `main` deploys production. After a
+  production deploy, run `pnpm smoke <url>`: it replays the spec's examples against the live app. It changes
   data, so it needs `pnpm db:seed` before and after.
