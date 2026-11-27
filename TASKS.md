@@ -147,7 +147,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   decisions"): a theme choice (System, Light, Dark), the date window, who sees which name, a credential
   form that also uploads by itself, and `advance` as the nurse's preset cancel reason.
   Depends on: nothing.
-- [ ] **F1. App shell and sign-in.** The login form at `/` (`login-email-input`,
+- [x] **F1. App shell and sign-in.** Built 2026-11-27 (pull request open; the owner merges). The login form at `/` (`login-email-input`,
   `login-password-input`, `login-submit-button`), cookie sign-in (`X-Auth-Mode: cookie`), staying
   signed in after a reload (`GET /api/me`), logout, sending each role to its page, the
   `notification-banner` (stays until the next action, shows the server's exact message), one shared API
@@ -156,7 +156,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   cookie and rendered by the server so the wrong theme never flashes (`docs/DESIGN.md` section 5).
   Also the list pieces F2 to F4 share (`docs/DESIGN.md` section 7, "What every screen shares"): the
   pinned bar with filter, search, count and paging, state in the URL, the 15-second refresh, and the
-  loading, empty and failed states.
+  loading, empty and failed states. Also the Tailwind wiring the project never had (`next.config.ts`).
   Depends on: F0, B1, B7.
 - [ ] **F2. Nurse page.** Open shifts (`shift-list-item`, `shift-claim-button`: one click, never
   disabled), my shifts with cancel (`shift-cancel-button`), credential upload with expiry date

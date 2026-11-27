@@ -1,0 +1,43 @@
+// The product's small icon set: 16 px, 1.75 stroke, always decorative (a label sits next to it or on its button).
+import type { ReactNode } from "react";
+
+function Icon({ children, size = 16, stroke = 1.75 }: { children: ReactNode; size?: number; stroke?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+export const CheckIcon = () => (
+  <Icon stroke={2}>
+    <path d="m3 8.5 3.2 3.2L13 4.8" />
+  </Icon>
+);
+export const AlertIcon = () => (
+  <Icon>
+    <circle cx="8" cy="8" r="6.25" />
+    <path d="M8 4.75v3.75M8 11.1v.15" />
+  </Icon>
+);
+export const SearchIcon = () => (
+  <Icon>
+    <circle cx="7" cy="7" r="4.25" />
+    <path d="m10.2 10.2 3.3 3.3" />
+  </Icon>
+);
+export const PrevIcon = () => (
+  <Icon>
+    <path d="M9.75 3.5 5.25 8l4.5 4.5" />
+  </Icon>
+);
+export const NextIcon = () => (
+  <Icon>
+    <path d="m6.25 3.5 4.5 4.5-4.5 4.5" />
+  </Icon>
+);
+export const SortIcon = () => (
+  <Icon size={12}>
+    <path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7" />
+  </Icon>
+);

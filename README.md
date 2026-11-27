@@ -62,6 +62,9 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 |---|---|
 | `src/app/api/` | One folder per route |
 | `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`); `directory` holds who may see whom |
+| `src/app/(app)/` | The signed-in pages (`/nurse`, `/agency`, `/admin`). `/` (sign-in) is outside it on purpose |
+| `src/components/` | `ui/` (button, field, tag, banner), `shell/` (session, top bar, theme choice, sign-in form), `list/` (the pinned bar, search, paging, list states, URL and refresh hooks every list shares) |
+| `src/lib/client/` | Browser-side logic with no React in it: the API client, session and role routing, list state in the URL, list loading rules. `src/lib/theme.ts` is the theme choice |
 | `src/db/schema.ts` | Tables. `drizzle/` holds the SQL migrations |
 | `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
 | `drizzle/0002_search_indexes.sql` | `pg_trgm` and the trigram indexes behind search (`q`) |
