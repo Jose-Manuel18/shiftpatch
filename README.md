@@ -7,7 +7,7 @@ watches everything live. Built as a trial project.
 - The spec we were given: [docs/ShiftPatch-Technical-Spec.md](docs/ShiftPatch-Technical-Spec.md), and the founder's brief and wish list: [docs/Founder-Brief.md](docs/Founder-Brief.md)
 - What is built and what is not: "What is built, and what is not" below
 - The questions we sent the recruiter, and what we decided: [PENDING.md](PENDING.md) (none is open)
-- What we could not build as asked: [ESCALATION.md](ESCALATION.md) (two escalations)
+- What we could not build as asked: [ESCALATION.md](ESCALATION.md) (one escalation: the one-click inspector export)
 - Every task and its status: [TASKS.md](TASKS.md)
 - Frontend design: [docs/PRODUCT.md](docs/PRODUCT.md) (who it is for), [docs/DESIGN.md](docs/DESIGN.md) (how it looks, and the
   shape of each screen), static mockups in [docs/design/mockups/](docs/design/mockups/)
@@ -36,7 +36,7 @@ The founder's wish list (`docs/Founder-Brief.md`) against what the code on `qa` 
 | Credential upload with expiry dates | Built. PDF, JPG or PNG up to 4 MB, private, stored in the database, pending until the admin approves |
 | Shift matching that blocks lapsed credentials | Built. A claim needs an approved credential that is still valid on the shift's date. The database also refuses two overlapping shifts for one nurse |
 | Cancellation and no-show handling | Built. The holder nurse, the owning agency and the admin can cancel, with the reason `no-show` or `advance`. The shift reopens and the cancellation is recorded |
-| Email notifications | Built and logged, not delivered to real people. Every notification is written to a log the admin reads. With the demo-inbox settings it is also sent, through Mailjet, to one inbox the owner controls. Real recipients need the company's own sending service and domain (`ESCALATION.md`, escalation 2) |
+| Email notifications | Built and logged, not delivered to real people. Every notification is written to a log the admin reads. With the demo-inbox settings it is also sent, through Mailjet, to one inbox the owner controls. Real recipients need the company's own sending account and domain (see "What's needed to go live") |
 | Timesheets | Built. One row per filled shift dated today or earlier, with its hours, and a CSV export |
 | Admin dashboard with reporting | Built. Shift counts per status, every list with search, filters, sort and paging, the credential review, the cancellations, the timesheets and the audit log, with CSV export for the last two |
 | Audit log | Built. A row for every change and every refused attempt |
@@ -65,6 +65,17 @@ What the code does not do, or what was not checked, so nobody has to find out:
 - **A CSV export pages by offset**, so rows written during a long export can shift between batches (see "CSV export").
 - **Vercel's preview toolbar is blocked on the QA site** by the Content-Security-Policy, on purpose (see "Security headers").
 - **PostHog's project-side settings** (IPs discarded, no recording) are set in PostHog, not in code, so the code cannot check them.
+
+## What's needed to go live
+
+What a real launch needs that a code change cannot give:
+
+- **The company's own email sending account and a domain it owns.** Email notifications are built and really send today, through
+  Mailjet, but only to one demo inbox: the sender is the owner's personal Gmail address, used for this demo only, and a mail from a
+  personal address sent through a service can land in spam. To go live: open the company's Mailjet (or similar) account, verify the
+  company's domain on it, set `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` and `EMAIL_FROM` (an address on that domain), and remove
+  `EMAIL_DEMO_INBOX` (see "Email notifications"). No route or screen changes. The sample users keep their reserved addresses
+  (`example.com`, `.example`), which are never sent to.
 
 ## Run it
 
@@ -424,7 +435,7 @@ Status codes beyond the spec: 400 bad input, 401 `Not signed in`, 403 `Forbidden
 
 Each notification is built, written to the `email_log` table, which the admin reads in the "Emails" section and in
 `GET /api/emails`, and, when sending is on, sent. With no sending settings **nothing is sent**: every email stays in the
-log, held (`ESCALATION.md`, "Escalation 2"). With the demo inbox settings the same emails are sent to one address the owner
+log, held. With the demo inbox settings the same emails are sent to one address the owner
 controls, never to their recipients.
 
 | When | Who is told | Subject |

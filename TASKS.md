@@ -27,8 +27,8 @@ sign-in does not work.
 - [x] **D3. Final scope.** Decided 2026-11-26. Firm: everything on the wish list except email,
   PostHog and the export. Stretch: PostHog and email. Out on purpose: the export as asked.
   Note 2026-11-27 (X3, a fact, not a change of the decision): both stretch items shipped. PostHog is I4 and I7. Email is B8: logged for
-  the admin and sent only to a demo inbox, because no company sending service was given (`ESCALATION.md`, escalation 2). The export
-  was not built (`ESCALATION.md`, escalation 1).
+  the admin and sent through Mailjet to a demo inbox; real recipients need the company's own sending account and domain (README,
+  "What's needed to go live"). The export was not built (`ESCALATION.md`).
 - [x] **D4. Private details in the transcripts.** Decided 2026-11-26: private details unrelated to
   this project are replaced with visible `[REDACTED: ...]` markers. Nothing else is edited.
 
@@ -150,8 +150,8 @@ sign-in does not work.
   the seed addresses (`example.com`, `.example`).
   Depends on: F7.
   Done 2026-11-27 (pull request #40, merged): every notification is built and written to a log the admin
-  reads, and sent only to a demo inbox. There is no sending service of the company's own (`ESCALATION.md`, "Escalation
-  2"; owner decisions 2026-11-27). A claim writes an email to the nurse and one to the agency; a cancel to the nurse and
+  reads, and sent only to a demo inbox. Real recipients need the company's own sending account and domain (README, "What's needed to go live";
+  owner decisions 2026-11-27: first escalated, then withdrawn the same day once Mailjet was sending). A claim writes an email to the nurse and one to the agency; a cancel to the nurse and
   the agency, except whoever cancelled, with the reason; a credential review to the nurse. Written only after the action
   succeeded, in its transaction, inside a savepoint, so a notification never fails the action or changes its answer.
   Table `email_log` (migration 0008). Without settings nothing is sent: `held` with `no-sending-service`, or
@@ -307,7 +307,9 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   filters; the status codes (405, 404 `Not found`, a 409 for an already reviewed credential). Added to `README.md`: where it runs, what is
   built and what is not (the wish list), known gaps, the six CI jobs, a table of pages and `/ingest`, the Windows PC note (`corepack
   pnpm`), and which Vercel environments hold the email and analytics settings. `PENDING.md` now says no question is open and that only
-  the X4 reset remains. `ESCALATION.md`: a dated status line on each escalation, and the sample addresses are `example.com` and `.example`.
+  the X4 reset remains. `ESCALATION.md`: a dated status line, and the line naming the rules that likely apply (HIPAA, the ADA's rule on employee medical
+  records, Florida law; for counsel to confirm). The email escalation was removed by the owner the same day: email is not something we
+  refused to build, it is built and sending, and what remains is a launch step (README, "What's needed to go live").
   Here: D3 got a dated note, and the "pull request open" notes on B8, F1, F3 and F5 now say merged. Two code problems it found were
   fixed in #46: a cancel that lost a race answered 409 with no audit row (rule 33), and `.env.example` lacked the four email settings.
 - [ ] **X4. Final live check.** With the production database address in `DATABASE_URL` (Neon

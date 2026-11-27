@@ -2,7 +2,7 @@
 
 // Section 6 of the admin page: the email log. Every notification the server built (a claim, a cancel, a credential review)
 // is kept here with who it is for and the exact text, and what became of it: held, sent or failed. With no sending service
-// (ESCALATION.md, "Escalation 2") each one is held; with a demo inbox they are sent to one test address, and the list still
+// (README, "What's needed to go live") each one is held; with a demo inbox they are sent to one test address, and the list still
 // shows the intended recipient. The search, the kind and status filters, the sort and the paging run on the server.
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";

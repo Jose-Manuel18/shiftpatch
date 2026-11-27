@@ -5,7 +5,7 @@ export type EmailMessage = { to: string; toName: string; subject: string; body: 
 export type SendResult = { ok: true } | { ok: false; reason: string };
 
 /**
- * The one sending interface (B8, ESCALATION.md "Escalation 2"). A provider is one object that implements it, chosen in
+ * The one sending interface (B8; README, "Email notifications"). A provider is one object that implements it, chosen in
  * `emailConfig` (`delivery.ts`) from the server's settings. No route and no screen knows which one is in use.
  *
  * `send` is only ever called after the action's answer has gone out (`after()`), never inside its transaction, and it must
