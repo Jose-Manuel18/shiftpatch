@@ -164,9 +164,15 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   (`timesheet-table`). The credential form also uploads by itself once both inputs are set, and the
   cancel reason is preset to `advance`. Shape: `docs/DESIGN.md` section 7, "Nurse".
   Depends on: F1.
-- [ ] **F3. Agency page.** Post a shift (`agency-post-shift-button` opens the form,
-  `agency-post-shift-submit-button`), its own shifts (`shift-list-item`) with counts per status, cancel
-  (`shift-cancel-button`), its cancellations, its timesheets (`timesheet-table`) with CSV export.
+- [x] **F3. Agency page.** Built 2026-11-27 (pull request open; the owner merges). Post a shift
+  (`agency-post-shift-button` opens the form in place, `agency-post-shift-submit-button`), its own shifts
+  (`shift-list-item`) with counts per status and "N reopened by a cancel", the cancel pair
+  (`shift-cancel-button`, reason preset to `no-show` once the shift has started and `advance` before), its
+  cancellations, its timesheets (`timesheet-table`) with the CSV export as a link carrying the search, sort
+  and dates. Every list asks the server for one page (search, filter, sort, paging in the address, the
+  15-second refresh, loading, empty and failed states). The "Dates" select sends `from` and `to` to the list,
+  its counts and the export; the server side is B15, so the window does nothing until B15 is merged. Nurse
+  names come from one directory request per page. The shift id is plain text until F5 adds the record pages.
   Shape: `docs/DESIGN.md` section 7, "Agency".
   Depends on: F1.
 - [ ] **F4. Admin page.** The shift table (`admin-dashboard-shift-table`, `admin-shift-status-badge`

@@ -1,0 +1,235 @@
+"use client";
+
+// Section 1 of the agency page: this agency's shifts, newest post first, with the post form, the counts per status, the
+// cancel pair on filled rows, and the names of the nurses who hold or held them (DESIGN.md "Agency"). Everything the
+// person sees comes from the server one page at a time: the list, its counts and the directory.
+
+import { useCallback, useEffect, useState } from "react";
+import { api, ApiError } from "@/lib/client/api";
+import { ALL_DATES, describeWindow, SHIFT_PRESETS } from "@/lib/client/date-window";
+import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
+import { emptyPostShift, type PostShiftValues } from "@/lib/client/post-shift";
+import type { Shift, ShiftCounts } from "@/lib/client/types";
+import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from "@/components/list/list-bar";
+import { ListBody, SkeletonRows } from "@/components/list/list-body";
+import { DateWindowControl } from "@/components/list/date-window-control";
+import { SortHeader } from "@/components/list/sort-header";
+import { useChanged } from "@/components/list/use-changed";
+import { useDateWindow } from "@/components/list/use-date-window";
+import { useListData, useListUrl } from "@/components/list/use-list";
+import { useNow } from "@/components/list/use-now";
+import { Section } from "@/components/list/section";
+import { PersonName, useNames } from "@/components/shell/names";
+import { CancelPair } from "@/components/shifts/cancel-pair";
+import { ShiftId, ShiftWhen } from "@/components/shifts/shift-cells";
+import { Button } from "@/components/ui/button";
+import { PlusIcon } from "@/components/ui/icons";
+import { Tag } from "@/components/ui/tag";
+import { PostShiftForm } from "./post-shift-form";
+
+const SHIFTS: ListConfig = {
+  prefix: "shifts",
+  filters: ["open", "filled"],
+  defaultSort: "-id",
+  sorts: ["id", "date", "role", "status"],
+  defaultRows: 25,
+};
+
+/** A shift and whether a cancel reopened it (one `GET /api/cancellations?shiftId=` call for the open rows on the page). */
+type ShiftRow = Shift & { reopened: boolean };
+
+type Props = {
+  agencyId: string;
+  /** Goes up when something elsewhere on the page changed this list (a cancel, a post). */
+  tick: number;
+  /** Ask every list on the page to load again. */
+  refreshAll: () => void;
+  onLoaded: (at: number) => void;
+};
+
+export function ShiftsSection({ agencyId, tick, refreshAll, onLoaded }: Props) {
+  const url = useListUrl(SHIFTS);
+  const { state } = url;
+  const window = useDateWindow("shifts", SHIFT_PRESETS);
+  const now = useNow();
+  const { changed, mark } = useChanged();
+  const [formOpen, setFormOpen] = useState(false);
+  const [remembered, setRemembered] = useState<PostShiftValues>(emptyPostShift);
+
+  const apiQuery = { ...toApiQuery(state, SHIFTS), ...window.resolved };
+  const queryKey = `${JSON.stringify(apiQuery)}|${tick}`;
+
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      const { data, total } = await api.get<{ shifts: Shift[] }>(`/api/agencies/${agencyId}/shifts`, apiQuery, { signal });
+      // An open shift that a cancel reopened shows `cancelled` too. One call for the whole page. If it fails, the list still shows.
+      // (A shift cancelled many times could push another off this call's 100 rows. The counts above are exact.)
+      const openIds = data.shifts.filter((shift) => shift.status === "open").map((shift) => shift.id);
+      let reopened = new Set<string>();
+      if (openIds.length > 0) {
+        try {
+          const found = await api.get<{ cancellations: { shiftId: string }[] }>("/api/cancellations", { shiftId: openIds.join(","), limit: 100 }, { signal });
+          reopened = new Set(found.data.cancellations.map((cancellation) => cancellation.shiftId));
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") throw error;
+          if (error instanceof ApiError && error.status === 401) throw error;
+        }
+      }
+      const rows: ShiftRow[] = data.shifts.map((shift) => ({ ...shift, reopened: reopened.has(shift.id) }));
+      return { rows, total: total ?? rows.length };
+    },
+    // `apiQuery` is rebuilt every render; `queryKey` says when it really changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [agencyId, queryKey],
+  );
+  const list = useListData<ShiftRow>({ load, queryKey });
+
+  const windowQueryKey = `${window.key}|${tick}`;
+  const loadCounts = useCallback(
+    async (signal: AbortSignal) => {
+      const { data } = await api.get<{ counts: ShiftCounts; total: number }>(`/api/agencies/${agencyId}/shifts/counts`, window.resolved, { signal });
+      return { rows: [data], total: 1 };
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [agencyId, windowQueryKey],
+  );
+  const counts = useListData<{ counts: ShiftCounts; total: number }>({ load: loadCounts, queryKey: windowQueryKey });
+  const summary = counts.rows[0];
+
+  const { updatedAt } = list;
+  useEffect(() => {
+    if (updatedAt !== undefined) onLoaded(updatedAt);
+  }, [updatedAt, onLoaded]);
+
+  const nameOf = useNames(list.rows.map((row) => row.claimedBy));
+  const windowText = describeWindow(window.resolved);
+  const empty = list.rows.length === 0;
+
+  function openForm() {
+    setFormOpen(true);
+  }
+  function closeForm() {
+    setFormOpen(false);
+    globalThis.document.getElementById("post-shift-button")?.focus();
+  }
+
+  function posted(shift: Shift, values: PostShiftValues) {
+    setRemembered({ ...values, date: "" });
+    setFormOpen(false);
+    mark(shift.id);
+    // The new shift is the newest post, so the first row of the default order: go to page 1.
+    if (state.page !== 1) url.go({ page: 1 }, { replace: true });
+    refreshAll();
+    globalThis.document.getElementById("post-shift-button")?.focus();
+  }
+
+  function cancelled(shiftId: string, ok: boolean) {
+    if (ok) mark(shiftId);
+    refreshAll();
+  }
+
+  return (
+    <Section id="shifts" title="Shifts" hint="Every shift this agency posted. Any nurse on the roster can claim an open one.">
+      <ListBar label="Shifts">
+        <StatusFilter
+          label="Filter shifts by status"
+          current={state.filter}
+          href={(filter) => url.href({ filter })}
+          items={[
+            { value: ALL, label: "all", count: summary?.total },
+            { value: "open", label: "open", count: summary?.counts.open },
+            { value: "filled", label: "filled", count: summary?.counts.filled },
+          ]}
+        />
+        {summary && summary.counts.cancelled > 0 && (
+          <a className="reopened" href="#cancellations">
+            {summary.counts.cancelled} reopened by a cancel
+          </a>
+        )}
+        <SearchField name="shifts.q" label="Search shifts" placeholder="Search role or shift id" value={state.q} onSearch={(q) => url.go({ q }, { replace: true })} />
+        <DateWindowControl
+          subject="Dates for shifts"
+          presets={SHIFT_PRESETS}
+          window={window}
+          after={
+            <label className="only-phone">
+              <span className="sr-only">Sort shifts</span>
+              <select className="select" name="shifts.sort" value={state.sort} onChange={(event) => url.go({ sort: event.target.value })}>
+                <option value="-id">Newest post first</option>
+                <option value="date">Soonest first</option>
+                <option value="-date">Latest first</option>
+                <option value="status">Status</option>
+              </select>
+            </label>
+          }
+        />
+        <BarSpacer />
+        <CountText state={state} shown={list.rows.length} total={list.total} window={windowText} />
+        <Pager state={state} total={list.total} href={(page) => url.href({ page })} onRows={(rows) => url.go({ rows })} label="shifts" />
+        <Button variant="primary" id="post-shift-button" aria-expanded={formOpen} aria-controls="post-shift" onClick={openForm} data-testid="agency-post-shift-button">
+          <PlusIcon />
+          Post a shift
+        </Button>
+      </ListBar>
+
+      {formOpen && <PostShiftForm initial={remembered} onClose={closeForm} onPosted={posted} />}
+
+      {!empty && (
+        <div className="shifts-head cols-agency-shifts">
+          <SortHeader as="span" field="date" label="Date" current={state.sort} onSort={(sort) => url.go({ sort })} />
+          <span>Time</span>
+          <SortHeader as="span" field="role" label="Role" current={state.sort} onSort={(sort) => url.go({ sort })} />
+          <SortHeader as="span" field="status" label="Status" current={state.sort} onSort={(sort) => url.go({ sort })} />
+          <span>Nurse</span>
+          <SortHeader as="span" field="id" label="Shift" current={state.sort} onSort={(sort) => url.go({ sort })} />
+          <span />
+        </div>
+      )}
+      <ListBody
+        data={list}
+        subject="shifts"
+        noun={state.filter === ALL ? "shifts" : `${state.filter} shifts`}
+        q={state.q}
+        searchHint="Search finds a role or a shift id."
+        filtered={state.filter !== ALL}
+        windowText={windowText}
+        onShowAllDates={() => window.go(ALL_DATES)}
+        onClearSearch={() => url.go({ q: "" })}
+        onRetry={list.reload}
+        skeleton={<SkeletonRows widths={[7, 8, 2, 4, 6, 3]} />}
+        empty={{
+          title: "No shifts posted yet.",
+          text: "Post the first one. Nurses see it at once.",
+          action: (
+            <Button variant="primary" onClick={openForm}>
+              Post a shift
+            </Button>
+          ),
+        }}
+      >
+        <ul className="shifts act-below cols-agency-shifts" aria-labelledby="shifts-h">
+          {list.rows.map((shift) => (
+            <li key={shift.id} data-testid="shift-list-item" className={changed.has(shift.id) ? "is-new" : undefined}>
+              <ShiftWhen date={shift.date} startTime={shift.startTime} endTime={shift.endTime} />
+              <div className="what">
+                <span className="role">{shift.role}</span>
+                <span className="status">
+                  <Tag>{shift.status}</Tag> {shift.reopened && <Tag tone="bad">cancelled</Tag>}
+                </span>
+                {shift.claimedBy ? (
+                  <span className="nurse">
+                    <PersonName id={shift.claimedBy} nameOf={nameOf} />
+                  </span>
+                ) : (
+                  <span className="nurse muted">Nobody yet</span>
+                )}
+                <ShiftId id={shift.id} />
+              </div>
+              <div className="act">{shift.status === "filled" && <CancelPair shiftId={shift.id} date={shift.date} startTime={shift.startTime} now={now} onDone={cancelled} />}</div>
+            </li>
+          ))}
+        </ul>
+      </ListBody>
+    </Section>
+  );
+}
