@@ -143,12 +143,17 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   Roster": ink on paper, one marker yellow for open shifts, Atkinson Hyperlegible, no cards, light and
   dark) with the shape of every screen and where each test ID sits, and six static mockups in
   `docs/design/mockups/`. It calls for record pages, so B14 is needed. No app code.
+  Follow-up, 2026-11-26: the owner's answers to F0's open questions are in `docs/DESIGN.md` ("Owner
+  decisions"): a theme choice (System, Light, Dark), the date window, who sees which name, a credential
+  form that also uploads by itself, and `advance` as the nurse's preset cancel reason.
   Depends on: nothing.
 - [x] **F1. App shell and sign-in.** Built 2026-11-27 (pull request open; the owner merges). The login form at `/` (`login-email-input`,
   `login-password-input`, `login-submit-button`), cookie sign-in (`X-Auth-Mode: cookie`), staying
   signed in after a reload (`GET /api/me`), logout, sending each role to its page, the
   `notification-banner` (stays until the next action, shows the server's exact message), one shared API
   client, and the design tokens and base components from F0. `/` shows the form even when signed in.
+  The theme choice (System, Light or Dark; System by default) on every page, remembered in a `theme`
+  cookie and rendered by the server so the wrong theme never flashes (`docs/DESIGN.md` section 5).
   Also the list pieces F2 to F4 share (`docs/DESIGN.md` section 7, "What every screen shares"): the
   pinned bar with filter, search, count and paging, state in the URL, the 15-second refresh, and the
   loading, empty and failed states. Also the theme choice (System, Light, Dark) and its cookie, and the
@@ -157,7 +162,8 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
 - [ ] **F2. Nurse page.** Open shifts (`shift-list-item`, `shift-claim-button`: one click, never
   disabled), my shifts with cancel (`shift-cancel-button`), credential upload with expiry date
   (`credential-upload-input`, `credential-expiry-date-input`) and its review status, my timesheets
-  (`timesheet-table`). Shape: `docs/DESIGN.md` section 7, "Nurse".
+  (`timesheet-table`). The credential form also uploads by itself once both inputs are set, and the
+  cancel reason is preset to `advance`. Shape: `docs/DESIGN.md` section 7, "Nurse".
   Depends on: F1.
 - [ ] **F3. Agency page.** Post a shift (`agency-post-shift-button` opens the form,
   `agency-post-shift-submit-button`), its own shifts (`shift-list-item`) with counts per status, cancel
@@ -180,14 +186,18 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   (`docs/DESIGN.md` section 8): `GET /api/shifts/:id` (the spec's shift shape, 404 `Shift not found`),
   so a shift page can load on its own; and `GET /api/directory` (`ids` or `q`, answering
   `{ people: [{ id, name, role }] }`), so screens show names where the spec's shapes give ids, and the
-  quick jump can find people. Outside the spec: needs the owner's OK and a `/spec-check`.
+  quick jump can find people. Who sees which name (owner, 2026-11-26): the admin everyone; an agency
+  itself and the nurses who hold or held its shifts; a nurse only themself; every role every agency's
+  name. An id the viewer may not see is left out of the answer. Outside the spec: needs a
+  `/spec-check`.
   Depends on: F0.
-- [ ] **B15. Date window on lists (optional).** `from` and `to` on the two shift lists, timesheets and
-  the timesheet export, so a list can show "today", "this week" or a pay period. Asked for by F0: with
-  no date filter no screen can open on "today". Default views stay on every date either way, because
-  the seed shifts are in the past and the checks must see them. Outside the spec: needs the owner's OK
-  and a `/spec-check`.
-  Depends on: the owner's OK.
+- [ ] **B15. Date window on lists.** Approved by the owner 2026-11-26. `from` and `to` (`YYYY-MM-DD`,
+  both inclusive, each optional) on the two shift lists, timesheets and the timesheet export, so a
+  list can show "today", "this week" or a month. With neither parameter the answers are exactly as
+  today: default views stay on every date, because the seed shifts are in the past and the checks
+  must see them. The screens use it through the "Dates" select (`docs/DESIGN.md` section 7, "The date
+  window"). Outside the spec: needs a `/spec-check`.
+  Depends on: F0.
 - [ ] **F6. End-to-end tests.** A browser test (Playwright) that drives the 15 test IDs through the
   spec's flows: each role logs in, a claim succeeds, the expired credential shows its error in the
   banner, an agency posts a shift, a cancel reopens a shift. It runs on a local app with its own
