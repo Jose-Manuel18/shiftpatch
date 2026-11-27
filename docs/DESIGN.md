@@ -1,0 +1,891 @@
+---
+name: ShiftPatch
+description: A nurse shift marketplace drawn like a printed duty roster. Ink on paper, one marker.
+colors:
+  paper: "oklch(0.985 0.004 100)"
+  surface: "oklch(0.962 0.007 100)"
+  sunken: "oklch(0.935 0.009 100)"
+  rule: "oklch(0.885 0.01 100)"
+  rule-strong: "oklch(0.6 0.015 100)"
+  ink: "oklch(0.215 0.012 100)"
+  ink-hover: "oklch(0.33 0.012 100)"
+  ink-muted: "oklch(0.46 0.014 100)"
+  marker: "oklch(0.925 0.155 103)"
+  on-marker: "oklch(0.215 0.012 100)"
+  ok: "oklch(0.44 0.11 150)"
+  ok-tint: "oklch(0.955 0.035 150)"
+  bad: "oklch(0.47 0.17 27)"
+  bad-tint: "oklch(0.955 0.022 27)"
+  paper-dark: "oklch(0.175 0.006 100)"
+  surface-dark: "oklch(0.215 0.008 100)"
+  sunken-dark: "oklch(0.255 0.01 100)"
+  rule-dark: "oklch(0.31 0.01 100)"
+  rule-strong-dark: "oklch(0.56 0.012 100)"
+  ink-dark: "oklch(0.94 0.006 100)"
+  ink-hover-dark: "oklch(0.85 0.006 100)"
+  ink-muted-dark: "oklch(0.72 0.01 100)"
+  marker-dark: "oklch(0.37 0.075 103)"
+  on-marker-dark: "oklch(0.91 0.14 103)"
+  ok-dark: "oklch(0.8 0.12 150)"
+  ok-tint-dark: "oklch(0.28 0.05 150)"
+  bad-dark: "oklch(0.8 0.11 27)"
+  bad-tint-dark: "oklch(0.29 0.06 27)"
+typography:
+  display:
+    fontFamily: "Atkinson Hyperlegible Next, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "2rem"
+    fontWeight: 700
+    lineHeight: 1.2
+    letterSpacing: "-0.02em"
+  headline:
+    fontFamily: "Atkinson Hyperlegible Next, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 700
+    lineHeight: 1.25
+    letterSpacing: "-0.012em"
+  title:
+    fontFamily: "Atkinson Hyperlegible Next, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 700
+    lineHeight: 1.3
+  body:
+    fontFamily: "Atkinson Hyperlegible Next, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  data:
+    fontFamily: "Atkinson Hyperlegible Next, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  label:
+    fontFamily: "Atkinson Hyperlegible Next, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 600
+    lineHeight: 1.3
+  mono:
+    fontFamily: "Atkinson Hyperlegible Mono, ui-monospace, SF Mono, Menlo, monospace"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.5
+rounded:
+  tag: "3px"
+  control: "6px"
+  overlay: "10px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "24px"
+  2xl: "36px"
+  3xl: "56px"
+components:
+  button-primary:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    typography: "{typography.data}"
+    rounded: "{rounded.control}"
+    padding: "0 14px"
+    height: "36px"
+  button-primary-hover:
+    backgroundColor: "{colors.ink-hover}"
+  button-secondary:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "0 14px"
+    height: "36px"
+  button-secondary-hover:
+    backgroundColor: "{colors.sunken}"
+  button-danger:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.bad}"
+    rounded: "{rounded.control}"
+    padding: "0 14px"
+    height: "36px"
+  button-danger-hover:
+    backgroundColor: "{colors.bad-tint}"
+  input:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    padding: "0 10px"
+    height: "36px"
+  toolbar:
+    backgroundColor: "{colors.surface}"
+    padding: "8px 12px"
+  filter-current:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.control}"
+    height: "36px"
+  tag:
+    backgroundColor: "{colors.sunken}"
+    textColor: "{colors.ink-muted}"
+    typography: "{typography.mono}"
+    rounded: "{rounded.tag}"
+    padding: "1px 6px"
+  tag-open:
+    backgroundColor: "{colors.marker}"
+    textColor: "{colors.on-marker}"
+  tag-bad:
+    backgroundColor: "{colors.bad-tint}"
+    textColor: "{colors.bad}"
+  tag-ok:
+    backgroundColor: "{colors.ok-tint}"
+    textColor: "{colors.ok}"
+  banner-ok:
+    backgroundColor: "{colors.ok-tint}"
+    textColor: "{colors.ink}"
+    padding: "10px 24px"
+  banner-bad:
+    backgroundColor: "{colors.bad-tint}"
+    textColor: "{colors.ink}"
+    padding: "10px 24px"
+---
+
+# Design System: ShiftPatch
+
+The visual side of ShiftPatch's frontend. The strategic side is in [PRODUCT.md](PRODUCT.md). Static
+mockups of every screen are in [design/mockups/](design/mockups/). Open them in a browser: they use
+these tokens and the spec's seed data, and carry the 15 test IDs on the right elements.
+Pictures of them are in [design/screenshots/](design/screenshots/).
+
+Sections 1 to 6 follow the DESIGN.md format the `impeccable` skill reads. Sections 7 and 8 are extra,
+asked for by the owner: the shape of each screen, and how tasks F1 to F7 use this file.
+
+The colors above are OKLCH on purpose. Tailwind v4 uses OKLCH, and these values are the source of
+truth. Every text pair was checked: 4.5:1 or better in both themes (the lowest is muted text on a dark
+marker tag, 4.2:1, which is never used).
+
+## 1. Overview
+
+**Creative North Star: "The Duty Roster"**
+
+Every ward has one: a printed sheet on the wall with dates down the side, times in 24-hour figures,
+names in the boxes, and a highlighter stroke over the gap nobody has filled yet. ShiftPatch is that
+sheet. Paper, ink, hairlines, tabular figures, and one marker. The marker goes on the open shift,
+because that is the thing that needs someone. Nothing else on the page is colored to be pretty.
+
+The scene that decides the theme: a coordinator at a desk under office light at three in the
+afternoon, phone on the shoulder, reading down a column of tomorrow's shifts; and a nurse in a bright
+break room with a phone in one hand. Both are in daylight, reading. So the product is **light first**:
+ink on paper. A nurse on a dim ward at 03:00 gets the dark theme from the phone's own setting. There
+is no theme switch.
+
+This system rejects, by name, what PRODUCT.md rejects: the healthcare stock look, the SaaS dashboard
+template, the gig-app hustle, AI-made card decoration and the cautious interface.
+
+References: a printed railway timetable (dense, aligned, no boxes), a ward's duty roster with
+highlighter marks, and Linear's lists (row density, keyboard reach, no ornament).
+
+**Key Characteristics:**
+
+- Flat. No cards, no shadows, no gradients. Hairlines and space do the grouping.
+- One accent, the marker yellow, used on open shifts and almost nowhere else.
+- Data is printed as the server sends it: `shift-2`, `2026-10-03`, `07:00`, `open`.
+- Every list has its own pinned bar above it with search, filters, count and paging.
+- One long page per role. Nothing hidden behind a tab or a menu.
+- Legibility over style: a typeface made for it, 24-hour figures in a fixed-width face.
+
+### Layout and spacing
+
+- **One column of sections.** A role page is a page head, then its sections stacked in order of
+  importance. Width is capped at 78rem and centered. The gutter is 24 px, 16 px on a phone.
+- **Rhythm.** 56 px between sections, 10 px from a section's heading to its bar, 0 between the bar and
+  its list. Tight inside a group, wide between groups. Never the same gap everywhere.
+- **Rows.** A list row is 52 px tall on a desk. On a phone a shift row restacks to two or three lines
+  and every control is 44 px tall.
+- **The pinned stack.** The banner pins to the top of the window. Each section's bar pins right under
+  it while that section is on screen. The top bar scrolls away: it only holds the name and sign out.
+- **Breakpoint.** One: 720 px. Under it, shift lists restack, bars wrap, the quick-jump button hides
+  (the shortcut still works), and wide tables scroll sideways inside their own box.
+- **Stacking order:** section bar 20, banner 30, quick jump 40.
+
+### Motion
+
+Motion reports a change of state and nothing else. No page-load sequences, no scroll effects.
+
+- Hover and press: background color, 120 ms, `cubic-bezier(0.25, 1, 0.5, 1)`.
+- A row that just changed (claimed, posted, cancelled) holds a marker-tinted background, then fades
+  to plain over 1.2 s. With reduced motion it holds for 1.2 s and switches off.
+- A busy button shows a small spinning ring before its label. With reduced motion the ring is still.
+- The banner, the post form and list updates appear at once. Nothing slides and no height animates.
+
+### Copy voice
+
+- **Print what the server sends.** Ids, dates (`YYYY-MM-DD`), times (`HH:MM`), statuses and error
+  messages appear exactly as the API returns them, in the same case. No `text-transform`.
+- **Success lines are ours**, because the server sends none. They are flat and fixed:
+  `Shift claimed`, `Shift cancelled`, `Shift posted`, `Credential uploaded`, `Credential approved`,
+  `Credential rejected`. No exclamation marks. "Shift claimed" is the spec's own example.
+- **Buttons say the verb and the thing:** "Claim", "Cancel shift", "Post a shift", "Post shift",
+  "Upload credential", "Approve", "Reject", "Export CSV", "Sign in", "Sign out".
+- **One word per thing.** Shift, nurse, agency, credential, timesheet, cancellation, audit log.
+  "Sign in" and "sign out", never "log in". "Cancel" only ever means cancelling a shift: the button
+  that closes a form says "Close".
+- **Section hints are one sentence** and say something the heading does not.
+- **Empty lists teach:** what will appear here, and when. Never "No data".
+- **No em dashes** in any copy. Use a period or a comma.
+
+## 2. Colors
+
+A printed sheet: warm paper, near-black ink, and one highlighter. Every neutral leans a hair toward
+the marker's hue (100), so the page reads as one material.
+
+### Primary
+
+- **Marker Yellow** (`marker`, text on it `on-marker`): the highlighter. It fills the `open` tag, the
+  word "Patch" in the wordmark, and the background of a row that just changed. In the dark theme it
+  becomes a dark olive fill with yellow text, so a column of open shifts does not glare.
+
+### Secondary
+
+- **Signed Green** (`ok` on `ok-tint`): something was accepted. The success banner and the `approved`
+  tag. Nothing else.
+- **Refusal Red** (`bad` on `bad-tint`): something was refused, or undoes something. The error banner,
+  the `cancelled`, `rejected`, `expired` and `denied` tags, and the text of the "Cancel shift" and
+  "Reject" buttons.
+
+### Neutral
+
+- **Roster Paper** (`paper`): the page. Also the fill of inputs and secondary buttons.
+- **Clipboard** (`surface`): the second layer. Pinned bars, the form panels, the hover of a row.
+- **Pressed Paper** (`sunken`): the third layer. Neutral tags, button hover, skeleton bars, the
+  selected row.
+- **Hairline** (`rule`): the 1 px line under every row and around nothing else.
+- **Field Edge** (`rule-strong`): the 1 px edge of inputs and secondary buttons. It holds 3:1 against
+  paper, so a control is visible without its label.
+- **Ink** (`ink`, hover `ink-hover`): text, the primary button, the current filter, the focus ring.
+- **Faded Ink** (`ink-muted`): secondary text, column headings, hints. 6.8:1 on paper.
+
+### Named Rules
+
+**The One Marker Rule.** Marker yellow means "this needs someone". It goes on open shifts and on a row
+that just changed. It is never a button color, a heading color, a border or a decoration.
+
+**The Word First Rule.** No status is shown by color alone. Every tag is a word, and the word is the
+server's own.
+
+**The Neutral Open Rule.** An open shift is good news to a nurse and a problem to an agency. So `open`
+is never green or red. It is the marker: "look here", with no judgment.
+
+## 3. Typography
+
+**Display Font:** Atkinson Hyperlegible Next (with ui-sans-serif, system-ui, sans-serif)
+**Body Font:** Atkinson Hyperlegible Next
+**Label/Mono Font:** Atkinson Hyperlegible Mono (with ui-monospace, SF Mono, Menlo, monospace)
+
+**Character:** One family, built by the Braille Institute so that similar characters cannot be
+confused. It was chosen for the job, not the look: a nurse must not read `07:00` as `01:00`, or
+`shift-1` as `shift-l`. The mono cut carries everything that is data, so dates, times and ids line up
+in columns like a timetable. It replaces Geist from the scaffold. Both are on Google Fonts and load
+through `next/font/google`.
+
+### Hierarchy
+
+- **Display** (700, 2rem, 1.2): the wordmark on the sign-in page only.
+- **Headline** (700, 1.5rem, 1.25): the page title, one per page. The person's or agency's name.
+- **Title** (700, 1.125rem, 1.3): a section heading.
+- **Body** (400, 1rem, 1.5): sentences, form fields, the banner (600). Capped at 65 to 75 characters.
+- **Data** (400, 0.9375rem): names and words inside lists and tables; buttons (600).
+- **Label** (600, 0.8125rem, 1.3): field labels, column headings, hints (400). Sentence case, no
+  capitals, no letter spacing.
+- **Mono** (400, 0.875rem; 600 for the date): ids, dates, times, hours, counts, status tags, audit
+  actions. Ligatures off.
+
+The scale is fixed rem, not fluid. Text never goes under 13 px, and form fields are 16 px so a phone
+does not zoom in on focus.
+
+### Named Rules
+
+**The Timetable Rule.** Anything a person would read off a timetable is set in the mono cut: every
+date, time, id, count and status. Anything they would say out loud is set in the sans: names, roles,
+sentences.
+
+**The Twenty-Four Hour Rule.** Times are typed and shown as `HH:MM`. Never use `<input type="time">`:
+the browser shows it as AM and PM in some regions. A time field is a text input with
+`inputmode="numeric"` and a pattern. A shift that ends the next day shows a small `+1` after its end
+time.
+
+## 4. Elevation
+
+Flat. Depth comes from three layers of paper (`paper`, `surface`, `sunken`), not from shadow. A pinned
+bar is a plain `surface` rectangle with no border, no rounding and no shadow: the change of tone is
+enough to separate it from the rows passing under it.
+
+### Shadow Vocabulary
+
+- **Overlay** (`box-shadow: 0 16px 40px -12px oklch(0.2 0.02 100 / 0.35)`): the quick jump (Cmd+K)
+  only. It is the one thing that really floats above the page, so it is the one shadow.
+
+### Named Rules
+
+**The Flat Sheet Rule.** If something is not floating above the page, it has no shadow. Bars, panels,
+tags, buttons, banners and rows are all flat. If a second shadow appears anywhere, it is a mistake.
+
+**The No Card Rule.** There are no cards. A section is a heading, a bar and a list, separated from the
+next one by space. Nothing is wrapped in a rounded box, so there is nothing to put a stripe on.
+
+## 5. Components
+
+Plain and exact: a control looks like a control, and the same control looks the same everywhere. The
+full CSS for each one is in the `<style>` block of [design/mockups/states.html](design/mockups/states.html),
+which also shows every state side by side.
+
+### Buttons
+
+- **Shape:** softly squared (6 px radius), 36 px tall, 44 px on a phone, 600 weight, one line.
+- **Primary:** ink fill, paper text. One per section at most: "Claim", "Post a shift", "Post shift",
+  "Upload credential", "Sign in".
+- **Secondary:** paper fill, 1 px field edge. "Approve", "Export CSV", "Try again", paging arrows.
+- **Danger:** secondary with refusal-red text. "Cancel shift", "Reject". Hover fills `bad-tint`.
+- **Quiet:** underlined text, no edge. "Sign out", "Close", "Clear selection".
+- **Hover / active:** background steps one layer darker (120 ms). No lift, no scale.
+- **Focus:** a 2 px ink ring, 2 px away from the edge, on keyboard focus only. Same ring on every
+  control and link.
+- **Busy:** `aria-busy="true"`, a small spinning ring before the label, same width. A second click
+  while busy is ignored. **A button is never `disabled`** (AGENTS.md rule 32 for claim; the same
+  everywhere, so nothing guesses the server's answer).
+
+### Chips
+
+- **Status tag:** a small squared label (3 px radius) in the mono cut, lowercase, printing the
+  server's word. Neutral by default (`sunken` fill, faded ink): `filled`, `pending`, `ok`, `no-show`,
+  `advance`, and the role in the top bar.
+- **Variants:** `open` gets the marker. `approved` gets signed green. `cancelled`, `rejected`,
+  `expired` and `denied` get refusal red.
+- **Status filter:** a row of links in a pinned bar, each a word and its count (`open 2`). The current
+  one is an ink fill with paper text and `aria-current="true"`. The counts come from the server.
+
+### Cards / Containers
+
+- **There are none.** Sections sit straight on the paper.
+- **Panel:** the post-a-shift form and the credential upload form sit on a plain `surface` rectangle,
+  the same tone as the bar above them, with no border and no rounding. It reads as the bar opening,
+  not as a card.
+- **Internal padding:** 8 px by 12 px for bars, 12 px for panels.
+
+### Inputs / Fields
+
+- **Style:** paper fill, 1 px field edge, 6 px radius, 36 px tall (44 px on a phone), 16 px text. The
+  label is always visible above the field. A placeholder only shows the format.
+- **Focus:** the edge turns ink and the 2 px ink ring appears.
+- **Error:** the edge turns refusal red and one line of red text appears under the field, linked with
+  `aria-describedby`. Fields are checked when the person leaves them, never on each key. The server
+  still has the last word: its message goes in the banner.
+- **Native controls stay native:** the date picker, the file picker and the reason select. They work
+  with a keyboard, a screen reader and a phone without help. The file input is visible, not hidden
+  behind a custom button.
+- **Search:** a field with a magnifier inside, in the bar above its list. It asks the server 300 ms
+  after typing stops.
+- **Names:** every field's `name` is the API's field name (`email`, `password`, `role`, `date`,
+  `startTime`, `endTime`, `file`, `expiresOn`, `reason`).
+
+### Navigation
+
+- **Top bar:** the wordmark (links to `/`), the quick-jump button, the signed-in name with the role as
+  a tag, and "Sign out". One hairline under it. It is not pinned.
+- **Section links:** a row of plain underlined links under the page title that scroll to each section
+  of the same page. They are a table of contents, not a menu: every section is already on the page.
+- **Back link:** on a record page, an arrow and the name of the role page.
+- **Quick jump (Cmd+K, Ctrl+K):** the one overlay. A search field over a short list grouped as People,
+  Shifts and On this page. Arrow keys move, Enter opens, Escape closes and returns focus. It is a
+  native `<dialog>`.
+
+### The banner
+
+The signature component, and the one the automated checks read most.
+
+- **Shape:** a full-width strip, `ok-tint` or `bad-tint`, an icon and one line of 600-weight ink text.
+  No border, no rounding, no close button. Pinned to the top of the window. On the sign-in page it
+  sits in the form's column instead.
+- **Test ID:** `notification-banner` goes on the strip itself. **The only text inside it is the
+  message.** The icon is an `aria-hidden` SVG with no text.
+- **Words:** on a refusal, the server's `error` string, unchanged. On success, the fixed line from
+  "Copy voice".
+- **Life:** it stays until the next action. When an action starts, the old banner is removed at once,
+  so an old message is never read as the new result. Filtering, sorting, paging and the 15-second
+  refresh are not actions and leave it alone. Reloading the page clears it.
+- **Announcing:** the strip is `role="status"` (success) or `role="alert"` (refusal), inside a wrapper
+  that is always in the page with `aria-live`.
+
+### The shift list and the tables
+
+- **Shift list** (nurse and agency): one line per shift, in timetable order: weekday and date, time
+  and length, role, then who and which. The action sits at the right end of the line. Under 720 px a
+  line restacks: when, then what, then the action.
+- **Table** (admin shifts, credentials, cancellations, audit log, timesheets): a real `<table>` with a
+  heading row. A sortable heading is a button; the sorted one shows an arrow and sets `aria-sort`.
+  Only the fields the API can sort by are sortable.
+- **Row states:** rest (paper), hover (`surface`), selected (`sunken`), just changed (marker tint,
+  fading), refreshing (the whole list at 60% opacity with `aria-busy`).
+- **The bar above:** status filter, search, then on the right the count ("Showing 26–50 of 6,002"),
+  rows per page, the paging arrows, and the section's one main button or "Export CSV". Paging lives in
+  the bar, never under the list.
+- **Selection** (agency and admin shift lists): a checkbox on each filled shift. When any is ticked,
+  the bar swaps to "3 filled shifts selected", a reason, "Cancel 3 shifts" and "Clear selection".
+
+### The cancel pair
+
+Cancel needs a reason, and it must be one click (rule 32). So every filled shift carries a small
+reason select next to its "Cancel shift" button. The select is already set: `no-show` when the shift
+has started, `advance` when it has not. One click on the button cancels with the reason shown.
+There is no confirm dialog. The banner says "Shift cancelled", the row updates, and the cancellation
+is listed.
+
+## 6. Do's and Don'ts
+
+### Do:
+
+- **Do** print the server's values as they come: `shift-2`, `2026-10-03`, `07:00`, `open`, and every
+  error message word for word.
+- **Do** put `data-testid` on the element that does the thing: the `<input>`, the `<button>`, the
+  `<table>`, the row.
+- **Do** keep every button enabled. Show `aria-busy` while it works and let the server refuse.
+- **Do** put search, filters, count, paging and the main button in the pinned bar above the list.
+- **Do** say "Showing X of N" on every list, with N from `X-Total-Count`.
+- **Do** keep each list's search, filter, sort and page in the URL.
+- **Do** give every control a visible 2 px ink focus ring and a 44 px target on a phone.
+- **Do** use the marker for open shifts only.
+
+### Don't:
+
+- **Don't** build the healthcare stock look: white and teal or hospital blue, stethoscope and heart
+  icons, smiling stock photos, soft pastel "care" gradients.
+- **Don't** build the SaaS dashboard template: hero-metric cards with one big number each, identical
+  icon card grids, purple gradients, glass panels, a sidebar full of sections nobody opens.
+- **Don't** build the gig-app hustle: confetti on a claim, streaks, countdown timers, "3 nurses are
+  looking at this shift".
+- **Don't** add AI-made card decoration: colored side or top stripes (`border-left` or `border-top`
+  wider than 1 px as an accent), stacked or double-edge cards, a pinned bar drawn as its own bordered,
+  rounded card.
+- **Don't** build the cautious interface: disabled buttons that guess what the server would say,
+  "are you sure?" dialogs before an action, friendly rewrites of error messages.
+- **Don't** hide a section behind a tab, an accordion or a menu. Every test ID on a role's page is in
+  the page from the first paint.
+- **Don't** use `<input type="time">`, `text-transform`, or a 12-hour clock.
+- **Don't** put a button, a filter or a pager under a list that can grow.
+- **Don't** load a whole list into the browser to filter, sort or count it there.
+- **Don't** use a dropdown that lists every nurse, agency or shift. Use a search field that asks the
+  server.
+- **Don't** add a second accent color, a gradient, gradient text, a blur or a second shadow.
+- **Don't** use the name or assets of the company running the trial.
+
+## 7. Screens
+
+The shape of each screen: its sections in order, what each one lists, with which filters, where each
+test ID sits, and its states. Mockups: [login](design/mockups/login.html),
+[nurse](design/mockups/nurse.html), [agency](design/mockups/agency.html),
+[admin](design/mockups/admin.html), [shift record](design/mockups/shift.html) and the
+[state sheet](design/mockups/states.html).
+
+No image tool was available in this session, so the skill's visual direction probes were skipped. The
+mockups play that part.
+
+### What every screen shares
+
+**Addresses.**
+
+| Address | Who | What |
+|---|---|---|
+| `/` | anyone | The sign-in form. Always, even when signed in |
+| `/nurse` | nurse | The nurse's page |
+| `/agency` | agency | The agency's page |
+| `/admin` | admin | The admin's page |
+| `/shifts/[id]` | any role | One shift (task F5) |
+| `/nurses/[id]` | admin | One nurse (task F5) |
+| `/agencies/[id]` | admin | One agency (task F5) |
+
+Someone who is not signed in is sent to `/`. Someone who opens another role's page is sent to their
+own. A nurse who opens their own `/nurses/[id]`, or an agency its own `/agencies/[id]`, is sent to
+their role page.
+
+**One page per role, and a URL per record (rule 32 against the scale rules).** Rule 32 says each
+role's page shows everything for that role with no menu. The scale rules say every record has its own
+URL and all-day screens have a quick jump. They only pull apart if a record page takes a task away
+from the role page. So the line is:
+
+- The **role page holds every task**. Claim, cancel, post, upload, review, export, every list and
+  every test ID are on it, in view, from the first paint. Nobody ever has to leave it to do the job.
+- A **record page is a place to look**, reached by a link in a row or by the quick jump: one shift
+  with its history, one nurse, one agency. It can repeat an action (cancel this shift), with the same
+  test ID, but no action lives only there.
+- The **quick jump** and the section links only move you. They are shortcuts, not the way in.
+
+So the automated checks and a new user find everything on one page, and a coordinator can still paste
+a link to shift-2 into a message.
+
+**Record pages need one-record routes: B14 is yes.** A record page opened in a new tab has nothing
+loaded, so it must be able to fetch one record by id. Today it cannot: the lists only take a
+"contains" search, where `shift-7` also matches `shift-70`. See section 8 for the two routes.
+
+**"Mine and today", and why the lists still show October.** The owner's rule is that dashboards open
+on "mine / today" and never on everyone at once. Each screen applies it as far as the data allows:
+
+- "Mine" is built in. A nurse's page is their shifts, credential and hours. An agency's page is its
+  own shifts. The admin's credential list opens on `pending`, their inbox.
+- Nothing shows "everyone at once": every list is one page of 10 or 25 rows with a count.
+- "Today" cannot be the default, for two reasons. The API has no date filter yet. And the spec's seed
+  shifts are all dated October 2026, in the past, and must stay claimable (AGENTS.md rule 19): the
+  automated checks look for them in the open-shifts list. A default of "from today" would hide the
+  very rows the checks click.
+- So the shift lists open on every date, and the admin and agency lists open on every status, because
+  a check may sign in as either to press `shift-cancel-button` on the filled seed shift. A date window
+  is offered as a filter once the backend has one (B15 in section 8). Until then the bar has no date
+  control.
+
+**URL state.** Each list keeps its state in the query string under its own prefix:
+`{list}.q`, `{list}.status` (or `.reason`, `.outcome`), `{list}.sort`, `{list}.page`, `{list}.rows`.
+Example: `/admin?shifts.status=open&shifts.sort=date&audit.outcome=denied&audit.page=3`. A value equal
+to the default is left out. Filters are links, so "open in a new tab" works. Back, forward and reload
+keep the place. Changing a filter or a search sets that list's page back to 1.
+
+**Paging.** The first list on a page shows 25 rows, the others 10. "Rows" offers 10, 25, 50 and 100
+(the API's limit). The arrows and "Rows" appear only when the list has more than one page. The count
+always shows: "Showing 3 of 3", or "Showing 26–50 of 6,002".
+
+**Fresh data.** Every list on a role page asks again every 15 seconds while the tab is visible, and
+when the tab gets focus. The agency and admin page heads say when ("Updated 14:07:19", the viewer's
+clock). A refresh
+never moves focus, never scrolls, never clears the banner, and waits while rows are selected or a
+request for that list is running. A row that changed is marked for a moment.
+
+**Counts.** The numbers in a shift filter come from the two counts routes. The numbers in the other
+filters (credential status, cancel reason, audit outcome) come from `X-Total-Count` on a `limit=1`
+request per value. Nothing is counted in the browser.
+
+**Names.** The spec's shift shape gives `claimedBy` as an id. A name is better, so a small component
+shows the person's name once it is known (from the directory route in B14) and the id until then.
+Nothing waits for it.
+
+**States of every list.**
+
+| State | What shows |
+|---|---|
+| Loading (first load) | Three skeleton rows in the list's own columns. The bar is already usable |
+| Refreshing | The old rows stay, at 60% opacity, with `aria-busy`. No skeleton, no jump |
+| Empty | One bold line and one sentence that says what will appear here and when |
+| Empty because of a search or filter | "No open shifts match "icu"." and a "Clear search" button |
+| Failed to load | "These shifts did not load." then "The server answered: {message}" and "Try again". In the list, not in the banner: no action was taken |
+
+**States of every action.** Click: the old banner goes, the button turns busy. Answer 2xx: the success
+line in the banner, the row updates and is marked, the counts refresh. Answer 4xx or 5xx: the server's
+`error` in the banner, the list refreshes so the row shows the truth. No answer at all: "Could not
+reach the server. Check the list before trying again." Answer 401: go to `/` and show the server's
+"Not signed in" there.
+
+**Keyboard.** Tab order follows the page: top bar, section links, then each section's bar and rows. A
+"Skip to content" link is first. `/` focuses the search of the section in view. Cmd+K or Ctrl+K opens
+the quick jump. Escape closes the quick jump or the post form and returns focus to what opened it.
+
+### Sign in (`/`)
+
+One narrow column, 23rem wide, centered, starting a sixth of the way down the window.
+
+1. The wordmark, large.
+2. One line: "Agencies post nursing shifts. Nurses claim them."
+3. The form, headed "Sign in": the banner when there is one, Email, Password, the button.
+4. A foot line: "Nurses, agencies and the admin all sign in here. Times are 24-hour, local to the
+   facility."
+
+| Test ID | Element |
+|---|---|
+| `login-email-input` | `<input type="email" name="email" autocomplete="username">` |
+| `login-password-input` | `<input type="password" name="password" autocomplete="current-password">` |
+| `login-submit-button` | `<button type="submit">Sign in</button>` |
+| `notification-banner` | The strip between the heading and the Email field |
+
+- **The root always shows this form** (rule 32), even to someone signed in. There is no test ID for
+  signing out, so a check that changes user can only come back here and sign in again. When a session
+  exists, one line sits above the form: "Signed in as Maria Lopez. Go to your page." Submitting the
+  form replaces the session.
+- **Success:** go to `/nurse`, `/agency` or `/admin` by the `role` in the answer. No banner: the page
+  is the confirmation, and a leftover "Signed in" line must never be read as the result of a claim.
+- **Refused:** the server's line in the banner: "Invalid email or password", or "Too many failed
+  logins, try again later". The email stays, the password clears, focus goes to the password.
+- **Busy:** the button shows the ring. Enter in either field submits.
+- **Empty fields:** the browser's own "required" message. Nothing is sent.
+
+### Nurse (`/nurse`)
+
+Designed for a phone first. Page title: the nurse's name. Under it, the id and one line on where they
+stand: "Credential approved. It covers shifts dated through 2027-01-01." For James Cook: "Credential
+expired on 2026-06-01. Claims for later shifts are refused until an admin approves a new one." with a
+link to the Credential section. With no credential at all: "No approved credential yet. Upload one
+below." That line is information only. It never disables a claim button.
+
+| # | Section | Lists | Bar | Request |
+|---|---|---|---|---|
+| 1 | Open shifts | Every open shift from every agency, soonest first, 25 rows | Search (role, agency, shift id); sort by date, role or agency; count; paging | `GET /api/shifts?status=open&sort=date` |
+| 2 | My shifts | Shifts this nurse holds, latest first, 10 rows | Sort; count; paging | `GET /api/shifts?claimedBy={me}&sort=-date` |
+| 3 | Credential | The upload form, then this nurse's credentials, newest first, 10 rows | The form itself | `GET /api/credentials`, `POST /api/credentials` |
+| 4 | Timesheets | One line per shift this nurse filled up to today, latest first, 10 rows | Search; sort by date or hours; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
+
+| Test ID | Element |
+|---|---|
+| `shift-list-item` | Each row (`<li>`) of **Open shifts**. Not on "My shifts": the spec says "the open-shifts list" |
+| `shift-claim-button` | The "Claim" button in each open-shift row. Primary. Never disabled |
+| `shift-cancel-button` | The "Cancel shift" button in each "My shifts" row, next to its reason select |
+| `credential-upload-input` | `<input type="file" name="file">`, visible, in the Credential form |
+| `credential-expiry-date-input` | `<input type="date" name="expiresOn">`, next to it |
+| `timesheet-table` | The `<table>` in Timesheets |
+| `notification-banner` | The pinned strip under the top bar |
+
+- **A row of Open shifts** prints: weekday, date, start and end time (`+1` if it ends the next day),
+  length, role, agency name, shift id (a link to `/shifts/[id]`), and "Claim".
+- **Claim:** one click. Success: "Shift claimed". The row leaves Open shifts and appears, marked, in
+  My shifts. Refused: the server's words, for example "Credential expired, cannot claim shift",
+  "Shift is no longer open" or "Shift overlaps with a shift you already hold".
+- **Cancel:** one click, with the reason shown in the select (see "The cancel pair"). Success: "Shift
+  cancelled". The row leaves My shifts and returns to Open shifts.
+- **Credential form:** file, expiry date, "Upload credential". It also submits with Enter. There is no
+  test ID for the upload button in the spec, so nothing uploads by itself when the fields are filled.
+  Hint: "PDF, JPG or PNG, 4 MB at most." Success: "Credential uploaded", the form clears, the new row
+  shows `pending`. Refused: the server's words, for example "File must be a PDF, JPG or PNG under
+  4 MB".
+- **Credential list:** id, file name (a link that opens the nurse's own file) or "No file on record"
+  for a seed credential, expiry date (with an `expired` tag when the date has passed), the server's
+  status (`pending`, `approved`, `rejected`), and when it was uploaded.
+- **Empty states:** Open shifts: "No open shifts right now. New shifts appear here as agencies post
+  them." My shifts: "You hold no shifts. Claim one above and it shows here." Credentials: "No
+  credential on record. Upload your license above. An admin reviews it before you can claim."
+  Timesheets: "No hours yet. A shift you filled shows here from its date on."
+- **On a phone:** the top bar keeps the name and "Sign out". Shift rows restack to three lines with
+  "Claim" on the right, 44 px tall. In My shifts the reason and the cancel button go on their own
+  line. The upload form stacks. Sorting moves from the column headings to a select in the bar.
+
+### Agency (`/agency`)
+
+Designed for a desk, works on a phone. Page title: the agency's name. Under it, the id and when the
+lists were last updated.
+
+| # | Section | Lists | Bar | Request |
+|---|---|---|---|---|
+| 1 | Shifts | This agency's shifts, newest post first, 25 rows | Status filter with counts (all, open, filled); search (role, shift id); "N reopened by a cancel" when above zero (a link to section 2); count; paging; **Post a shift** | `GET /api/agencies/{id}/shifts?sort=-id`, `GET /api/agencies/{id}/shifts/counts` |
+| 2 | Cancellations | Each cancel of one of its shifts, newest first, 10 rows | Reason filter with counts (all, no-show, advance); search (nurse, shift id); count; paging | `GET /api/cancellations` |
+| 3 | Timesheets | One line per filled shift up to today, latest first, 10 rows | Search; sort; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
+
+| Test ID | Element |
+|---|---|
+| `agency-post-shift-button` | The primary "Post a shift" button, at the right end of the Shifts bar |
+| `agency-post-shift-submit-button` | The "Post shift" button inside the form that opens under the bar |
+| `shift-list-item` | Each row (`<li>`) of the Shifts list |
+| `shift-cancel-button` | The "Cancel shift" button on each filled row, next to its reason select |
+| `timesheet-table` | The `<table>` in Timesheets |
+| `notification-banner` | The pinned strip under the top bar |
+
+- **Post a shift:** the button opens the form in place, under the bar, on the same `surface`. It is
+  not a dialog. The button only ever opens: a second click leaves the form open. "Close" and Escape
+  close it. Fields: Role (free text, with RN, LPN and CNA suggested), Date (native picker), Start time
+  and End time (`HH:MM` text). A live line under them reads back the shift: "07:00 to 19:00 is
+  12 hours", or "19:00 to 07:00 ends the next day, 12 hours". Focus lands on Role.
+- **Submit:** success: "Shift posted", the form closes, the new shift is the first row, marked. Next
+  time the form opens, Role and the two times hold the last values and Date is empty, so a week of
+  the same shift is quick to post. Refused: the server's words in the banner, the form stays open with
+  what was typed.
+- **A row of Shifts** prints: weekday, date, times, length, role, status tag, the nurse's name or
+  "Nobody yet", shift id (a link). An open shift that a cancel reopened shows `open` and `cancelled`
+  (one `GET /api/cancellations?shiftId=` call for the open rows on the page). A filled row ends with
+  the cancel pair.
+- **Selection (F5):** a checkbox on each filled row. See "Selection" in section 5.
+- **Empty states:** Shifts: "No shifts posted yet. Post the first one. Nurses see it at once." with a
+  "Post a shift" button. Cancellations: "No cancellations yet. When a nurse cancels or does not show,
+  the shift opens again and the cancellation is listed here." Timesheets: "No hours yet. A filled
+  shift shows here from its date on."
+- **On a phone:** the bar wraps to three rows with "Post a shift" last. The form shows two fields per
+  row. Shift rows restack. The timesheet table scrolls sideways.
+
+### Admin (`/admin`)
+
+Designed for a desk. Page title: "All agencies". Under it, the id and when the lists were last
+updated.
+
+| # | Section | Lists | Bar | Request |
+|---|---|---|---|---|
+| 1 | Shifts | Every shift from every agency, latest date first, 25 rows | Status filter with counts (all, open, filled); search (agency, role, shift id); "N reopened by a cancel" when above zero (a link to section 3); count; paging | `GET /api/shifts?sort=-date`, `GET /api/shifts/counts` |
+| 2 | Credentials | Uploads to review. Opens on `pending`, newest first, 10 rows | Status filter with counts (pending, approved, rejected, all); search (nurse, file name); count; paging | `GET /api/credentials?status=pending` |
+| 3 | Cancellations | Every cancel, newest first, 10 rows | Reason filter with counts; search (nurse, shift id); count; paging | `GET /api/cancellations` |
+| 4 | Audit log | Every change and refused attempt, newest first, 10 rows | Outcome filter with counts (all, ok, denied); search (actor, action, target); count; paging; Export CSV | `GET /api/audit-log`, `GET /api/audit-log/export` |
+| 5 | Timesheets | One line per filled shift up to today, latest first, 10 rows | Search (nurse, agency, role, shift id); sort; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
+
+| Test ID | Element |
+|---|---|
+| `admin-dashboard-shift-table` | The `<table>` in Shifts |
+| `admin-shift-status-badge` | In each row's Status cell: one element that wraps the status tag and, when present, the `cancelled` tag |
+| `shift-cancel-button` | The "Cancel shift" button on each filled row, next to its reason select |
+| `audit-log-table` | The `<table>` in Audit log |
+| `timesheet-table` | The `<table>` in Timesheets |
+| `notification-banner` | The pinned strip under the top bar |
+
+- **The status badge** (`PENDING.md` item 3). Its text is the real status, `open` or `filled`. An open
+  shift that a cancel reopened also carries `cancelled` inside the same element, so the badge reads
+  "open cancelled". The marker goes away when a nurse claims the shift again. All lowercase, as the
+  spec writes them. The marked shifts come from one `GET /api/cancellations?shiftId=` call with the
+  open ids on the page. The filter has no "cancelled" tab because the list cannot be asked for those
+  shifts alone: the count links to the Cancellations section instead.
+- **A row of Shifts** prints: checkbox (filled rows), weekday, date, times, role, agency (a link to
+  `/agencies/[id]`), the badge, the nurse (a link to `/nurses/[id]`) or "Nobody yet", shift id (a
+  link), and the cancel pair on filled rows.
+- **Credentials:** nurse (name, with nurse id and credential id under it), file name (opens
+  `GET /api/credentials/{id}/file` in a new tab; "No file on record" for seed rows), expiry date,
+  uploaded at, status, then "Approve" and "Reject" on pending rows. One click each. Success:
+  "Credential approved" or "Credential rejected". Refused: the server's words, for example
+  "Credential was already reviewed". **There is no bulk approve.** Approving means someone looked at
+  the document, one at a time.
+- **Audit log:** time (the viewer's zone, named in the section's hint; the exact instant in the
+  cell's `<time datetime>`), actor (name, or "Not signed in" for a failed sign-in with no account),
+  action, outcome tag (`ok`, `denied`), target (a link when it is a shift), detail (the JSON as sent,
+  one line, cut with an ellipsis, the full text in `title`).
+- **Export CSV** is a link to the export route with the list's current search, filter and sort. The
+  section's hint says it: "The file holds every matching line, not only this page."
+- **Empty states:** Shifts: "No shifts yet. They appear here as agencies post them." Credentials on
+  `pending`: "Nothing to review. A new upload from a nurse shows here." Audit log: "Nothing logged
+  yet." Timesheets and Cancellations: as on the agency page.
+- **On a phone:** every table scrolls sideways inside its own box. The page itself never scrolls
+  sideways. This screen is for a desk, and it stays usable, not comfortable, on a phone.
+
+### Record pages (task F5)
+
+Same top bar and banner. A back link to the role page, then the record's title.
+
+**Shift (`/shifts/[id]`), any role.** Title: the shift id in the mono cut, with its status badge (the
+same element and test ID as the admin table). One line under it: "LPN at Sunrise Health Staffing."
+
+1. A pinned bar with the action this viewer can take: "Claim" for a nurse on an open shift
+   (`shift-claim-button`), the cancel pair for the nurse who holds it, its agency or the admin
+   (`shift-cancel-button`). When there is none, a plain sentence: "Nobody holds this shift." The
+   admin also gets a link to the audit log searched for this id.
+2. Shift: a two-column list of facts. Date, time and length, role, agency, status, held by.
+3. Cancellations: each cancel of this shift, newest first (`GET /api/cancellations?shiftId={id}`),
+   scoped by the server to what the viewer may see.
+
+An unknown id shows the server's "Shift not found" and the back link.
+
+**Nurse (`/nurses/[id]`), admin only.** Title: the nurse's name, id, and the same credential line as
+on the nurse's own page. Sections, built from the nurse page's own components: Credentials (with
+approve and reject), Shifts held (`claimedBy`), Timesheets (`nurseId`).
+
+**Agency (`/agencies/[id]`), admin only.** Title: the agency's name and id. Sections, built from the
+agency page's components without the post form: Shifts with counts, Timesheets (`agencyId`).
+
+A credential, a cancellation, a timesheet line and an audit row have no page of their own. A
+credential lives on its nurse's page. A cancellation and a timesheet line live on their shift's page.
+An audit row is reached by the audit log's URL with its search.
+
+## 8. How the frontend tasks use this
+
+| Task | Takes from this file |
+|---|---|
+| **F1** App shell and sign-in | The tokens (below), both fonts, the base components of section 5 (lift the CSS from `design/mockups/states.html`), the top bar, the banner and its rules, "States of every action", the Sign in screen, the addresses table and its redirects. Also the shared list pieces every later task needs: the pinned bar, status filter, search, count and paging, URL state, the 15-second refresh, and the five list states |
+| **F2** Nurse page | The Nurse screen: four sections, seven test IDs, the cancel pair, the phone layout |
+| **F3** Agency page | The Agency screen: three sections, six test IDs, the post form, the `cancelled` marker |
+| **F4** Admin page | The Admin screen: five sections, six test IDs, the badge. Cancellations is a section here too (it was not in the task before) |
+| **F5** All-day tools | The three record pages, the quick jump, selection and "Cancel N shifts", names from the directory. No bulk approve |
+| **F6** End-to-end tests | The test ID tables above are the checklist. Assert the banner's text exactly, and that `/` shows the form while signed in |
+| **F7** Accessibility, phone, volume | PRODUCT.md "Accessibility & Inclusion"; the 720 px breakpoint; the paging mockup in the state sheet; both themes |
+
+**B14: yes, build it.** Two routes, both outside the spec, so both need the owner's OK and a
+`/spec-check`:
+
+1. `GET /api/shifts/:id`: one shift in the spec's shift shape, 404 `Shift not found`. Open to the same
+   roles as `GET /api/shifts`. The shift record page cannot load in a new tab without it.
+2. `GET /api/directory?ids=nurse-1,agency-a` and `?q=mar&role=nurse`: `{ people: [{ id, name, role }] }`,
+   paged like our other lists. It turns the `claimedBy`, `previousNurseId` and `cancelledBy` ids into
+   names (one call per page of rows, as the cancellations route already does with shift ids), and it
+   is what the quick jump searches for people. The nurse and agency record pages take their title
+   from it. Suggested scope: the admin sees everyone; an agency sees itself and the nurses who hold or
+   held its shifts; a nurse sees themself and the agencies.
+
+F2, F3 and F4 do not wait for B14: they show the id where a name will go. F5 needs it.
+
+**B15 (new, optional): a date window.** `from` and `to` (`YYYY-MM-DD`) on the two shift lists and on
+timesheets and its export. It is what "today", "this week" and "this pay period" need. With it, the
+shift and timesheet bars get a date range control, off by default (see "Mine and today"). Without it
+the screens are complete, only less sharp. Outside the spec: needs the owner's OK.
+
+**Tokens for `src/app/globals.css`** (Tailwind v4). The names map one to one onto utilities:
+`bg-paper`, `text-ink-muted`, `border-rule`, `bg-marker text-on-marker`, `rounded-control`,
+`text-label`, `font-mono`.
+
+```css
+@import "tailwindcss";
+
+:root {
+  --paper: oklch(0.985 0.004 100);
+  --surface: oklch(0.962 0.007 100);
+  --sunken: oklch(0.935 0.009 100);
+  --rule: oklch(0.885 0.01 100);
+  --rule-strong: oklch(0.6 0.015 100);
+  --ink: oklch(0.215 0.012 100);
+  --ink-hover: oklch(0.33 0.012 100);
+  --ink-muted: oklch(0.46 0.014 100);
+  --marker: oklch(0.925 0.155 103);
+  --on-marker: oklch(0.215 0.012 100);
+  --ok: oklch(0.44 0.11 150);
+  --ok-tint: oklch(0.955 0.035 150);
+  --bad: oklch(0.47 0.17 27);
+  --bad-tint: oklch(0.955 0.022 27);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: oklch(0.175 0.006 100);
+    --surface: oklch(0.215 0.008 100);
+    --sunken: oklch(0.255 0.01 100);
+    --rule: oklch(0.31 0.01 100);
+    --rule-strong: oklch(0.56 0.012 100);
+    --ink: oklch(0.94 0.006 100);
+    --ink-hover: oklch(0.85 0.006 100);
+    --ink-muted: oklch(0.72 0.01 100);
+    --marker: oklch(0.37 0.075 103);
+    --on-marker: oklch(0.91 0.14 103);
+    --ok: oklch(0.8 0.12 150);
+    --ok-tint: oklch(0.28 0.05 150);
+    --bad: oklch(0.8 0.11 27);
+    --bad-tint: oklch(0.29 0.06 27);
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-ink: var(--ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-ink-muted: var(--ink-muted);
+  --color-marker: var(--marker);
+  --color-on-marker: var(--on-marker);
+  --color-ok: var(--ok);
+  --color-ok-tint: var(--ok-tint);
+  --color-bad: var(--bad);
+  --color-bad-tint: var(--bad-tint);
+  /* The wordmark's patch keeps the light marker in both themes. */
+  --color-brand-marker: oklch(0.925 0.155 103);
+  --color-brand-ink: oklch(0.215 0.012 100);
+
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-atkinson-mono), ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-label: 0.8125rem;
+  --text-data: 0.9375rem;
+  --text-heading: 1.125rem;
+  --text-title: 1.5rem;
+
+  --radius-tag: 3px;
+  --radius-control: 6px;
+  --radius-overlay: 10px;
+
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --shadow-overlay: 0 16px 40px -12px oklch(0.2 0.02 100 / 0.35);
+}
+```
+
+In `src/app/layout.tsx`, load `Atkinson_Hyperlegible_Next` (weights 400, 600, 700) as
+`--font-atkinson` and `Atkinson_Hyperlegible_Mono` (400, 600) as `--font-atkinson-mono` from
+`next/font/google`, in place of Geist. The mockups use `light-dark()` for the same values, to stay in
+one file each; the app uses the media query above, which older Safari also reads.

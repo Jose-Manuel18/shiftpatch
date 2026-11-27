@@ -1,0 +1,350 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-27T00:26:27.122Z",
+  "title": "Design System: ShiftPatch",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Roster Paper",
+        "canonical": "oklch(0.985 0.004 100)",
+        "tonalRamp": [
+          "oklch(0.15 0.004 100)",
+          "oklch(0.27 0.008 100)",
+          "oklch(0.39 0.008 100)",
+          "oklch(0.51 0.008 100)",
+          "oklch(0.63 0.008 100)",
+          "oklch(0.75 0.008 100)",
+          "oklch(0.87 0.004 100)",
+          "oklch(0.95 0.004 100)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Clipboard",
+        "canonical": "oklch(0.962 0.007 100)",
+        "tonalRamp": [
+          "oklch(0.15 0.004 100)",
+          "oklch(0.27 0.008 100)",
+          "oklch(0.39 0.008 100)",
+          "oklch(0.51 0.008 100)",
+          "oklch(0.63 0.008 100)",
+          "oklch(0.75 0.008 100)",
+          "oklch(0.87 0.004 100)",
+          "oklch(0.95 0.004 100)"
+        ]
+      },
+      "sunken": {
+        "role": "neutral",
+        "displayName": "Pressed Paper",
+        "canonical": "oklch(0.935 0.009 100)",
+        "tonalRamp": [
+          "oklch(0.15 0.004 100)",
+          "oklch(0.27 0.009 100)",
+          "oklch(0.39 0.009 100)",
+          "oklch(0.51 0.009 100)",
+          "oklch(0.63 0.009 100)",
+          "oklch(0.75 0.009 100)",
+          "oklch(0.87 0.004 100)",
+          "oklch(0.95 0.004 100)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(0.885 0.01 100)",
+        "tonalRamp": [
+          "oklch(0.15 0.005 100)",
+          "oklch(0.27 0.010 100)",
+          "oklch(0.39 0.010 100)",
+          "oklch(0.51 0.010 100)",
+          "oklch(0.63 0.010 100)",
+          "oklch(0.75 0.010 100)",
+          "oklch(0.87 0.005 100)",
+          "oklch(0.95 0.005 100)"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Field Edge",
+        "canonical": "oklch(0.6 0.015 100)",
+        "tonalRamp": [
+          "oklch(0.15 0.007 100)",
+          "oklch(0.27 0.015 100)",
+          "oklch(0.39 0.015 100)",
+          "oklch(0.51 0.015 100)",
+          "oklch(0.63 0.015 100)",
+          "oklch(0.75 0.015 100)",
+          "oklch(0.87 0.007 100)",
+          "oklch(0.95 0.007 100)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(0.215 0.012 100)",
+        "tonalRamp": [
+          "oklch(0.15 0.006 100)",
+          "oklch(0.27 0.012 100)",
+          "oklch(0.39 0.012 100)",
+          "oklch(0.51 0.012 100)",
+          "oklch(0.63 0.012 100)",
+          "oklch(0.75 0.012 100)",
+          "oklch(0.87 0.006 100)",
+          "oklch(0.95 0.006 100)"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Faded Ink",
+        "canonical": "oklch(0.46 0.014 100)",
+        "tonalRamp": [
+          "oklch(0.15 0.007 100)",
+          "oklch(0.27 0.014 100)",
+          "oklch(0.39 0.014 100)",
+          "oklch(0.51 0.014 100)",
+          "oklch(0.63 0.014 100)",
+          "oklch(0.75 0.014 100)",
+          "oklch(0.87 0.007 100)",
+          "oklch(0.95 0.007 100)"
+        ]
+      },
+      "marker": {
+        "role": "primary",
+        "displayName": "Marker Yellow",
+        "canonical": "oklch(0.925 0.155 103)",
+        "tonalRamp": [
+          "oklch(0.15 0.077 103)",
+          "oklch(0.27 0.155 103)",
+          "oklch(0.39 0.155 103)",
+          "oklch(0.51 0.155 103)",
+          "oklch(0.63 0.155 103)",
+          "oklch(0.75 0.155 103)",
+          "oklch(0.87 0.077 103)",
+          "oklch(0.95 0.077 103)"
+        ]
+      },
+      "ok": {
+        "role": "secondary",
+        "displayName": "Signed Green",
+        "canonical": "oklch(0.44 0.11 150)",
+        "tonalRamp": [
+          "oklch(0.15 0.055 150)",
+          "oklch(0.27 0.110 150)",
+          "oklch(0.39 0.110 150)",
+          "oklch(0.51 0.110 150)",
+          "oklch(0.63 0.110 150)",
+          "oklch(0.75 0.110 150)",
+          "oklch(0.87 0.055 150)",
+          "oklch(0.95 0.055 150)"
+        ]
+      },
+      "bad": {
+        "role": "secondary",
+        "displayName": "Refusal Red",
+        "canonical": "oklch(0.47 0.17 27)",
+        "tonalRamp": [
+          "oklch(0.15 0.085 27)",
+          "oklch(0.27 0.170 27)",
+          "oklch(0.39 0.170 27)",
+          "oklch(0.51 0.170 27)",
+          "oklch(0.63 0.170 27)",
+          "oklch(0.75 0.170 27)",
+          "oklch(0.87 0.085 27)",
+          "oklch(0.95 0.085 27)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The wordmark on the sign-in page only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The page title, one per page."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "A section heading."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Sentences, form fields and the banner."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Names and words inside lists and tables; buttons."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, column headings and hints."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Ids, dates, times, hours, counts and status tags."
+      }
+    },
+    "shadows": [
+      {
+        "name": "overlay",
+        "value": "0 16px 40px -12px oklch(0.2 0.02 100 / 0.35)",
+        "purpose": "The quick jump (Cmd+K) only. The one shadow in the product."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.25, 1, 0.5, 1)",
+        "purpose": "Every state transition."
+      },
+      {
+        "name": "duration-state",
+        "value": "120ms",
+        "purpose": "Hover and press background changes."
+      },
+      {
+        "name": "duration-mark",
+        "value": "1200ms",
+        "purpose": "The marker tint on a row that just changed, fading to plain."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "desk",
+        "value": "720px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action of a section: Claim, Post a shift, Sign in. Never disabled.",
+      "html": "<button class=\"ds-btn-primary\">Claim</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 6px; font-family: \"Atkinson Hyperlegible Next\", ui-sans-serif, system-ui, sans-serif; font-size: 0.9375rem; font-weight: 600; line-height: 1; cursor: pointer; transition: background-color 120ms cubic-bezier(0.25, 1, 0.5, 1); border: 1px solid oklch(0.215 0.012 100); background: oklch(0.215 0.012 100); color: oklch(0.985 0.004 100); } .ds-btn-primary:hover { background: oklch(0.33 0.012 100); border-color: oklch(0.33 0.012 100); } .ds-btn-primary:focus-visible { outline: 2px solid oklch(0.215 0.012 100); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Approve, Export CSV, Try again, paging arrows.",
+      "html": "<button class=\"ds-btn\">Approve</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 6px; font-family: \"Atkinson Hyperlegible Next\", ui-sans-serif, system-ui, sans-serif; font-size: 0.9375rem; font-weight: 600; line-height: 1; cursor: pointer; transition: background-color 120ms cubic-bezier(0.25, 1, 0.5, 1); border: 1px solid oklch(0.6 0.015 100); background: oklch(0.985 0.004 100); color: oklch(0.215 0.012 100); } .ds-btn:hover { background: oklch(0.935 0.009 100); } .ds-btn:focus-visible { outline: 2px solid oklch(0.215 0.012 100); outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Cancel shift and Reject. One click, no confirm dialog.",
+      "html": "<button class=\"ds-btn-danger\">Cancel shift</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 6px; font-family: \"Atkinson Hyperlegible Next\", ui-sans-serif, system-ui, sans-serif; font-size: 0.9375rem; font-weight: 600; line-height: 1; cursor: pointer; transition: background-color 120ms cubic-bezier(0.25, 1, 0.5, 1); border: 1px solid oklch(0.6 0.015 100); background: oklch(0.985 0.004 100); color: oklch(0.47 0.17 27); } .ds-btn-danger:hover { background: oklch(0.955 0.022 27); } .ds-btn-danger:focus-visible { outline: 2px solid oklch(0.215 0.012 100); outline-offset: 2px; }"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Label always above. 16px text so a phone does not zoom.",
+      "html": "<label class=\"ds-field\"><span>Role</span><input class=\"ds-input\" value=\"RN\"></label>",
+      "css": ".ds-field { display: grid; gap: 4px; font-family: \"Atkinson Hyperlegible Next\", system-ui, sans-serif; font-size: 0.8125rem; font-weight: 600; color: oklch(0.215 0.012 100); } .ds-input { height: 36px; padding: 0 10px; border: 1px solid oklch(0.6 0.015 100); border-radius: 6px; background: oklch(0.985 0.004 100); color: inherit; font: 400 1rem \"Atkinson Hyperlegible Next\", system-ui, sans-serif; } .ds-input:focus-visible { outline: 2px solid oklch(0.215 0.012 100); outline-offset: 0; border-color: oklch(0.215 0.012 100); }"
+    },
+    {
+      "name": "Status tags",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "The server's own word, lowercase. Only open gets the marker.",
+      "html": "<span class=\"ds-tag ds-tag-open\">open</span> <span class=\"ds-tag\">filled</span> <span class=\"ds-tag ds-tag-bad\">cancelled</span> <span class=\"ds-tag ds-tag-ok\">approved</span>",
+      "css": ".ds-tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-family: \"Atkinson Hyperlegible Mono\", ui-monospace, monospace; font-size: 0.8125rem; font-weight: 600; line-height: 1.45; background: oklch(0.935 0.009 100); color: oklch(0.46 0.014 100); } .ds-tag-open { background: oklch(0.925 0.155 103); color: oklch(0.215 0.012 100); } .ds-tag-bad { background: oklch(0.955 0.022 27); color: oklch(0.47 0.17 27); } .ds-tag-ok { background: oklch(0.955 0.035 150); color: oklch(0.44 0.11 150); }"
+    },
+    {
+      "name": "Banner",
+      "kind": "custom",
+      "refersTo": "banner-ok",
+      "description": "The result of the last action. Pinned, plain, no close button. Its only text is the message.",
+      "html": "<div class=\"ds-banner\" role=\"status\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m3 8.5 3.2 3.2L13 4.8\"/></svg><span>Shift claimed</span></div>",
+      "css": ".ds-banner { display: flex; align-items: center; gap: 10px; padding: 10px 24px; background: oklch(0.955 0.035 150); color: oklch(0.215 0.012 100); font: 600 1rem/1.5 \"Atkinson Hyperlegible Next\", system-ui, sans-serif; } .ds-banner svg { color: oklch(0.44 0.11 150); }"
+    },
+    {
+      "name": "Status filter",
+      "kind": "nav",
+      "refersTo": "filter-current",
+      "description": "Links in a pinned bar, each a word and its server-side count.",
+      "html": "<nav class=\"ds-filters\"><a href=\"#\" aria-current=\"true\">all <span>3</span></a><a href=\"#\">open <span>2</span></a><a href=\"#\">filled <span>1</span></a></nav>",
+      "css": ".ds-filters { display: inline-flex; gap: 2px; padding: 8px 12px; background: oklch(0.962 0.007 100); } .ds-filters a { display: inline-flex; align-items: baseline; gap: 6px; height: 36px; padding: 0 10px; line-height: 36px; border-radius: 6px; font-family: \"Atkinson Hyperlegible Next\", ui-sans-serif, system-ui, sans-serif; font-size: 0.9375rem; font-weight: 600; line-height: 1; line-height: 36px; color: oklch(0.215 0.012 100); text-decoration: none; } .ds-filters a span { font-family: \"Atkinson Hyperlegible Mono\", ui-monospace, monospace; font-size: 0.8125rem; font-weight: 400; color: oklch(0.46 0.014 100); } .ds-filters a:hover { background: oklch(0.935 0.009 100); } .ds-filters a[aria-current=\"true\"] { background: oklch(0.215 0.012 100); color: oklch(0.985 0.004 100); } .ds-filters a[aria-current=\"true\"] span { color: inherit; opacity: 0.8; } .ds-filters a:focus-visible { outline: 2px solid oklch(0.215 0.012 100); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Duty Roster",
+    "overview": "Every ward has one: a printed sheet on the wall with dates down the side, times in 24-hour figures,\nnames in the boxes, and a highlighter stroke over the gap nobody has filled yet. ShiftPatch is that\nsheet. Paper, ink, hairlines, tabular figures, and one marker. The marker goes on the open shift,\nbecause that is the thing that needs someone. Nothing else on the page is colored to be pretty.\n\nThe scene that decides the theme: a coordinator at a desk under office light at three in the\nafternoon, phone on the shoulder, reading down a column of tomorrow's shifts; and a nurse in a bright\nbreak room with a phone in one hand. Both are in daylight, reading. So the product is **light first**:\nink on paper. A nurse on a dim ward at 03:00 gets the dark theme from the phone's own setting. There\nis no theme switch.\n\nThis system rejects, by name, what PRODUCT.md rejects: the healthcare stock look, the SaaS dashboard\ntemplate, the gig-app hustle, AI-made card decoration and the cautious interface.\n\nReferences: a printed railway timetable (dense, aligned, no boxes), a ward's duty roster with\nhighlighter marks, and Linear's lists (row density, keyboard reach, no ornament).",
+    "keyCharacteristics": [
+      "Flat. No cards, no shadows, no gradients. Hairlines and space do the grouping.",
+      "One accent, the marker yellow, used on open shifts and almost nowhere else.",
+      "Data is printed as the server sends it: `shift-2`, `2026-10-03`, `07:00`, `open`.",
+      "Every list has its own pinned bar above it with search, filters, count and paging.",
+      "One long page per role. Nothing hidden behind a tab or a menu.",
+      "Legibility over style: a typeface made for it, 24-hour figures in a fixed-width face."
+    ],
+    "rules": [
+      {
+        "name": "The One Marker Rule",
+        "body": "Marker yellow means \"this needs someone\". It goes on open shifts and on a row that just changed. It is never a button color, a heading color, a border or a decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Word First Rule",
+        "body": "No status is shown by color alone. Every tag is a word, and the word is the server's own.",
+        "section": "colors"
+      },
+      {
+        "name": "The Neutral Open Rule",
+        "body": "An open shift is good news to a nurse and a problem to an agency. So `open` is never green or red. It is the marker: \"look here\", with no judgment.",
+        "section": "colors"
+      },
+      {
+        "name": "The Timetable Rule",
+        "body": "Anything a person would read off a timetable is set in the mono cut: every date, time, id, count and status. Anything they would say out loud is set in the sans: names, roles, sentences.",
+        "section": "typography"
+      },
+      {
+        "name": "The Twenty-Four Hour Rule",
+        "body": "Times are typed and shown as `HH:MM`. Never use `<input type=\"time\">`: the browser shows it as AM and PM in some regions. A time field is a text input with `inputmode=\"numeric\"` and a pattern. A shift that ends the next day shows a small `+1` after its end time.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Sheet Rule",
+        "body": "If something is not floating above the page, it has no shadow. Bars, panels, tags, buttons, banners and rows are all flat. If a second shadow appears anywhere, it is a mistake.",
+        "section": "elevation"
+      },
+      {
+        "name": "The No Card Rule",
+        "body": "There are no cards. A section is a heading, a bar and a list, separated from the next one by space. Nothing is wrapped in a rounded box, so there is nothing to put a stripe on.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do print the server's values as they come: `shift-2`, `2026-10-03`, `07:00`, `open`, and every error message word for word.",
+      "Do put `data-testid` on the element that does the thing: the `<input>`, the `<button>`, the `<table>`, the row.",
+      "Do keep every button enabled. Show `aria-busy` while it works and let the server refuse.",
+      "Do put search, filters, count, paging and the main button in the pinned bar above the list.",
+      "Do say \"Showing X of N\" on every list, with N from `X-Total-Count`.",
+      "Do keep each list's search, filter, sort and page in the URL.",
+      "Do give every control a visible 2 px ink focus ring and a 44 px target on a phone.",
+      "Do use the marker for open shifts only."
+    ],
+    "donts": [
+      "Don't build the healthcare stock look: white and teal or hospital blue, stethoscope and heart icons, smiling stock photos, soft pastel \"care\" gradients.",
+      "Don't build the SaaS dashboard template: hero-metric cards with one big number each, identical icon card grids, purple gradients, glass panels, a sidebar full of sections nobody opens.",
+      "Don't build the gig-app hustle: confetti on a claim, streaks, countdown timers, \"3 nurses are looking at this shift\".",
+      "Don't add AI-made card decoration: colored side or top stripes (`border-left` or `border-top` wider than 1 px as an accent), stacked or double-edge cards, a pinned bar drawn as its own bordered, rounded card.",
+      "Don't build the cautious interface: disabled buttons that guess what the server would say, \"are you sure?\" dialogs before an action, friendly rewrites of error messages.",
+      "Don't hide a section behind a tab, an accordion or a menu. Every test ID on a role's page is in the page from the first paint.",
+      "Don't use `<input type=\"time\">`, `text-transform`, or a 12-hour clock.",
+      "Don't put a button, a filter or a pager under a list that can grow.",
+      "Don't load a whole list into the browser to filter, sort or count it there.",
+      "Don't use a dropdown that lists every nurse, agency or shift. Use a search field that asks the server.",
+      "Don't add a second accent color, a gradient, gradient text, a blur or a second shadow.",
+      "Don't use the name or assets of the company running the trial."
+    ]
+  }
+}
