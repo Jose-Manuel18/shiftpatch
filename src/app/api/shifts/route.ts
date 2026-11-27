@@ -3,6 +3,7 @@ import { db } from "@/db/client";
 import { shifts } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
+import { withDateWindow } from "@/lib/date-window";
 import {
   HttpError,
   json,
@@ -17,7 +18,7 @@ import {
 } from "@/lib/http";
 import { findShift, listShifts, SHIFT_SORT_FIELDS } from "@/lib/shifts";
 
-const Query = z.object({
+const Query = withDateWindow({
   status: z.enum(["open", "filled"]).optional(),
   claimedBy: z.string().max(64).optional(),
   ...searchQuery,

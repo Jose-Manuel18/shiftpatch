@@ -190,7 +190,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   agency_id)`, so each visibility check is one index probe. `/spec-check`: all three items NOT IN SPEC. The volume
   test checks both routes, with 10,000 more nurses added for the directory.
   Depends on: F0.
-- [ ] **B15. Date window on lists.** Approved by the owner 2026-11-26. `from` and `to` (`YYYY-MM-DD`,
+- [x] **B15. Date window on lists.** Approved by the owner 2026-11-26. `from` and `to` (`YYYY-MM-DD`,
   both inclusive, each optional) on the two shift lists, the two shift counts routes (owner,
   2026-11-27, so the status filter's numbers match a dated list), timesheets and the timesheet export, so a
   list can show "today", "this week" or a month. With neither parameter the answers are exactly as
@@ -198,6 +198,10 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   must see them. The screens use it through the "Dates" select (`docs/DESIGN.md` section 7, "The date
   window"). Outside the spec: needs a `/spec-check`.
   Depends on: F0.
+  Done 2026-11-27: `from` and `to` (`YYYY-MM-DD`, inclusive, on the start date, either alone) on both shift
+  lists, timesheets, the timesheet export and both shift counts routes, so a screen's counts match its list; a
+  bad date or `from` after `to` is a 400; no parameters answer as before. `/spec-check`: all NOT IN SPEC.
+  See README "Date window".
 - [ ] **F6. End-to-end tests.** A browser test (Playwright) that drives the 15 test IDs through the
   spec's flows: each role logs in, a claim succeeds, the expired credential shows its error in the
   banner, an agency posts a shift, a cancel reopens a shift. It runs on a local app with its own

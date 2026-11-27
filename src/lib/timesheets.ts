@@ -5,13 +5,14 @@ import { shifts, users } from "@/db/schema";
 import { today } from "./credentials";
 import { z } from "zod";
 import type { SessionUser } from "./auth";
+import { inWindow, withDateWindow, type DateWindow } from "./date-window";
 import { orderFor, pageQuery, searchQuery, sortQuery, type Sort } from "./http";
 import { search } from "./search";
 
 export const TIMESHEET_SORT_FIELDS = ["date", "hours", "nurseName", "agencyName"] as const;
 
-/** The query string of the timesheet list and of its CSV export, so both read the same filters, `q` and `sort`. */
-export const timesheetQuery = z.object({
+/** The query string of the timesheet list and of its CSV export, so both read the same filters, `q`, `sort` and date window. */
+export const timesheetQuery = withDateWindow({
   ...pageQuery,
   ...searchQuery,
   ...sortQuery(TIMESHEET_SORT_FIELDS),
@@ -33,7 +34,7 @@ export const timesheetScope = (user: SessionUser, query: Pick<z.infer<typeof tim
       ? { agencyId: user.id }
       : { nurseId: query.nurseId, agencyId: query.agencyId };
 
-type TimesheetFilter = {
+type TimesheetFilter = DateWindow & {
   /** Scope: only this nurse's shifts. */
   nurseId?: string;
   /** Scope: only this agency's shifts. */
@@ -48,11 +49,11 @@ type TimesheetFilter = {
 };
 
 /**
- * One row per filled shift dated today or earlier (AGENTS.md rule 45). The one place that filters,
+ * One row per filled shift dated today or earlier (AGENTS.md rule 45); a date window narrows inside that, never past it. The one place that filters,
  * searches, sorts and scopes timesheets (the list and the CSV export). Date, then start time, by default.
  */
 export async function listTimesheets(filter: TimesheetFilter = {}) {
-  const conditions: (SQL | undefined)[] = [eq(shifts.status, "filled"), lte(shifts.date, today())];
+  const conditions: (SQL | undefined)[] = [eq(shifts.status, "filled"), lte(shifts.date, today()), inWindow(shifts.date, filter)];
   if (filter.nurseId) conditions.push(eq(shifts.claimedBy, filter.nurseId));
   if (filter.agencyId) conditions.push(eq(shifts.agencyId, filter.agencyId));
   conditions.push(

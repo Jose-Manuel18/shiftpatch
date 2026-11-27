@@ -7,6 +7,8 @@ export const GET = route(async (request: Request) => {
   const query = readQuery(request, timesheetQuery);
   const { timesheets, total } = await listTimesheets({
     ...timesheetScope(user, query),
+    from: query.from,
+    to: query.to,
     q: query.q,
     sort: query.sort,
     limit: query.limit ?? 50,

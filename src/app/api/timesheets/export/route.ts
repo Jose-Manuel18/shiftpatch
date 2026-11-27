@@ -9,9 +9,9 @@ const COLUMNS = ["shiftId", "date", "startTime", "endTime", "hours", "role", "nu
 export const GET = route(async (request: Request) => {
   const user = await requireUser(request);
   // `limit` and `offset` are read by the shared query but ignored: an export is every matching row.
-  const { q, sort, nurseId, agencyId } = readQuery(request, timesheetQuery);
-  const query = { q, sort, nurseId, agencyId };
-  const filter = { ...timesheetScope(user, query), q, sort };
+  const { q, sort, nurseId, agencyId, from, to } = readQuery(request, timesheetQuery);
+  const query = { q, sort, nurseId, agencyId, from, to };
+  const filter = { ...timesheetScope(user, query), q, sort, from, to };
 
   const first = await listTimesheets({ ...filter, limit: CSV_BATCH_SIZE });
   return csvResponse({
