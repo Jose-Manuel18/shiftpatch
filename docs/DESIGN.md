@@ -234,13 +234,14 @@ highlighter marks, and Linear's lists (row density, keyboard reach, no ornament)
   its list. Tight inside a group, wide between groups. Never the same gap everywhere.
 - **Rows.** A list row is 52 px tall on a desk. On a phone a shift row restacks to two or three lines
   and every control is 44 px tall.
-- **The pinned stack.** The banner pins to the top of the window. Each section's bar pins right under
-  it while that section is on screen. The top bar scrolls away: it only holds the theme choice, the
+- **The pinned stack.** The banner pins to the top of the window. The section links pin right under it
+  (on a page with several sections, see "Navigation"). Each section's bar pins under those while that
+  section is on screen. The top bar scrolls away: it only holds the theme choice, the
   name and sign out.
 - **Breakpoint.** One: 720 px. Under it, shift lists restack, bars wrap, the quick-jump button hides
   (the shortcut still works), the top bar becomes two lines (the wordmark and the theme choice, then
   the name and "Sign out"), and wide tables scroll sideways inside their own box.
-- **Stacking order:** section bar 20, banner 30, quick jump 40.
+- **Stacking order:** section bar 20, section links 25, banner 30, quick jump 40.
 
 ### Motion
 
@@ -460,8 +461,12 @@ One small group of three, on every page: **System**, **Light**, **Dark**, in tha
 - **Top bar:** the wordmark (links to `/`), the quick-jump button, the theme choice, the signed-in name
   with the role as a tag, and "Sign out". One hairline under it. It is not pinned. Under 720 px it is
   two lines: the wordmark and the theme choice, then the name and "Sign out".
-- **Section links:** a row of plain underlined links under the page title that scroll to each section
-  of the same page. They are a table of contents, not a menu: every section is already on the page.
+- **Section links:** a bar of links under the page head that scroll to each section of the same page. It is a table
+  of contents, not a menu or tabs: every section is already on the page, so nothing hides behind a link and the test
+  IDs are always there (owner, 2026-11-27, after weighing tabs against the automated checks). The bar pins under the
+  banner (a plain `surface` strip, no border, no rounding), and each section's own bar pins under it. The section being
+  read is marked like the current filter (`aria-current="location"`, ink fill). A link that was just pressed stays
+  marked even when the page is too short to scroll to its section. On a phone it stays one row, links 44 px tall.
 - **Back link:** on a record page, an arrow and the name of the role page.
 - **Quick jump (Cmd+K, Ctrl+K):** the one overlay. A search field over a short list grouped as People,
   Shifts and On this page. Arrow keys move, Enter opens, Escape closes and returns focus. It is a

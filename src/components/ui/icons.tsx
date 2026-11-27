@@ -41,3 +41,8 @@ export const SortIcon = () => (
     <path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7" />
   </Icon>
 );
+export const DownloadIcon = () => (
+  <Icon>
+    <path d="M8 2.5v8M4.75 7.5 8 10.75l3.25-3.25M3 13.25h10" />
+  </Icon>
+);
