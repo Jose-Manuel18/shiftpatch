@@ -47,9 +47,9 @@ sign-in does not work.
   Depends on: nothing.
 - [ ] **I4. PostHog (stretch).** Privacy-safe setup only: no session replay, no names, emails or
   document data in events.
-  Depends on: F1.
+  Depends on: F7.
 - [ ] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
-  Depends on: F1. Also I4, if PostHog is built.
+  Depends on: F7. Also I4, if PostHog is built.
 - [x] **I6. Production build in CI.** Done 2026-11-26: a `build` job runs `pnpm build` on every pull
   request. B4 passed CI but failed on Vercel: two files imported each other, and only the production
   build loads them in the order that crashes. This job catches that before Vercel does.
@@ -116,7 +116,7 @@ sign-in does not work.
   Depends on: D1 (only if the decision is "cookie").
 - [ ] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
   the seed addresses (`example.com`, `.example`).
-  Depends on: F1.
+  Depends on: F7.
 - [x] **B9. Apply the recruiter's answers.** Done 2026-11-26: the recruiter answered "up to your
   judgment" for all three `PENDING.md` items, so each fallback is now the decision. Rule 29 stays.
   `GET /api/cancellations?shiftId=` takes a comma list of up to 100 ids, for the admin badge marker.
@@ -132,11 +132,53 @@ sign-in does not work.
   the trial (rule 18), so the escalation stands as the answer and the follow-up stays in it.
   Depends on: nothing.
 
-## Frontend (owner's thread)
+## Frontend
 
-- [ ] **F1. The screens.** All 15 test IDs exactly as named, following `AGENTS.md` rule 32. Routes
-  and parameters are in `README.md`.
-  Depends on: D1, B1, B2. Also B7, if D1 is "cookie".
+The design lead is a Fable agent using the `impeccable` skill: it decides the look, layout and copy
+(F0), and the screens follow its `docs/DESIGN.md`. Every screen keeps the 15 test IDs exactly as named,
+follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search, filters and paging,
+"showing X of N", filters in the URL). Routes and parameters are in `README.md`.
+
+- [ ] **F0. Design direction.** The Fable design lead writes `docs/PRODUCT.md` and `docs/DESIGN.md`
+  (colors, type, spacing, components, states, copy), the shape of each screen (login, nurse, agency,
+  admin: sections, where each test ID sits, empty, loading and error states), and one static mockup
+  per screen. No app code.
+  Depends on: nothing.
+- [ ] **F1. App shell and sign-in.** The login form at `/` (`login-email-input`,
+  `login-password-input`, `login-submit-button`), cookie sign-in (`X-Auth-Mode: cookie`), staying
+  signed in after a reload (`GET /api/me`), logout, sending each role to its page, the
+  `notification-banner` (stays until the next action, shows the server's exact message), one shared API
+  client, and the design tokens and base components from F0.
+  Depends on: F0, B1, B7.
+- [ ] **F2. Nurse page.** Open shifts (`shift-list-item`, `shift-claim-button`: one click, never
+  disabled), my shifts with cancel (`shift-cancel-button`), credential upload with expiry date
+  (`credential-upload-input`, `credential-expiry-date-input`) and its review status, my timesheets
+  (`timesheet-table`).
+  Depends on: F1.
+- [ ] **F3. Agency page.** Post a shift (`agency-post-shift-button` opens the form,
+  `agency-post-shift-submit-button`), its own shifts with counts per status, cancel
+  (`shift-cancel-button`), its cancellations, its timesheets with CSV export.
+  Depends on: F1.
+- [ ] **F4. Admin page.** The shift table (`admin-dashboard-shift-table`, `admin-shift-status-badge`
+  with the "cancelled" marker from `PENDING.md` item 3), counts per status, credential review (approve,
+  reject, open the file), the audit log (`audit-log-table`) with filters and CSV export, all timesheets
+  with export, cancel.
+  Depends on: F1.
+- [ ] **F5. Tools for all-day screens.** A quick jump (Cmd+K) to any shift, nurse, agency or record;
+  a page with its own URL for each record; bulk actions where the backend supports them.
+  Depends on: F2, F3, F4. Also B14, if F0 calls for record pages.
+- [ ] **B14. One-record routes.** For example `GET /api/shifts/:id` (the spec's shift shape), so a
+  record page can load on its own. Outside the spec: needs the owner's OK and a `/spec-check`.
+  Depends on: F0, and only if F0 calls for record pages.
+- [ ] **F6. End-to-end tests.** A browser test (Playwright) that drives the 15 test IDs through the
+  spec's flows: each role logs in, a claim succeeds, the expired credential shows its error in the
+  banner, an agency posts a shift, a cancel reopens a shift. It runs on a local app with its own
+  Postgres, in CI too. Heavy local runs go to the Windows PC.
+  Depends on: F2, F3, F4.
+- [ ] **F7. Accessibility, phone and volume pass.** Keyboard use, contrast, phone widths, and every
+  screen checked with 10,000+ seeded rows on a local database (never the shared `dev` one). The report
+  names the volume tested.
+  Depends on: F5, F6.
 
 ## Delivery
 
@@ -144,7 +186,7 @@ sign-in does not work.
   Depends on: nothing. Do it when submitting.
 - [ ] **X2. Loom video.** Five minutes for the founder, no jargon: what was built, what was not, and
   why.
-  Depends on: F1, and every stretch task that will ship.
+  Depends on: F7, and every stretch task that will ship.
 - [ ] **X3. Last read of `README.md`, `PENDING.md` and `ESCALATION.md`** so they match what shipped.
   Depends on: every Backend, Infrastructure and Frontend task that will ship.
 - [ ] **X4. Final live check.** With the production database address in `DATABASE_URL` (Neon
