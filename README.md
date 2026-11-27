@@ -34,6 +34,9 @@ There are two databases, both branches of one Neon project:
 Each Vercel environment has its own `JWT_SECRET`, so a token from one site does not work on another.
 A local `pnpm db:seed` also resets the QA site.
 
+`pnpm db:volume` loads 50,000 shifts and the rest of the volume into a Postgres **on this machine** (see "Volume on a
+real Postgres"). It does not read `.env.local` and refuses any other database, so the shared `dev` database is safe from it.
+
 `pnpm db:seed` refuses the production database and `pnpm smoke` refuses any address but
 `localhost`. Both take `--production` for the live app (see `AGENTS.md`, How we work).
 
@@ -92,6 +95,8 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | `e2e/` | The browser suite (`pnpm e2e`): one file per role plus `flows.e2e.ts` for flows that cross roles. `db-server.mts` is its own Postgres, `support/` holds the shared fixtures |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
 | `tests/volume.test.ts` | The volume test (see Volume) |
+| `scripts/volume.ts`, `scripts/volume-seed.mts`, `scripts/volume-check.mts` | `pnpm db:volume` (the volume loader, local databases only) and the screen and route check that runs against it (see "Volume on a real Postgres") |
+| `tests/volume-load.test.ts`, `tests/volume-pages.test.ts` | The loader at a small size (database rules, guard), and that the lists give the same rows whatever the page size |
 
 ## Volume
 
@@ -160,6 +165,39 @@ and the slowest without `q` is 317 ms (a week of timesheets sorted by `hours`, w
 
 `vacuum analyze` runs after the load, as autovacuum does in production. Without the `vacuum`, the rows the bulk
 inserts leave waiting in each trigram index make Postgres price every search at a full Seq Scan.
+
+### Volume on a real Postgres (F7)
+
+The volume test above runs on PGlite (in memory), which is right for checking plans but not for timings. F7 repeats it on a real
+Postgres 17 with a bigger load, through the production build and a real browser:
+
+```sh
+DATABASE_URL=postgres://postgres@127.0.0.1:5432/volume pnpm db:volume      # migrates, wipes, loads the seed and the volume (about a minute)
+pnpm build && DATABASE_URL=... JWT_SECRET=... pnpm start --port 3200
+pnpm exec tsx scripts/volume-check.mts http://127.0.0.1:3200                # routes, screens and the quick jump; fails on any problem
+```
+
+`pnpm db:volume` (`scripts/volume.ts`, set-based SQL, repeatable) adds to the seed: 20 agencies, 10,000 nurses, 50,000 shifts dated
+over three years (2024-06 to 2027-05, past and future; 28,500 filled, 21,500 open, of which 4,000 were reopened by a cancel, with night
+shifts, 24-hour shifts and touching shifts), 12,037 credentials in every review state, 5,000 cancellations, 100,000 audit rows and,
+from the filled shifts dated today or earlier, 24,385 timesheet lines. `agency-a` and `agency-b` own 10% of the shifts each and
+`nurse-1` holds 361 (a heavy nurse). Every volume user signs in with the sample password (`vol-nurse-5` is `nurse5@volume.example`,
+`vol-agency-3` is `agency3@volume.example`). It refuses a database that is not on this machine.
+
+`scripts/volume-check.mts` signs in as the admin, two agencies and two nurses and runs about 120 requests three times each (every
+list with search, sort, filters, date window, first and deep pages, counts, directory, one-record routes and both exports), then opens every
+screen in headless Chromium and waits for each list to say "Showing X of N". It fails on any answer that is not 200, any list that
+returns more than 100 rows (the two spec lists with no `limit` and the CSV files are the only exceptions), any page that asks for
+`limit` over 100, an N that no request's `X-Total-Count` backs, or more than 100 rows on screen. The numbers it measured are in the
+pull request that added it (F7).
+
+What it found, and fixed: a deep page, a search that matches much of the table, and every batch of a CSV export joined every row it
+skipped to its names (the export pages by offset), and the counts routes ran one index lookup per open shift. The audit log, the
+timesheets and the shift lists now pick their page from the base table alone and join the names to those rows (`id = any(array(page))`),
+and the counts build one hash of the cancelled shift ids. Sorting by a name still joins first, because the name is what orders the rows.
+The whole audit export (100,000 rows) went from 15 s to 3.3 s, the timesheet export (24,385 rows) from 4.2 s to 0.6 s, a search for
+`claim` in the audit log (40% of the rows) from 495 ms to 212 ms and the counts from 98 ms to 26 ms. An export still pages by offset, so
+its time still grows faster than its rows: keyset paging is the next step if the log grows a hundredfold.
 
 ## API
 

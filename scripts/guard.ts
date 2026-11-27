@@ -41,6 +41,30 @@ export function migrateTargetError(urls: (string | undefined)[], vercelEnv: stri
   return null;
 }
 
+/**
+ * Why loading the volume data into this database is refused, or null when it may go ahead. Only a database on this
+ * machine is allowed: `localhost`, a loopback address or a Unix socket. The shared `dev` database (it backs the QA site)
+ * and production are never touched: `pnpm db:volume` wipes every table first.
+ */
+export function volumeTargetError(value: string | undefined): string | null {
+  if (!value) return "DATABASE_URL is not set. Point it at a Postgres on this machine, for example postgres://postgres:postgres@127.0.0.1:5432/volume.";
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return "DATABASE_URL is not a valid address.";
+  }
+  if (value.includes(PRODUCTION_DATABASE_ENDPOINT)) return "Refusing the production database. `pnpm db:volume` wipes every table.";
+  // A Unix socket has no host name: `postgres:///volume?host=/var/run/postgresql`.
+  const socketDirectory = url.searchParams.get("host");
+  const onThisMachine = url.hostname ? LOCAL_HOSTS.has(url.hostname) : Boolean(socketDirectory?.startsWith("/"));
+  if (!onThisMachine) {
+    return `Refusing ${url.hostname || "this address"}: \`pnpm db:volume\` wipes every table, so only a database on this machine is allowed (localhost, 127.0.0.1, ::1 or a Unix socket).`;
+  }
+  if (url.hostname && socketDirectory && !socketDirectory.startsWith("/")) return "DATABASE_URL has a `host` option that is not a local socket.";
+  return null;
+}
+
 /** The app address to smoke, or why it is refused. */
 export function smokeTargetError(args: string[]): { base: string } | { error: string } {
   const flagError = unknownFlag(args);

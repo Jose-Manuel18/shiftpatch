@@ -197,6 +197,11 @@ The spec defines none of these. `README.md` lists every route and its parameters
   this resets `dev` and the QA site, never the live app. It
   refuses the production database (Neon branch `main`) unless you pass `--production`, and that
   needs the owner's OK.
+- `pnpm db:volume`: applies the migrations, WIPES the database, loads the spec's seed and then the volume (20 more agencies, 10,000
+  nurses, 50,000 shifts over three years, about 12,000 credentials, 5,000 cancellations, 100,000 audit rows). It refuses any database that
+  is not on this machine (`localhost`, a loopback address or a Unix socket) and does not read `.env.local`, so it can never reach the
+  shared `dev` database or production. `DATABASE_URL` must be set by hand. Check a running production build on it with
+  `pnpm exec tsx scripts/volume-check.mts http://localhost:3000`. Heavy runs go to the Windows PC (see README, "Volume on a real Postgres").
 - `pnpm smoke <url>`: replays the spec's examples against a running app and changes its data. It
   runs on `localhost` only, unless you pass `--production`. Previews sit behind Vercel's sign-in, so
   it cannot reach the QA site.

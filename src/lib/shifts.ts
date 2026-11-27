@@ -86,19 +86,25 @@ export async function listShifts(filter: ShiftFilter = {}): Promise<{ shifts: Sh
   const idOrder = sorted ? [sql`length(${shifts.id}) + 0`, shifts.id] : [sql`length(${shifts.id})`, shifts.id];
   const defaultOrder = sorted ? [sql`length(${shifts.id}) + 0`, sql`${shifts.id}`] : [sql`length(${shifts.id})`, sql`${shifts.id}`];
 
-  const query = selectShifts()
-    .where(where)
-    .orderBy(
-      ...orderFor(
-        filter.sort,
-        { id: idOrder, date: [shifts.date, shifts.startTime], role: [shifts.role], agencyName: [users.name], status: [sql`${shifts.status}::text`] },
-        idOrder,
-        defaultOrder,
-      ),
-    )
-    .$dynamic();
-  if (filter.limit) query.limit(filter.limit);
-  if (filter.offset) query.offset(filter.offset);
+  const order = orderFor(
+    filter.sort,
+    { id: idOrder, date: [shifts.date, shifts.startTime], role: [shifts.role], agencyName: [users.name], status: [sql`${shifts.status}::text`] },
+    idOrder,
+    defaultOrder,
+  );
+
+  // F7: when the order needs nothing from `users` (every sort but the agency's name) the page is picked from `shifts` alone and
+  // only those rows are joined to their agency, as in `listAuditLog`. A deep page of `sort=-role` joined and sorted all 50,000
+  // shifts to keep 25: 320 ms.
+  let query;
+  if (filter.limit && filter.sort?.field !== "agencyName") {
+    const page = db.select({ id: shifts.id }).from(shifts).where(where).orderBy(...order).limit(filter.limit).offset(filter.offset ?? 0);
+    query = selectShifts().where(sql`${shifts.id} = any(array(${page}))`).orderBy(...order).$dynamic();
+  } else {
+    query = selectShifts().where(where).orderBy(...order).$dynamic();
+    if (filter.limit) query.limit(filter.limit);
+    if (filter.offset) query.offset(filter.offset);
+  }
 
   const [rows, total] = await Promise.all([query, counted ?? countWhere(where)]);
   return { shifts: rows.map(toShift), total };
