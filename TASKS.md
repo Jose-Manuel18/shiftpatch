@@ -173,8 +173,8 @@ sign-in does not work.
   the case where the founder picks "store less" (option E) in `ESCALATION.md`. No reply comes during
   the trial (rule 18), so the escalation stands as the answer and the follow-up stays in it.
   Depends on: nothing.
-- [ ] **B16. Password hashing at OWASP's cost.** Asked by the owner 2026-11-27, built the same day (pull
-  request open; the owner merges). Two findings: the seed
+- [x] **B16. Password hashing at OWASP's cost.** Asked by the owner 2026-11-27. Done 2026-11-27 (pull
+  request #36). Two findings: the seed
   hashed the password once, so all five users shared one salt and one hash; and scrypt ran at Node's
   default cost (N=2^14, r=8, p=1), below OWASP's minimum. Now each user gets their own salt, and new
   hashes use N=2^14, r=8, p=5 (OWASP's equal of N=2^17, r=8, p=1), with the cost written in the hash.
