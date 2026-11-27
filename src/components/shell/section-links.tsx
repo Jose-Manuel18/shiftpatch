@@ -1,0 +1,77 @@
+"use client";
+
+// The links to a role page's sections, pinned under the banner (DESIGN.md "Navigation": a table of contents, not a menu).
+// Every section is already on the page, so nothing hides behind a link: it only moves you, and says where you are.
+
+import { useEffect, useRef, useState } from "react";
+import { currentSection } from "@/lib/client/section-spy";
+
+export type SectionLink = { id: string; label: string };
+
+export function SectionLinks({ sections }: { sections: readonly SectionLink[] }) {
+  const [nav, setNav] = useState<HTMLElement | null>(null);
+  const [current, setCurrent] = useState<string | undefined>(sections[0]?.id);
+  /** The link the person just pressed. It only matters at the bottom of a short page, and ends with the first scroll away from it. */
+  const chosen = useRef<string | undefined>(undefined);
+
+  // The bar's real height, so each section's own bar pins right under it and a jump lands below it.
+  useEffect(() => {
+    if (!nav) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--sections-top", `${nav.getBoundingClientRect().height}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--sections-top");
+    };
+  }, [nav]);
+
+  // Which section is being read: the last one whose top has reached the line under the pinned bars.
+  useEffect(() => {
+    if (!nav) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const root = document.documentElement;
+      const line = nav.getBoundingClientRect().bottom + 24;
+      const tops = sections.flatMap(({ id }) => {
+        const node = document.getElementById(id);
+        return node ? [{ id, top: node.getBoundingClientRect().top }] : [];
+      });
+      const atBottom = window.innerHeight + window.scrollY >= root.scrollHeight - 2;
+      setCurrent(currentSection(tops, line, { atBottom, viewport: window.innerHeight, chosen: chosen.current }));
+      if (!atBottom) chosen.current = undefined;
+    };
+    const schedule = () => {
+      if (frame === 0) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [nav, sections]);
+
+  return (
+    <nav ref={setNav} className="sectionbar" aria-label="On this page">
+      {sections.map((section) => (
+        <a
+          key={section.id}
+          href={`#${section.id}`}
+          aria-current={section.id === current ? "location" : undefined}
+          onClick={() => {
+            chosen.current = section.id;
+            setCurrent(section.id);
+          }}
+        >
+          {section.label}
+        </a>
+      ))}
+    </nav>
+  );
+}

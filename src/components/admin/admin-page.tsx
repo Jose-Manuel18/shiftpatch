@@ -6,6 +6,7 @@
 import { Suspense } from "react";
 import { localTime } from "@/lib/client/shift-time";
 import { RolePage } from "@/components/shell/role-page";
+import { SectionLinks } from "@/components/shell/section-links";
 import { AuditSection } from "./audit-section";
 import { CancellationsSection } from "./cancellations-section";
 import { CredentialsSection } from "./credentials-section";
@@ -42,15 +43,7 @@ export function AdminPage() {
       <RolePage
         role="admin"
         facts={<Updated />}
-        nav={
-          <nav className="onpage" aria-label="On this page">
-            {SECTIONS.map((section) => (
-              <a key={section.id} href={`#${section.id}`}>
-                {section.label}
-              </a>
-            ))}
-          </nav>
-        }
+        nav={<SectionLinks sections={SECTIONS} />}
       >
         <Suspense fallback={null}>
           <ShiftsSection />

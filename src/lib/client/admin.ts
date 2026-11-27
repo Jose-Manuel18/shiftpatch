@@ -119,9 +119,6 @@ export function detailText(detail: unknown): string {
   return JSON.stringify(detail);
 }
 
-/** Hours as the timesheet prints them: `12.00`. */
-export const formatHours = (hours: number): string => hours.toFixed(2);
-
 /** The actor of an audit line: their name, their id when there is no name, and "Not signed in" for a failed sign-in with no account. */
 export function actorText(entry: Pick<AuditEntry, "actorId" | "actorName">): { text: string; known: boolean } {
   if (entry.actorName) return { text: entry.actorName, known: true };
@@ -132,7 +129,3 @@ export function actorText(entry: Pick<AuditEntry, "actorId" | "actorName">): { t
 /** The "Export CSV" link of the audit log: the route with the list's own search, outcome and sort, and no paging, so the file holds every matching line. */
 export const auditExportHref = (state: Pick<ListState, "q" | "filter" | "sort">): string =>
   buildUrl("/api/audit-log/export", { q: state.q.trim(), outcome: state.filter === ALL ? undefined : state.filter, sort: state.sort });
-
-/** The same for the timesheets, with the date window. */
-export const timesheetExportHref = (state: Pick<ListState, "q" | "sort">, range: { from?: string; to?: string }): string =>
-  buildUrl("/api/timesheets/export", { q: state.q.trim(), sort: state.sort, from: range.from, to: range.to });

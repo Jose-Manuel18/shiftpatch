@@ -6,11 +6,9 @@ import {
   canReview,
   countByValue,
   detailText,
-  formatHours,
   formatStamp,
   REVIEW_MESSAGES,
   reopenedShiftIds,
-  timesheetExportHref,
   zoneLabel,
 } from "@/lib/client/admin";
 
@@ -103,11 +101,6 @@ describe("times", () => {
     expect(zoneLabel(0)).toBe("UTC+00:00");
     expect(zoneLabel(330)).toBe("UTC+05:30");
   });
-
-  it("prints hours with two decimals", () => {
-    expect(formatHours(12)).toBe("12.00");
-    expect(formatHours(7.5)).toBe("7.50");
-  });
 });
 
 describe("the audit log's cells", () => {
@@ -132,10 +125,5 @@ describe("export links", () => {
 
   it("leaves out an empty search, the 'all' outcome and an empty sort", () => {
     expect(auditExportHref({ q: "", filter: "all", sort: "" })).toBe("/api/audit-log/export");
-  });
-
-  it("carries the timesheets' search, sort and date window", () => {
-    expect(timesheetExportHref({ q: "maria", sort: "hours" }, { from: "2026-11-01", to: "2026-11-30" })).toBe("/api/timesheets/export?q=maria&sort=hours&from=2026-11-01&to=2026-11-30");
-    expect(timesheetExportHref({ q: "", sort: "" }, {})).toBe("/api/timesheets/export");
   });
 });
