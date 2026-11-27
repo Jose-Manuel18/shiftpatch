@@ -1,7 +1,7 @@
 // Usage: DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/volume pnpm db:volume
 // F7. Applies the migrations, WIPES the database, loads the spec's seed data and then the volume (scripts/volume.ts):
 // 20 more agencies, 10,000 nurses, 50,000 shifts over three years, about 12,000 credentials in every review state,
-// 5,000 cancellations and 100,000 audit rows. The timesheets follow from the filled shifts dated today or earlier.
+// 5,000 cancellations, 100,000 audit rows and 50,000 emails. The timesheets follow from the filled shifts dated today or earlier.
 //
 // Only a database on this machine is allowed (localhost, a loopback address or a Unix socket). Unlike `pnpm db:seed`,
 // this does NOT read `.env.local`, so the shared `dev` database (it backs the QA site) can never be picked up by accident,
@@ -32,7 +32,8 @@ const { rows } = await db.$client.query<{ table: string; rows: string }>(`
   select 'timesheets (filled, dated today or earlier)', count(*) from shifts where status = 'filled' and date <= current_date union all
   select 'credentials', count(*) from credentials union all
   select 'cancellations', count(*) from cancellations union all
-  select 'audit log', count(*) from audit_log`);
+  select 'audit log', count(*) from audit_log union all
+  select 'emails', count(*) from email_log`);
 for (const row of rows) console.log(`${row.table.padEnd(46)} ${Number(row.rows).toLocaleString("en-US")}`);
 console.log(`db volume: done in ${((performance.now() - started) / 1000).toFixed(1)} s on ${new URL(process.env.DATABASE_URL ?? "").hostname || "a local socket"}`);
 await db.$client.end();

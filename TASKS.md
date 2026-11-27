@@ -130,9 +130,22 @@ sign-in does not work.
   that change data need a same-origin `Origin` (403 otherwise). New `POST /api/auth/logout` (204).
   The spec's header flow is unchanged. Listed in README ("Cookie sign-in").
   Depends on: D1 (only if the decision is "cookie").
-- [ ] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
+- [x] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
   the seed addresses (`example.com`, `.example`).
   Depends on: F7.
+  Done 2026-11-27 (pull request open; the owner merges): every notification is built and written to a log the admin
+  reads, and sent only to a demo inbox. There is no sending service of the company's own (`ESCALATION.md`, "Escalation
+  2"; owner decisions 2026-11-27). A claim writes an email to the nurse and one to the agency; a cancel to the nurse and
+  the agency, except whoever cancelled, with the reason; a credential review to the nurse. Written only after the action
+  succeeded, in its transaction, inside a savepoint, so a notification never fails the action or changes its answer.
+  Table `email_log` (migration 0008). Without settings nothing is sent: `held` with `no-sending-service`, or
+  `reserved-address` for `example.com`, `.net`, `.org` (and subdomains) and `.example`, `.test`, `.invalid`, `.localhost`,
+  a rule that holds even once a service is on. With `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `EMAIL_FROM` and
+  `EMAIL_DEMO_INBOX` set, a Mailjet transport (`fetch`, no SDK) sends every email to the demo inbox after the response
+  (`after()`, 5 s timeout, no retry), at most 50 a day counted from the log (`daily-cap`), and the row becomes `sent` or
+  `failed`. The list always shows the intended recipient. `GET /api/emails` (admin, `q`, `kind`, `status`, `sort`, paging,
+  and `mode`) and the admin's "Emails" section. Tested at 20,000 emails in the volume test. `/spec-check`: see the pull
+  request. See README "Email notifications".
 - [x] **B9. Apply the recruiter's answers.** Done 2026-11-26: the recruiter answered "up to your
   judgment" for all three `PENDING.md` items, so each fallback is now the decision. Rule 29 stays.
   `GET /api/cancellations?shiftId=` takes a comma list of up to 100 ids, for the admin badge marker.

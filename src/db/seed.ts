@@ -34,7 +34,7 @@ const hashesForSeedUsers = () => (seedHashes ??= Promise.all(SEED_USERS.map(() =
 export async function seed(db: Pick<Db, "transaction">): Promise<void> {
   const passwordHashes = await hashesForSeedUsers();
   await db.transaction(async (tx) => {
-    await tx.execute(sql`truncate table audit_log, login_attempts, cancellations, credentials, shifts, users restart identity cascade`);
+    await tx.execute(sql`truncate table email_log, audit_log, login_attempts, cancellations, credentials, shifts, users restart identity cascade`);
     await tx.insert(users).values(SEED_USERS.map((user, i) => ({ ...user, passwordHash: passwordHashes[i] })));
     await tx.insert(credentials).values([...SEED_CREDENTIALS]);
     await tx.insert(shifts).values([...SEED_SHIFTS]);

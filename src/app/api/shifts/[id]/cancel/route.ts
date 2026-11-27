@@ -4,6 +4,8 @@ import { db } from "@/db/client";
 import { cancellations, shifts } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { deny, requireUser } from "@/lib/auth";
+import { notifyShiftCancelled } from "@/lib/email/notify";
+import { sendAfterResponse, type PendingSend } from "@/lib/email/send";
 import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
 import { findShift } from "@/lib/shifts";
 
@@ -30,6 +32,7 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
   const previousNurseId = shift.claimedBy;
   if (!previousNurseId) return deny(user, request, "Shift is not claimed", 409);
 
+  const toSend: PendingSend[] = [];
   await db.transaction(async (tx) => {
     // Matches only while the same nurse still holds the shift, so two cancels cannot both pass.
     const [reopened] = await tx
@@ -44,7 +47,9 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
       { actorId: user.id, action: "shift.cancel", outcome: "ok", target: id, detail: { reason, previousNurseId } },
       tx,
     );
+    toSend.push(...(await notifyShiftCancelled(tx, shift, reason, previousNurseId, user.id))); // logged (B8); never fails the cancel
   });
+  sendAfterResponse(toSend); // after the answer is out, and only now that the cancel has committed
 
   return json({ ...shift, status: "open", claimedBy: null, cancellation: { reason, previousNurseId } });
 });
