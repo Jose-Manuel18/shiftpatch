@@ -450,7 +450,7 @@ which also shows every state side by side.
 
 ### Theme choice
 
-One small group of three, on every page: **System**, **Light**, **Dark**, in that order.
+One small group of three, in the signed-in top bar: **System**, **Light**, **Dark**, in that order.
 
 - **Shape:** three segments side by side inside one 1 px field edge, 6 px radius. Each is a word in the
   label size (0.8125rem, 600). 28 px tall on a desk, 44 px on a phone. The chosen segment is an ink
@@ -459,12 +459,12 @@ One small group of three, on every page: **System**, **Light**, **Dark**, in tha
 - **Markup:** a `<fieldset>` with `<legend>Theme</legend>` and three native
   `<input type="radio" name="theme">` with the values `system`, `light` and `dark`, each inside its
   `<label>`. The inputs are hidden from sight only, never with `display: none`. It has no test ID.
-- **Label:** the legend. It is visually hidden in the top bar, where "System, Light, Dark" explain
-  themselves, and visible ("Theme", label style, faded ink) on the sign-in page.
-- **Where:** in the top bar, between the quick jump and the signed-in name. Under 720 px the top bar
+- **Label:** the legend, visually hidden in the top bar where "System, Light, Dark" explain
+  themselves.
+- **Where:** in the top bar, between the quick jump and the signed-in name (owner decision,
+  2026-11-27: shown inside the signed-in app only, not on the sign-in page). Under 720 px the top bar
   is two lines: the wordmark and the group, then the name and "Sign out". What you see and the Tab
-  order stay the same at every width. The sign-in page has no top bar, so the group sits under the
-  foot line of the form's column. It is never inside a menu.
+  order stay the same at every width. It is never inside a menu.
 - **Keyboard:** one Tab stop. Left and Right (or Up and Down) move between the three and choose at
   once, as native radios do. The focus ring is the usual 2 px ink ring around the focused segment.
 - **Screen reader:** it is read as "Theme, group", then "System, radio button, 1 of 3, selected". The
@@ -848,8 +848,6 @@ One narrow column, 23rem wide, centered, starting a sixth of the way down the wi
 4. A foot line: "Nurses, agencies and the admin all sign in here. Times are 24-hour, local to the
    facility."
 5. A "Privacy" link on its own line under the foot line (task I7), in the label size. It opens `/privacy`.
-6. The theme choice, with its "Theme" label showing, on its own line under the link. It comes
-   after the form in the tab order, so Email is still the first field a keyboard reaches.
 
 | Test ID | Element |
 |---|---|

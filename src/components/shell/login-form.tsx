@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Wordmark } from "@/components/ui/wordmark";
 import { useSession } from "./session";
-import { ThemeControl } from "./theme-control";
 
 export function LoginForm() {
   const router = useRouter();
@@ -89,8 +88,6 @@ export function LoginForm() {
       <p className="foot-link">
         <Link href="/privacy">Privacy</Link>
       </p>
-      {/* After the form in the tab order, so Email is still the first field a keyboard reaches. */}
-      <ThemeControl labelled />
-      </main>
+    </main>
   );
 }

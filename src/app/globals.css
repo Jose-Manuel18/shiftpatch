@@ -229,11 +229,6 @@
     padding: 0;
     border: 0;
   }
-  .theme-label {
-    color: var(--ink-muted);
-    font-size: var(--text-label);
-    font-weight: 600;
-  }
   .theme .segs {
     display: inline-flex;
     gap: 1px;
@@ -277,9 +272,6 @@
   }
   .topbar .theme {
     margin-left: 0;
-  }
-  .login .theme {
-    margin-top: 1rem;
   }
 
   /* ---------- Banner: the result of the last action. Pinned, plain background. ---------- */

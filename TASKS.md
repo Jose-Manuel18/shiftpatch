@@ -287,6 +287,10 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   joining names (audit export 15 s to 3.3 s, timesheet export 4.2 s to 0.6 s, counts 98 ms to 26 ms). No new
   routes, parameters or migrations. Not checked: the sign-in page's axe scan, and the admin's nurse and agency
   record pages at 375 px.
+- [ ] **F8. Keep the theme choice inside the signed-in app.** Asked by the owner 2026-11-27: remove
+  the theme switcher from the sign-in page (`/`) so it lives only in the signed-in top bar (the
+  `theme` cookie still styles `/` once chosen).
+  Depends on: F1.
 
 ## Delivery
 
