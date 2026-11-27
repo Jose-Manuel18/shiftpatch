@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import { RolePage } from "@/components/shell/role-page";
+import { SectionLinks } from "@/components/shell/section-links";
 import { CredentialSection } from "./credential-section";
 import { MyShifts } from "./my-shifts";
 import { OpenShifts } from "./open-shifts";
@@ -26,15 +27,7 @@ export function NursePage() {
       <RolePage
         role="nurse"
         facts={<Standing />}
-        nav={
-          <nav className="onpage" aria-label="On this page">
-            {SECTIONS.map((section) => (
-              <a key={section.id} href={`#${section.id}`}>
-                {section.label}
-              </a>
-            ))}
-          </nav>
-        }
+        nav={<SectionLinks sections={SECTIONS} />}
       >
         {/* The lists keep their state in the address, which needs a boundary above `useSearchParams`. */}
         <Suspense fallback={null}>
