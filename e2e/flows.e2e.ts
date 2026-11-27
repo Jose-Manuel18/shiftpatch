@@ -44,7 +44,7 @@ test.describe("across roles", () => {
     await expect(emails).toContainText("Showing 2 of 2");
 
     // The subject opens to the exact text, with the times as stored.
-    await toNurse.getByText("You're booked").click();
+    await toNurse.locator("summary").click();
     await expect(toNurse).toContainText("Time: 19:00 to 07:00 (ends the next day)");
 
     // Search and the kind filter run on the server and keep to the address.
