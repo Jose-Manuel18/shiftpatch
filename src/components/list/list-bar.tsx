@@ -92,12 +92,13 @@ export function SearchField({ name, label, placeholder, value, onSearch }: { nam
   );
 }
 
-/** "Showing 26–50 of 6,002", the total from `X-Total-Count`. Always shown. */
-export function CountText({ state, shown, total }: { state: Pick<ListState, "page" | "rows">; shown: number; total: number }) {
+/** "Showing 26–50 of 6,002", the total from `X-Total-Count`. Always shown. `suffix` names a date window: ", dated 2026-11-23 to 2026-11-29". */
+export function CountText({ state, shown, total, suffix }: { state: Pick<ListState, "page" | "rows">; shown: number; total: number; suffix?: ReactNode }) {
   const parts = showingParts((state.page - 1) * state.rows, shown, total);
   return (
     <span className="count" aria-live="polite">
       Showing <b>{parts.range}</b> of <b>{parts.total}</b>
+      {suffix}
     </span>
   );
 }

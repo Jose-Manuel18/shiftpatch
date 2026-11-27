@@ -424,6 +424,11 @@
     display: inline-flex;
     gap: 0.25rem;
   }
+  .reopened {
+    font-size: var(--text-data);
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
   .only-phone {
     display: none;
   }
@@ -641,8 +646,20 @@
   .shifts > li:hover {
     background: var(--surface);
   }
-  .shifts > li.is-new {
+  .shifts > li.is-new,
+  .tt tbody tr.is-new {
     background: color-mix(in oklch, var(--marker) 35%, var(--paper));
+    animation: row-settle 1.2s var(--ease-out) forwards;
+  }
+  /* A row that just changed holds the marker for a moment, then settles to plain. With reduced motion the screen drops the class after 1.2 s. */
+  @keyframes row-settle {
+    0%,
+    25% {
+      background: color-mix(in oklch, var(--marker) 35%, var(--paper));
+    }
+    100% {
+      background: transparent;
+    }
   }
   .shifts .when,
   .shifts .what {
@@ -722,6 +739,8 @@
   /* ---------- Tables ---------- */
   .scroll-x {
     overflow-x: auto;
+    /* Contains the visually hidden labels inside a wide table (they are absolutely placed), so they cannot widen the page. */
+    position: relative;
   }
   .tt {
     width: 100%;
@@ -1078,6 +1097,34 @@
   }
   .login {
     padding-top: 2rem;
+  }
+}
+
+/* ---------- The date window's custom range ---------- */
+@layer components {
+  .toolbar .range {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    font-size: var(--text-label);
+    font-weight: 600;
+  }
+  .toolbar .range .input {
+    width: 9.5rem;
+    font-size: var(--text-data);
+  }
+  .toolbar .range .field-error {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 719px) {
+  .toolbar .range {
+    flex: 1 1 100%;
+  }
+  .toolbar .range .input {
+    flex: 1 1 8rem;
+    width: auto;
   }
 }
 
