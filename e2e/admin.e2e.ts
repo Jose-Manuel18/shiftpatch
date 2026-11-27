@@ -22,14 +22,15 @@ test.describe("admin", () => {
     await expect(page.getByTestId("timesheet-table")).toContainText("shift-2");
   });
 
-  test("cancel works, the badge reads open cancelled, and the audit log records it", async ({ page }) => {
+  test("cancel works, the badge reads open, and cancellations plus audit log record it", async ({ page }) => {
     await signIn(page, PEOPLE.admin);
     const table = page.getByTestId("admin-dashboard-shift-table");
     const row = table.getByRole("row").filter({ hasText: "shift-2" });
     await row.getByTestId("shift-cancel-button").click();
     await expect(page.getByTestId("notification-banner")).toHaveText("Shift cancelled");
-    await expect(row.getByTestId("admin-shift-status-badge")).toHaveText("open cancelled");
+    await expect(row.getByTestId("admin-shift-status-badge")).toHaveText("open");
     await expect(row.getByTestId("shift-cancel-button")).toHaveCount(0);
+    await expect(page.locator("#cancellations")).toContainText("shift-2");
     await expect(page.getByTestId("audit-log-table")).toContainText("shift-2");
   });
 

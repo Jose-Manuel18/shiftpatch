@@ -5,7 +5,7 @@
 // person sees comes from the server one page at a time: the list, its counts and the directory.
 
 import { useCallback, useState } from "react";
-import { api, ApiError } from "@/lib/client/api";
+import { api } from "@/lib/client/api";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
 import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
@@ -45,9 +45,6 @@ const SORTS = sortOptions([
   { field: "status", asc: "Status A to Z", desc: "Status Z to A" },
 ]);
 
-/** A shift and whether a cancel reopened it (one `GET /api/cancellations?shiftId=` call for the open rows on the page). */
-type ShiftRow = Shift & { reopened: boolean };
-
 export function ShiftsSection({ agencyId }: { agencyId: string }) {
   const { tick, refreshAll, mark } = usePageSync();
   const url = useListUrl(SHIFTS);
@@ -63,29 +60,12 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
   const selection = useSelection(JSON.stringify(apiQuery));
 
   const load = useCallback(
-    async (signal: AbortSignal) => {
-      const { rows: found, total } = await fetchList<Shift>(`/api/agencies/${agencyId}/shifts`, "shifts", apiQuery, signal);
-      // An open shift that a cancel reopened shows `cancelled` too. One call for the whole page. If it fails, the list still shows.
-      // (A shift cancelled many times could push another off this call's 100 rows. The counts above are exact.)
-      const openIds = found.filter((shift) => shift.status === "open").map((shift) => shift.id);
-      let reopened = new Set<string>();
-      if (openIds.length > 0) {
-        try {
-          const found = await api.get<{ cancellations: { shiftId: string }[] }>("/api/cancellations", { shiftId: openIds.join(","), limit: 100 }, { signal });
-          reopened = new Set(found.data.cancellations.map((cancellation) => cancellation.shiftId));
-        } catch (error) {
-          if (error instanceof DOMException && error.name === "AbortError") throw error;
-          if (error instanceof ApiError && error.status === 401) throw error;
-        }
-      }
-      const rows: ShiftRow[] = found.map((shift) => ({ ...shift, reopened: reopened.has(shift.id) }));
-      return { rows, total };
-    },
+    async (signal: AbortSignal) => fetchList<Shift>(`/api/agencies/${agencyId}/shifts`, "shifts", apiQuery, signal),
     // `apiQuery` is rebuilt every render; `queryKey` says when it really changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [agencyId, queryKey],
   );
-  const list = useListData<ShiftRow>({ load, queryKey, paused: selection.selected.size > 0 });
+  const list = useListData<Shift>({ load, queryKey, paused: selection.selected.size > 0 });
   useClampPage(list, state, url.go);
 
   const windowQueryKey = JSON.stringify([dates.window, tick]);
@@ -224,7 +204,7 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
               <div className="what">
                 <span className="role">{shift.role}</span>
                 <span className="status">
-                  <Tag>{shift.status}</Tag> {shift.reopened && <Tag tone="bad">cancelled</Tag>}
+                  <Tag>{shift.status}</Tag>
                 </span>
                 {shift.claimedBy ? (
                   <span className="nurse">
