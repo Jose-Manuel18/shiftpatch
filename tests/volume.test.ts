@@ -61,6 +61,13 @@ import { recorder } from "./recorder";
  *       a scope's own btree range is bounded by the scope, not by the table, and costs about the same as the GIN probe
  *       (2,000 rows: 1.1 ms against 0.77 ms). The rule is `read <= max(4 x matches + 10 x (offset + limit) + 1,000, min(scopeRows, 2,500))`.
  *       Above 2,500 rows the planner chooses the GIN index by itself and only the normal budget applies.
+ *   (g) A date window (B15, `from` and `to`) is a plain range on `shifts.date`, served by the date indexes. The page and the
+ *       ordering are checked as for any list: a window gets the plain budget, and the plan must not walk the table to find it.
+ *       A window may read the rows it matches, up to `4 x matches` more than the plain budget, because `X-Total-Count` has to
+ *       touch every one of them anyway and, for a big window, walking the id index and discarding the rows outside the window
+ *       (about `50 / share` rows) is what Postgres chooses. A window that matches little gets the plain budget, so a plan
+ *       that walks an agency's whole list (10,002 rows at ten times) for a window with no shifts in it fails. `listShifts`
+ *       counts the window first and sorts a window of up to 1,000 shifts from its date index, to keep it so.
  *   The CSV exports (B4) page through the same list functions, 1,000 rows at a time, so each of their batch queries
  *   gets the same check with its own limit and offset. An export is allowed to take longer (`export`): it
  *   sends every matching row, by design.
@@ -311,13 +318,17 @@ async function check(requests: Probe[]): Promise<string[]> {
       matches = request.matches ?? Number((onlyQ ?? response).headers.get("X-Total-Count") ?? 0);
     }
 
+    // (g) A window request may read the rows its window matches (the count touches them anyway).
+    const windowed = Boolean(url.searchParams.get("from") || url.searchParams.get("to"));
+    const windowMatches = windowed ? Number(response.headers.get("X-Total-Count") ?? 0) : 0;
+
     for (const { sql: text, params } of queries) {
       if (!/^select\b/i.test(text.trim())) continue; // EXPLAIN ANALYZE runs the query, so never an insert
       if (isCount(text)) continue; // (b): a count must touch every matching row
       // (f) Reading a small scope in full through its own index is bounded and cheap (about 1 ms for 2,000 rows). Above
       // SMALL_SCOPE rows the planner picks the composite GIN index by itself, and only the normal budget applies.
       const scopeBound = searched && request.scopeRows !== undefined ? Math.min(request.scopeRows, SMALL_SCOPE) : 0;
-      const budget = Math.max(queryBudget(text, params, matches), scopeBound);
+      const budget = Math.max(queryBudget(text, params, matches + windowMatches), scopeBound);
       const plan = await explain(text, params);
       const looked = rowsLooked(plan, request.countUsers ? BIG_TABLES_WITH_USERS : BIG_TABLES);
       const over = [...looked].filter(([, rows]) => rows > budget);
@@ -343,6 +354,27 @@ const get = <P>(handler: (request: globalThis.Request, context: { params: Promis
   run: () => call(handler as never, "GET", path, { as, params }),
   runAt: (other: string) => call(handler as never, "GET", other, { as, params }),
 });
+
+/** (g) B15: windows a screen would ask for. A day, a week, a month, a half-open range on each side, and one that holds nothing. */
+const WINDOWS = [
+  "from=2026-10-10&to=2026-10-10",
+  "from=2026-10-10&to=2026-10-16",
+  "from=2026-11-01&to=2026-11-30",
+  "from=2026-11-10",
+  "to=2026-10-20",
+  "from=2030-01-01&to=2030-12-31",
+];
+/** The same, for a list that only holds shifts dated today (2026-11-26) or earlier. */
+const WINDOWS_PAST = [
+  "from=2026-11-10&to=2026-11-10",
+  "from=2026-11-10&to=2026-11-16",
+  "from=2026-11-01&to=2026-11-30",
+  "from=2026-11-10",
+  "to=2026-11-15",
+  "from=2030-01-01&to=2030-12-31",
+];
+const windowRequests = (label: string, path: string, make: (query: string, name: string, allow?: Allow) => Probe, windows = WINDOWS) =>
+  windows.map((window) => make(`${path}&${window}`, `${label} ${window}`));
 
 const deep = (total: number, page = 50) => Math.max(0, Math.min(9_900, total - page));
 
@@ -444,6 +476,16 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       admin("limit=50&q=lpn&status=open", "shifts q+status"),
       ...sortRequests("shifts", "limit=50", SHIFT_SORT_FIELDS, topN, admin),
       ...sortRequests("shifts", `limit=50&offset=${deep(total)}`, ["id", "date"], {}, (query, name) => admin(query, `${name} deep`)),
+      // (g) B15: a date window, alone and with every other kind of filter.
+      ...windowRequests("shifts", "limit=50", admin),
+      admin(`limit=50&from=2026-10-01&offset=${deep(total)}`, "shifts from=2026-10-01 (every date) deep"),
+      admin("limit=50&from=2026-10-10&to=2026-10-16&status=open", "shifts window+status=open"),
+      admin("limit=50&from=2026-11-10&to=2026-11-16&status=filled", "shifts window+status=filled"),
+      admin("limit=50&from=2026-11-10&to=2026-11-16&claimedBy=nurse-1", "shifts window+claimedBy"),
+      admin("limit=50&from=2026-10-10&to=2026-10-16&q=lpn", "shifts window+q=lpn"),
+      admin("limit=50&from=2026-10-10&to=2026-10-16&q=zzzz", "shifts window+q=zzzz (no match)"),
+      ...sortRequests("shifts week window", "limit=50&from=2026-10-10&to=2026-10-16", SHIFT_SORT_FIELDS, topN, admin),
+      ...["nurse-1", "agency-a"].map((as) => make(as as SeedUser)("limit=50&from=2026-10-10&to=2026-10-16", "shifts window")),
     );
     expect(await check(requests)).toEqual([]);
   });
@@ -483,6 +525,17 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
     const at = make("agency-a", "agency-a");
     const topN = { role: "no index on the role", agencyName: "the agency name is in another table", status: "an enum cast to text" };
     requests.push(...sortRequests("agency shifts", "limit=50", SHIFT_SORT_FIELDS, topN, at));
+    // (g) B15: a date window inside one agency, for a big one and a small one.
+    for (const [as, agencyId] of [["agency-a", "agency-a"], ["admin-1", rare]] as const) {
+      const inAgency = make(as, agencyId);
+      requests.push(
+        ...windowRequests("agency shifts", "limit=50", inAgency),
+        inAgency("limit=50&from=2026-10-10&to=2026-10-16&status=open", "agency shifts window+status=open"),
+        inAgency("limit=50&from=2026-10-10&to=2026-10-16&q=lpn", "agency shifts window+q=lpn"),
+        inAgency("limit=50&from=2026-10-10&to=2026-10-16&q=zzzz", "agency shifts window+q=zzzz (no match)"),
+        ...sortRequests("agency shifts week window", "limit=50&from=2026-10-10&to=2026-10-16", ["id", "date"], {}, inAgency),
+      );
+    }
     expect(await check(requests)).toEqual([]);
   });
 
@@ -633,6 +686,15 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       admin("limit=50&agencyId=agency-a&nurseId=nurse-1", "timesheets agencyId+nurseId"),
       admin(`limit=50&q=shift&offset=${deep(total)}`, "timesheets q=shift deep"),
       ...sortRequests("timesheets", `limit=50&offset=${deep(total)}`, ["date"], {}, (query, name) => admin(query, `${name} deep`)),
+      // (g) B15: a date window inside "dated today or earlier", alone and with the other filters.
+      ...windowRequests("timesheets", "limit=50", admin, WINDOWS_PAST),
+      admin("limit=50&from=2026-11-27", "timesheets from=tomorrow (nothing)"),
+      admin("limit=50&from=2026-11-10&to=2026-11-16&nurseId=nurse-1", "timesheets window+nurseId"),
+      admin("limit=50&from=2026-11-10&to=2026-11-16&agencyId=agency-a", "timesheets window+agencyId"),
+      admin("limit=50&from=2026-11-10&to=2026-11-16&q=lpn", "timesheets window+q=lpn"),
+      admin("limit=50&from=2026-11-10&to=2026-11-16&q=zzzz", "timesheets window+q=zzzz (no match)"),
+      ...sortRequests("timesheets week window", "limit=50&from=2026-11-10&to=2026-11-16", TIMESHEET_SORT_FIELDS, topN, admin),
+      ...["nurse-1", "agency-a"].map((as) => make(as as SeedUser)("limit=50&from=2026-11-10&to=2026-11-16", "timesheets window")),
     );
     expect(await check(requests)).toEqual([]);
   });
@@ -700,6 +762,8 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       { name: "timesheets export as admin-1", ...get(timesheetExport, "/api/timesheets/export", "admin-1"), allow },
       { name: "timesheets export as agency-a", ...get(timesheetExport, "/api/timesheets/export", "agency-a"), allow },
       { name: "timesheets export as nurse-1", ...get(timesheetExport, "/api/timesheets/export", "nurse-1"), allow },
+      { name: "timesheets export window as admin-1", ...get(timesheetExport, "/api/timesheets/export?from=2026-11-10&to=2026-11-16", "admin-1"), allow },
+      { name: "timesheets export from only as nurse-1", ...get(timesheetExport, "/api/timesheets/export?from=2026-11-20", "nurse-1"), allow },
       { name: "timesheets export nurseId=rare as admin-1", ...get(timesheetExport, "/api/timesheets/export?nurseId=vol-nurse-77", "admin-1"), allow },
     ];
     expect(await check(requests)).toEqual([]);
@@ -715,6 +779,16 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
         name: `agency counts (${agencyId}) as ${as}`,
         ...get(agencyCounts, `/api/agencies/${agencyId}/shifts/counts`, as, { agencyId }),
       });
+    }
+    // (g) B15: the same counts over a date window.
+    for (const window of ["from=2026-10-10&to=2026-10-16", "from=2026-11-01", "to=2026-10-31", "from=2026-12-01&to=2026-12-01"]) {
+      requests.push(
+        { name: `shift counts ${window} as admin-1`, ...get(shiftCounts, `/api/shifts/counts?${window}`, "admin-1") },
+        {
+          name: `agency counts (agency-a) ${window} as agency-a`,
+          ...get(agencyCounts, `/api/agencies/agency-a/shifts/counts?${window}`, "agency-a", { agencyId: "agency-a" }),
+        },
+      );
     }
     expect(await check(requests)).toEqual([]);
   });
