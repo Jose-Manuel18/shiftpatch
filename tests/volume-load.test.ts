@@ -5,7 +5,7 @@ import { volumeTargetError } from "../scripts/guard";
 import { loadVolume } from "../scripts/volume";
 
 // F7: the loader behind `pnpm db:volume`, at a small size on the in-memory Postgres. The full size runs on a real Postgres by hand.
-const SIZE = { agencies: 4, nurses: 60, shifts: 2_000, nurse1Shifts: 40, nurse2Shifts: 10, auditRows: 3_000 };
+const SIZE = { agencies: 4, nurses: 60, shifts: 2_000, nurse1Shifts: 40, nurse2Shifts: 10, auditRows: 3_000, emailRows: 900 };
 
 const count = async (query: string) =>
   Number(((await db.execute(sql.raw(query))) as unknown as { rows: { n: string }[] }).rows[0].n);
@@ -19,6 +19,10 @@ describe("volume loader", () => {
     expect(await count("select count(*) n from users where role = 'nurse'")).toBe(SIZE.nurses + 2);
     expect(await count("select count(*) n from users where role = 'agency'")).toBe(SIZE.agencies + 2);
     expect(await count("select count(*) n from audit_log")).toBe(SIZE.auditRows);
+    // Every status, every kind, each email about a real shift or credential (the foreign keys hold).
+    expect(await count("select count(*) n from email_log")).toBe(SIZE.emailRows);
+    for (const status of ["held", "sent", "failed"]) expect(await count(`select count(*) n from email_log where status = '${status}'`)).toBeGreaterThan(5);
+    for (const kind of ["shift-claimed", "shift-cancelled", "credential-reviewed"]) expect(await count(`select count(*) n from email_log where kind = '${kind}'`)).toBeGreaterThan(100);
     // 10 in every 100 shifts were cancelled once.
     expect(await count("select count(*) n from cancellations")).toBe(SIZE.shifts / 10);
     // Every review state, and a pending upload per nurse at most.

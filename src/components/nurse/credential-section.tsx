@@ -8,7 +8,6 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/client/api";
-import { track } from "@/lib/client/analytics";
 import { fetchList } from "@/lib/client/fetch-list";
 import { localToday } from "@/lib/client/date-window";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
@@ -161,11 +160,7 @@ function CredentialForm({ onUploaded }: { onUploaded: (credential: Credential) =
       const form = new FormData();
       form.append("file", file);
       form.append("expiresOn", date);
-      const uploaded = await run(async () => {
-        const result = await api.post<Credential>("/api/credentials", form);
-        track.credentialUploaded();
-        return result;
-      }, "Credential uploaded");
+      const uploaded = await run(() => api.post<Credential>("/api/credentials", form), "Credential uploaded");
       if (uploaded) {
         // Both fields clear, so nothing sends again. A refusal keeps them so the person can change one.
         if (fileInput.current) fileInput.current.value = "";

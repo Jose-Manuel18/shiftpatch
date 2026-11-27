@@ -6,6 +6,9 @@ import {
   canReview,
   countByValue,
   detailText,
+  EMAIL_KIND_LABELS,
+  emailModeText,
+  emailReasonText,
   REVIEW_MESSAGES,
   reopenedShiftIds,
   zoneLabel,
@@ -125,5 +128,37 @@ describe("export links", () => {
 
   it("leaves out an empty search, the 'all' outcome and an empty sort", () => {
     expect(auditExportHref({ q: "", filter: "all", sort: "" })).toBe("/api/audit-log/export");
+  });
+});
+
+describe("the email log's words", () => {
+  it("says why an email is held, sent or failed, in plain words", () => {
+    expect(emailReasonText("held", "no-sending-service")).toBe("No sending service is connected");
+    expect(emailReasonText("held", "reserved-address")).toBe("Reserved address: it can never receive mail");
+    expect(emailReasonText("held", "daily-cap")).toBe("Daily sending limit reached");
+    expect(emailReasonText("held", "sending")).toBe("Being sent");
+    expect(emailReasonText("sent", "demo-inbox")).toBe("Sent to the demo inbox, not to this address");
+    expect(emailReasonText("sent", null)).toBe("Sent to the recipient");
+    expect(emailReasonText("failed", "timeout")).toBe("Could not send: no answer in time");
+    expect(emailReasonText("failed", "http-401")).toBe("Could not send: the service refused our key");
+    expect(emailReasonText("failed", "http-429")).toBe("Could not send: the service's own limit was reached");
+    expect(emailReasonText("failed", "rejected-mj-0013")).toBe("Could not send (rejected-mj-0013)");
+  });
+
+  it("shows an unknown reason as the server sent it, and says nothing when there is none", () => {
+    expect(emailReasonText("held", "something-new")).toBe("something-new");
+    expect(emailReasonText("held", null)).toBe("");
+  });
+
+  it("says which mode is on, in one line, without an address", () => {
+    expect(emailModeText("log-only")).toContain("Held, not sent");
+    expect(emailModeText("demo-inbox")).toContain("one test inbox");
+    expect(emailModeText("live")).toContain("sent to the recipient shown");
+    expect(emailModeText(undefined)).not.toMatch(/@/);
+    for (const mode of ["log-only", "demo-inbox", "live"] as const) expect(emailModeText(mode)).not.toMatch(/@/);
+  });
+
+  it("has a short word for every kind", () => {
+    expect(Object.values(EMAIL_KIND_LABELS)).toEqual(["claimed", "cancelled", "credential"]);
   });
 });

@@ -46,12 +46,13 @@ database and never touch the real one.
 `pnpm e2e` runs the browser suite: Playwright drives the real app in Chromium through the spec's flows,
 using only the 15 test IDs (plus visible text where there is no ID). It needs no setup beyond the browser
 (`pnpm exec playwright install chromium`, once per machine; CI uses `--with-deps`). It does not use
-`DATABASE_URL`, `.env.local` or Docker. Playwright starts two things on free local ports:
+`DATABASE_URL`, `.env.local` or Docker. Playwright starts three things on free local ports:
 
 | What | How |
 |---|---|
 | A throwaway Postgres | `e2e/db-server.mts`: PGlite (the engine the unit tests use, with the same extensions) behind a TCP socket, with the real migrations and the spec's seed data. `src/db/client.ts` reaches it like any Postgres |
-| The app | `next build && next start`, the production build, with `DATABASE_URL` set to that database |
+| The app | `next build && next start`, the production build, with `DATABASE_URL` set to that database and no analytics key |
+| The app again, with analytics on | `e2e/keyed-server.mts` starts the same build a second time with a PostHog key and an analytics secret, and with PostHog replaced by a file (`e2e/support/posthog-capture.cjs`), for `e2e/analytics-keyed.e2e.ts`. Nothing is sent to PostHog |
 
 Every test starts by loading the seed data again (`e2e/support/fixtures.ts`, through the same `seed()` that
 `pnpm db:seed` runs), so tests can change anything and run in any order. The suite refuses a database that is
@@ -80,10 +81,12 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | Path | What |
 |---|---|
 | `src/app/api/` | One folder per route |
-| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), the date window (`date-window`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`); `directory` holds who may see whom |
+| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), the date window (`date-window`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`), the notifications and their sending (`email/`, see "Email notifications"). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`, `emails`); `directory` holds who may see whom |
 | `src/app/(app)/` | The signed-in pages (`/nurse`, `/agency`, `/admin`). `/` (sign-in) is outside it on purpose |
 | `src/components/` | `ui/` (button, field, tag, banner), `shell/` (session, top bar, theme choice, sign-in form, names from the directory, the quick jump), `list/` (the pinned bar, search, paging, list states, the date window, URL and refresh hooks every list shares, and the one page sync: refresh, changed-row marker, "Updated"), `shifts/` (the shift line's cells, the cancel pair, claim, selecting shifts and the bulk cancel bar), `nurse/`, `agency/` and `admin/` (the sections of each role page; the admin's shift, credential and timesheet sections also serve the record pages), `records/` (`/shifts/[id]`, `/nurses/[id]`, `/agencies/[id]`) |
 | `src/lib/client/` | Browser-side logic with no React in it: the API client, session and role routing, list state in the URL, list loading rules. `src/lib/theme.ts` is the theme choice |
+| `src/lib/analytics/`, `src/app/privacy/` | PostHog (see Analytics): the pseudonyms, the events the server sends, who may be measured and the person's switch, and the `/privacy` page |
+| `src/proxy.ts`, `src/lib/csp.ts` | The Content-Security-Policy on every answer: the proxy sets it, `csp.ts` builds it (see Security headers) |
 | `src/db/schema.ts` | Tables. `drizzle/` holds the SQL migrations |
 | `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
 | `drizzle/0002_search_indexes.sql` | `pg_trgm` and the trigram indexes behind search (`q`) |
@@ -92,6 +95,8 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | `drizzle/0005_cancellation_agency.sql` | `cancellations.agency_id` (filled from the shift for rows that already exist) and the indexes behind search and an agency's cancellations |
 | `drizzle/0006_scoped_search_indexes.sql` | The `btree_gin` extension and the composite indexes that make a search inside an agency or a nurse read only that scope (see Volume) |
 | `drizzle/0007_directory_indexes.sql` | The two indexes behind the directory's "does this nurse hold, or did they cancel, a shift of this agency?" (`shifts (claimed_by, agency_id)`, replacing the plain `claimed_by` index, and `cancellations (previous_nurse_id, agency_id)`) |
+| `drizzle/0008_email_log.sql` | The `email_log` table (every notification, held) and its indexes: the newest-first list under each filter, the recipient's foreign key, and trigram indexes on the subject and the address |
+| `drizzle/0009_analytics_opt_out.sql` | `users.analytics_opt_out`, the "Don't measure my use" switch. A nullable column with no default and no index: read and written with the user's row by primary key |
 | `e2e/` | The browser suite (`pnpm e2e`): one file per role plus `flows.e2e.ts` for flows that cross roles. `db-server.mts` is its own Postgres, `support/` holds the shared fixtures |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
 | `tests/volume.test.ts` | The volume test (see Volume) |
@@ -221,12 +226,15 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 |---|---|---|
 | `POST /api/auth/logout` | any signed-in role | Signs a cookie session out: answers 204 with no body and expires the cookie (see "Cookie sign-in") |
 | `GET /api/me` | any role | Who the token belongs to, as `{ id, name, role }`. Never cached |
+| `GET /api/me/analytics` | any role (own) | The person's "Don't measure my use" switch: `{ optOut, analyticsId, agencyGroup }`. `analyticsId` (the pseudonym PostHog knows them by) and `agencyGroup` (an agency user's group key) are `null` when they are opted out, a browser privacy signal (`Sec-GPC`, `DNT`) is on or there is no `ANALYTICS_ID_SECRET`. `optOut` is `true` when they never chose and `ANALYTICS_REQUIRE_CONSENT` is on. Never cached. See Analytics |
+| `PUT /api/me/analytics` | any role (own) | Body `{ "optOut": true \| false }`. Saves the switch and answers the same shape as `GET`. An audit row `me.analytics` for every change. 400 for any other body. The page `/privacy` (not an API route, public) has the switch |
 | `POST /api/credentials` | nurse | Uploads a credential. Form fields `file` (PDF, JPG or PNG) and `expiresOn` (`YYYY-MM-DD`). Starts as `pending` |
 | `GET /api/credentials` | nurse (own), admin (all) | `{ credentials }`. Admin filters: `status`, `nurseId` |
 | `POST /api/credentials/:id/review` | admin | Body `{ decision: "approved" \| "rejected" }` |
 | `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 for an unknown id |
 | `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token |
 | `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters, `q` and `sort` as the list |
+| `GET /api/emails` | admin | `{ emails, mode }`, newest first: every notification the app built, with what became of it (see "Email notifications"). Filters: `kind` (`shift-claimed`, `shift-cancelled`, `credential-reviewed`), `status` (`held`, `sent`, `failed`). Each row: `id, createdAt, recipientId, recipientName, recipientAddress, kind, subject, body, shiftId, credentialId, status, reason`. Default `limit` 50 |
 | `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours`. Optional `from` and `to` |
 | `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export"). Same `from` and `to` |
 | `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason` |
@@ -303,6 +311,7 @@ Every list above also takes two optional parameters. Both are checked: a bad one
 | `GET /api/audit-log` | actor name, action, target (not `detail`) | `createdAt`, `action`, `actorName` | Newest first |
 | `GET /api/timesheets` | shift id, role, nurse name, agency name | `date`, `hours`, `nurseName`, `agencyName` | Date, then start time |
 | `GET /api/cancellations` | shift id, previous nurse's name | `createdAt`, `shiftId`, `reason` | Newest first |
+| `GET /api/emails` | subject, recipient's address, recipient's name (not the body) | `createdAt`, `kind`, `status`, `subject`, `recipientName` | Newest first |
 
 `status` and `reason` sort alphabetically. Sorting by `date` on timesheets and shifts also orders by
 start time. Search and sort need the `pg_trgm` extension (migration 0002 creates it).
@@ -311,6 +320,65 @@ Status codes beyond the spec: 400 bad input, 401 `Not signed in`, 403 `Forbidden
 (a nurse asking for a credential file that is not theirs gets 403, not 404),
 409 for a shift that is no longer open, overlaps one the nurse holds, or is not claimed,
 429 `Too many failed logins, try again later` (see below).
+
+#### Email notifications
+
+Each notification is built, written to the `email_log` table, which the admin reads in the "Emails" section and in
+`GET /api/emails`, and, when sending is on, sent. With no sending settings **nothing is sent**: every email stays in the
+log, held (`ESCALATION.md`, "Escalation 2"). With the demo inbox settings the same emails are sent to one address the owner
+controls, never to their recipients.
+
+| When | Who is told | Subject |
+|---|---|---|
+| A nurse claims a shift (`shift-claimed`) | The nurse; the agency that owns the shift | `You're booked: RN shift with Sunrise Health Staffing on 2026-10-02`; `Maria Lopez claimed your RN shift on 2026-10-02` |
+| A claimed shift is cancelled (`shift-cancelled`) | The nurse who held it and the agency, except whoever cancelled it (they already see the banner). The text has the reason, `no-show` or `advance` | `Cancelled: your LPN shift with Sunrise Health Staffing on 2026-10-03`; `Cancelled: Maria Lopez's LPN shift on 2026-10-03 is open again` |
+| The admin approves or rejects a credential (`credential-reviewed`) | The nurse | `Your credential was approved` or `... was rejected` |
+
+- Plain text. A shift is described by its agency, role, date and times exactly as stored: 24-hour, facility-local, no time zone
+  conversion, and a shift that ends the next day says so (`19:00 to 07:00 (ends the next day)`). No document contents, no file
+  names and no passwords ever go in a message: a credential is named by its id and its expiry date.
+- A row is written **only after the action succeeded, in the same database transaction**, so a row never exists for a change
+  that did not happen. A notification can never fail the action or change its answer: it is written inside a savepoint, so if
+  writing it fails, only the log rows are dropped (a line goes to the server log) and the claim, cancel or review commits as before.
+- **Sending happens after the answer** (`after()` from `next/server`), once the transaction has committed, so a slow or failing
+  provider never slows the action, fails it or changes its answer. Each send has a 5 second timeout and is tried once, never
+  retried. Until it finishes the row is `held` with reason `sending`; then it becomes `sent` or `failed`.
+- `status` and `reason` of a row:
+
+  | status | reason | Meaning |
+  |---|---|---|
+  | `held` | `no-sending-service` | No service is configured (the default) |
+  | `held` | `reserved-address` | The address can never receive mail: `example.com`, `example.net`, `example.org` and their subdomains, and anything under `.example`, `.test`, `.invalid` or `.localhost`. The spec's sample users all have one. It is never sent to directly, whatever service is on |
+  | `held` | `daily-cap` | Today's limit of 50 sends (UTC day, counted from this table: `sent`, `failed` and waiting rows) is used up |
+  | `held` | `sending` | Written, waiting for its send after the response. A row left like this means the server stopped before the result was written |
+  | `sent` | `demo-inbox` or none | The provider accepted it (`Messages[0].Status` is `success`). `demo-inbox`: it went to the demo inbox instead of the recipient |
+  | `failed` | `http-401`, `http-429`, `http-<status>`, `timeout`, `network`, `rejected` or `rejected-<code>`, `transport-error` | The send did not go through. Only a short word is kept, never the provider's text |
+
+- The row always shows the **intended** recipient (`recipientId`, `recipientName`, `recipientAddress`) and the original text,
+  never the demo inbox's address or the `[demo]` additions. `GET /api/emails` also answers `mode`: `log-only`, `demo-inbox` or
+  `live`, which the screen turns into one line. It never carries an address or a key.
+- The admin list takes `q`, `sort`, `limit` and `offset` like the other lists (see "Search and sort"), and answers 400 to a bad
+  `kind`, `status`, `sort`, `limit`, `offset` or a `q` over 100 characters. Denied attempts and 400s are in the audit log.
+
+**Settings** (server environment variables, never in git, never in tests; set them in the hosting settings as sensitive):
+
+| Variable | What |
+|---|---|
+| `MAILJET_API_KEY` | The Mailjet API key |
+| `MAILJET_SECRET_KEY` | The Mailjet secret key |
+| `EMAIL_FROM` | The verified sender address |
+| `EMAIL_DEMO_INBOX` | One address that receives every email instead of its recipient. Subject starts `[demo]`, the body starts with a line naming who it was meant for (name and address). Reserved sample addresses are redirected too. Leave it out to send to real recipients |
+
+Mailjet is used only when the first three are all set; otherwise the log-only transport is chosen. Without `EMAIL_DEMO_INBOX` it
+sends only to real, non-reserved addresses. A demo inbox that is not an address, or is a reserved one, turns sending off.
+Mailjet's free plan allows 200 a day and 6,000 a month; the code stops at 50 a day. The transport is
+`src/lib/email/transport.ts` (`mailjetTransport`, Send API v3.1 with `fetch`, Basic auth, no SDK); who gets what and the cap are
+in `src/lib/email/delivery.ts`.
+
+**Switching to a real domain later**: verify the company's domain on Mailjet (its DNS records), set `EMAIL_FROM` to an address on
+it, and remove `EMAIL_DEMO_INBOX`. Nothing else changes. Mail sent *from a Gmail or other personal address* through a service can
+land in spam until a real domain is used. Another provider is one new object that implements `EmailTransport` and one line in
+`emailConfig`.
 
 #### Login attempt limit
 
@@ -369,47 +437,161 @@ count. Bad input is a normal JSON error. The answer is `text/csv; charset=utf-8`
 - The routes need the `Authorization` header, so a browser downloads the file with `fetch` and saves
   the blob. With the cookie (see "Cookie sign-in"), a plain download link also works for these `GET` routes.
 
+## Security headers
+
+Every answer carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`
+(`next.config.ts`), and, except for the build's static files in `/_next/static`, `/_next/image` and `/favicon.ico`, an enforced
+`Content-Security-Policy` (task I5). It is built in `src/lib/csp.ts` and set by `src/proxy.ts`, with two policies.
+
+**Pages** (every address that is not under `/api` or `/ingest`, the 404 page included), in production. The proxy makes a new nonce
+(16 random bytes) for every request and puts the policy on the request too, so Next reads the nonce from it and puts it on its own
+inline scripts and script tags. Pages already render on demand because of the theme cookie, which is what a nonce needs.
+
+```
+default-src 'self';
+script-src 'self' 'nonce-<new for every request>' 'strict-dynamic';
+style-src 'self' 'nonce-<same>' 'sha256-Z5XTK23DFuEMs0PwnyZDO9SWxemQ5HxcpVaBNuUJyWY=';
+style-src-attr 'unsafe-inline';
+img-src 'self' data: blob:;
+font-src 'self';
+connect-src 'self';
+object-src 'none';
+base-uri 'none';
+form-action 'self';
+frame-ancestors 'none';
+upgrade-insecure-requests
+```
+
+**API answers** (`/api/*` and `/ingest/*`: JSON, errors, CSV files, credential files, the PostHog proxy): `default-src 'none'; frame-ancestors 'none'`.
+None of them is shown as a page. The credential file is sent as a download (`Content-Disposition: attachment`; the screen links to it with
+`target="_blank"`), so it needs no `frame-src`, `object-src` or `img-src`.
+
+Why each choice, and every exception:
+
+- **No `'unsafe-inline'` and no `'unsafe-eval'` for scripts.** A script put into the page by an attacker has no nonce and does not run;
+  an inline `onclick` or `onerror` does not run either. `'strict-dynamic'` lets a script that has the nonce add more scripts (the way
+  Next loads its chunks); hosts in the list are ignored by browsers that understand it. Production never has `'unsafe-eval'`.
+- **`style-src-attr 'unsafe-inline'`** is the one loosening. A few components set `style="..."` (the loading skeletons' widths and one
+  spacer) and the server writes those attributes into the HTML. An attribute cannot run script or load anything. Style elements and
+  style sheets stay strict (`style-src`: our own files and the nonce), so a `<style>` injected into the page is refused.
+- **The `sha256-...` in `style-src`** is for one thing: Next's own 404 page (an address that is not a page) has an inline `<style>` that
+  React renders with no nonce. Allowing that exact text by hash keeps the page looking right. It is the hash of the text in Next 16.4.6;
+  if an upgrade changes it, `e2e/csp.e2e.ts` fails on the 404 page and the console line has the new hash (or the app gets its own
+  `not-found.tsx` and the hash goes).
+- **`img-src 'self' data: blob:`** and **`font-src 'self'`**: the app's own images and fonts (`next/font` serves its fonts from our own
+  address), and the `data:` and `blob:` forms the browser makes itself.
+- **`connect-src 'self'`**: the browser talks only to this app. PostHog goes through our own `/ingest` route (see Analytics), so PostHog's
+  hosts are not in the policy. With `disable_external_dependency_loading` on, PostHog loads nothing from `/ingest/static`; if it did, the
+  address is ours and `'strict-dynamic'` covers a script our own script adds.
+- **`object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`**: no plug-ins, no `<base>` to redirect relative
+  links, forms post only to us, nobody can frame the app (`X-Frame-Options: DENY` stays for browsers that only know that one).
+- **`upgrade-insecure-requests`**: on the live sites every request is HTTPS. Browsers leave `localhost` alone, so `pnpm dev`, `pnpm e2e`
+  and `*.localhost` still work over `http`.
+
+**Development.** `next dev` is the one place that differs, and `tests/csp.test.ts` pins the difference: the page policy gets
+`'unsafe-eval'` in `script-src` (React's debug tooling and Next's overlay use `eval`) and `style-src 'self' 'unsafe-inline'` (Next adds
+style tags with no nonce while it hot-reloads; a nonce would switch `'unsafe-inline'` off). Nothing else changes. A production build,
+`pnpm start` and every deploy get the strict policy.
+
+**Vercel's preview toolbar** (the comment and feedback bar on the QA site, which only shows to someone signed in to Vercel) loads a script
+from Vercel and talks to Vercel's hosts, so this policy blocks it. That is accepted: the policy is not opened for it. It does not touch
+the app, and the production site has no toolbar.
+
+**How it is checked.** `tests/csp.test.ts` covers the builders and the proxy: nonce present and new each time, no `'unsafe-eval'` in
+production, the API policy, which addresses the proxy skips. `e2e/csp.e2e.ts` runs against the production build: every page answer has the
+policy with its own nonce; an inline handler put into the page is refused; and the sign-in page, the three role pages and a record page
+and the 404 page in light and dark, the quick jump, claim, cancel, credential upload, opening a credential file as the admin, both CSV
+exports and the post-a-shift form all run with no `securitypolicyviolation` event and no CSP line in the console. With PostHog on, `e2e/analytics-keyed.e2e.ts` runs a whole
+session (a key, an identified person, the browser's events through `/ingest`) and fails on any violation: PostHog starts and sends to `/ingest/e/`, with no violation.
+
 ## Analytics
 
-PostHog (US cloud, project "ShiftPatch"), set up for the founder's wish list and built to be privacy-safe first (task I4). It is
-off unless `NEXT_PUBLIC_POSTHOG_KEY` is set. It is set in Vercel for Production and for the `qa` preview branch only, so a local
-run, the e2e suite, the unit tests and every other preview load nothing and send nothing. The key is public by design (it is in
-the page), but it is never put in git or in tests: use `NEXT_PUBLIC_POSTHOG_KEY=phc_test` to see the wiring locally.
+PostHog (US cloud, project "ShiftPatch"), set up for the founder's wish list and for a real production health app (tasks I4 and I7). It is
+off unless `NEXT_PUBLIC_POSTHOG_KEY` is set. The key is public by design (it is in the page), and it is read when a request is served, not
+frozen into the build, so the same build runs with and without it. It is set in Vercel for Production and for the `qa` preview branch only, so a
+local run, the e2e suite, the unit tests and every other preview load nothing and send nothing. It is never put in git or in tests.
 
-**What is tracked.** Page views (path only), and these events, each sent after the action succeeded (a refusal sends only its HTTP
-status). Every event also carries `role` (`nurse`, `agency` or `admin`) when someone is signed in, and nothing else about them.
+| Setting | What |
+|---|---|
+| `NEXT_PUBLIC_POSTHOG_KEY` | The project's public key (`phc_...`). With none, nothing is loaded, sent or stored, by the browser or by the server |
+| `ANALYTICS_ID_SECRET` | At least 32 random characters, server only. Makes the pseudonyms below. With none (or a shorter one), nobody is identified: page views and events stay anonymous |
+| `ANALYTICS_REQUIRE_CONSENT` | `true` (or `1`, `yes`, `on`) switches to opt-in: nobody is measured until they turn "Don't measure my use" off on `/privacy`. Off by default (the US way: measured unless the person opts out). For the European Union, later. There is no banner yet: the switch on `/privacy` is the whole of it |
 
-| Event | Properties | When |
-|---|---|---|
-| `$pageview` | none (the path, as `$pathname`) | A page opens. `/`, `/nurse`, `/agency`, `/admin`, or `/shifts/:id`, `/nurses/:id`, `/agencies/:id`; anything else is `/other` |
-| `signed_in` | `role` | The sign-in form succeeds |
-| `shift_claimed` | none | A claim succeeds |
-| `claim_refused` | `status` (400 to 599) | The server refuses a claim |
-| `shift_cancelled` | `reason` (`no-show` or `advance`) | A cancel succeeds. `role` is the actor's |
-| `shifts_bulk_cancelled` | `count` | A bulk cancel finishes, with at least one cancelled |
-| `shift_posted` | none | An agency posts a shift |
-| `credential_uploaded` | none | A nurse uploads a credential |
-| `credential_reviewed` | `result` (`approved` or `rejected`) | The admin reviews a credential |
-| `export_downloaded` | `list` (`timesheets` or `audit_log`) | "Export CSV" is clicked (the browser then downloads the file) |
-| `quick_jump_opened` | none | The quick jump (Cmd+K) opens |
-| `theme_changed` | `theme` (`system`, `light` or `dark`) | The theme choice changes |
+**Who is who in PostHog.** A signed-in person is a *pseudonym*: the HMAC-SHA256 of their user id with `ANALYTICS_ID_SECRET`, in hex, cut to
+32 characters (`src/lib/analytics/pseudonym.ts`). The same person always gets the same one, so their visits and their server events join
+up. PostHog never receives the real id, the name or the email, and without the secret nobody can turn a pseudonym back into an id or check
+a guess (our ids, such as `nurse-1`, are guessable, so a short secret is refused). The browser is told its pseudonym by the server
+(`GET /api/me/analytics`) and calls `identify(pseudonym)` after sign-in and on load when signed in; the only person property is `role`.
+`reset()` runs on sign-out and when another person signs in on the same browser, so two people are never joined. An agency's users, and
+every event about one of its shifts, carry the PostHog group `agency` = the HMAC of the agency id with a different prefix (so a group key
+can never equal a person's pseudonym). No agency name is ever sent. The visitor id is kept in this browser (`persistence:
+"localStorage+cookie"`, the cookie for this host only) so visits add up; the opt-out removes it.
 
-**What is never tracked.** No names, emails, ids of people or records, search text, file names, dates or document data. No query
-string (it holds search text), no record id (it becomes `:id`), no referrer. No session recording, no autocapture, no heatmaps,
-no dead or rage clicks, no surveys, no error capture, no feature flags. `identify`, `alias` and `group` are never called, so
-there are no person profiles. Do Not Track is respected. Nothing is stored in the browser (`persistence: "memory"`: no cookie, no
-local storage), so a reload is a new anonymous visitor, and signing out or signing in as someone else calls `reset()`.
+**What is tracked.** Page views (path only) and these events. Every event also carries `role` (`nurse`, `agency` or `admin`, the actor's)
+and nothing else about the person. A business event is sent **from the server**, once, after the change was saved and after the answer
+went out; the browser has no copy of it, so nothing counts twice.
 
-**How it is kept that way**, in three layers, each enough on its own (`src/lib/client/analytics.ts`, tested in
-`tests/client-analytics.test.ts`):
+| Event | Sent from | Properties | When |
+|---|---|---|---|
+| `$pageview` | browser | none (the path, as `$pathname`) | A page opens. `/`, `/nurse`, `/agency`, `/admin`, or `/shifts/:id`, `/nurses/:id`, `/agencies/:id`; anything else is `/other` |
+| `quick_jump_opened` | browser | none | The quick jump (Cmd+K) opens |
+| `theme_changed` | browser | `theme` (`system`, `light` or `dark`) | The theme choice changes |
+| `export_downloaded` | browser | `list` (`timesheets` or `audit_log`) | "Export CSV" is clicked (the browser then downloads the file) |
+| `signed_in` | server, `POST /api/auth/login` | none | A sign-in succeeded. Not a failed one |
+| `shift_claimed` | server, `POST /api/shifts/:id/claim` | none. Group `agency` = the shift's agency | A claim committed |
+| `claim_refused` | server, the same route | `status` (400 to 599). Group `agency` when the shift exists | The claim was refused (403, 409, 404...) |
+| `shift_cancelled` | server, `POST /api/shifts/:id/cancel` | `reason` (`no-show` or `advance`). Group `agency` = the shift's agency. `role` is who cancelled | A cancel committed |
+| `shift_posted` | server, `POST /api/shifts` | none. Group `agency` = the posting agency | A shift was saved |
+| `credential_uploaded` | server, `POST /api/credentials` | none | An upload was saved |
+| `credential_reviewed` | server, `POST /api/credentials/:id/review` | `result` (`approved` or `rejected`) | A review committed |
 
-1. `track` is the only way to send an event: one typed function per event above, with fixed words or a number as its only
-   properties. A call site cannot pass free text, a name or an id.
-2. `before_send` (`sanitizeEvent`) runs on everything PostHog is about to send. It drops every event that is not on the list
-   (so `$autocapture`, `$identify`, `$pageleave`, `$exception` and the rest never leave), rebuilds the properties from an allowlist,
-   checks each value again, rebuilds `$pathname` with `safePath`, and removes `$set`, `$set_once` and `$unset`. `$current_url`,
-   `$referrer`, `$referring_domain`, `$initial_*`, the title, the time zone and the screen size are gone.
-3. The PostHog settings switch off everything that reads the page or the person (`POSTHOG_CONFIG`).
+`$identify` (pseudonym, `role` only) and, when the browser joins an agency group, `$groupidentify` (type `agency`, key a pseudonym, no
+properties) are the only other things the browser sends. Bulk cancels are one `shift_cancelled` each: there is no separate bulk event.
+
+**What is never tracked.** No names, emails, real ids of people or records, search text, free text, file names, dates, or document data. **No TB
+test results, license documents or any other health data, ever.** PostHog's HIPAA agreement (BAA) is only on its paid plans, and we are not
+on one, so the rule is to never send health data at all, not to rely on an agreement. No query string (it holds search text), no record id (it becomes
+`:id`), no referrer. No session recording, no autocapture, no heatmaps, no dead or rage clicks, no surveys, no error capture, no feature flags.
+The visitor's IP address is not forwarded (the browser's goes through our `/ingest` route, which does not pass it on; the server's events are
+sent with GeoIP off and no client address), and the project discards IPs on its side too. Browser events carry `$geoip_disable` as well:
+they reach PostHog from our server, so a location lookup would place every visitor at the server's data centre.
+
+**Consent, the US way, ready for Europe.**
+
+- **`/privacy`** (`src/app/privacy/page.tsx`) says in plain words what is measured, what never is, why, and how to turn it off. It is public and is
+  linked from the sign-in page and from the foot of every signed-in page.
+- **"Don't measure my use"** is a switch on that page, one per person, kept in the database (`users.analytics_opt_out`: `true` opted out, `false`
+  allowed, `null` never chose, so the deployment's default decides). `GET /api/me/analytics` answers `{ optOut, analyticsId, agencyGroup }`
+  (`analyticsId` and `agencyGroup` are `null` when the person is opted out, a browser signal is on or there is no secret) and `PUT` with
+  `{ "optOut": true | false }` saves it and answers the same shape. Any signed-in role, only their own. It follows the route rules like
+  every other route (401, 400 in the error shape, 405, an audit row `me.analytics` for every change).
+- **When someone is opted out, nothing is sent for them**: the browser does not load PostHog, or stops it, resets it and removes the cookie and
+  local storage entry it kept (`opt_out_capturing`); the server checks the switch (one primary-key read, after the answer) before it sends any event.
+- **Browser signals always win.** `Sec-GPC: 1` or `DNT: 1` on a request means the server sends nothing for it, and `navigator.globalPrivacyControl`
+  or `doNotTrack` in the browser means PostHog is never loaded. They win over the switch and over `ANALYTICS_REQUIRE_CONSENT`.
+- **Another open tab** keeps its old setting until it is reloaded (the setting is read when a page loads); the server side takes the change at once.
+- **Before sign-in** the page cannot know who is there, so the sign-in page counts its visitors anonymously (page views only, no pseudonym).
+  A browser signal stops that too. With `ANALYTICS_REQUIRE_CONSENT`, nothing is counted before sign-in.
+
+**How it is kept that way**, in layers, each enough on its own (`src/lib/analytics/`, `src/lib/client/analytics.ts`; tests in
+`tests/analytics.test.ts` and `tests/client-analytics.test.ts`):
+
+1. `track` (browser) and `reportAfterResponse` (server) are the only ways to send an event: one typed function or event name each, with fixed
+   words or a number as the only properties (`src/lib/analytics/schema.ts` is the one list). A call site cannot pass free text, a name or an id.
+2. The server rebuilds each event's properties from that list and drops anything else. The browser's `before_send` (`sanitizeEvent`) runs on
+   everything PostHog is about to send: it drops every event that is not on the list (so `$autocapture`, `$pageleave`, `$exception` and the rest never
+   leave, and neither does a business event a browser might try to send), rebuilds the properties from an allowlist, rebuilds `$pathname` with
+   `safePath`, and allows only `$identify` for a 32-hex pseudonym with `$set: { role }`, `$groupidentify` for the `agency` group by a pseudonym,
+   and `$groups: { agency: pseudonym }`. An event whose `distinct_id` is not a random visitor id or a pseudonym is dropped. `$set_once`, `$unset`, any other person
+   property, `$current_url`, `$referrer`, `$referring_domain`, `$initial_*`, the title, the time zone and the screen size are gone.
+3. The PostHog settings switch off everything that reads the page (`POSTHOG_CONFIG`).
+4. The decision whether anything runs at all (`planAnalytics`, `src/lib/analytics/signals.ts`): a signal, then the switch, then the default.
+
+**Server events never slow down, fail or change an answer.** They are sent with `posthog-node` from `after()` (`next/server`), so the answer is out first
+and the function stays alive until the event is flushed (`shutdown`), which is what Vercel needs. Each runs in a `try`, with a short timeout and no
+retries, and logs only the kind of error. A report is made only once the change is committed (or, for `claim_refused`, once it was refused). The server
+talks to `https://us.i.posthog.com` directly, with the same project key, GeoIP off and no client address. `tests/analytics.test.ts` runs the real
+library with `fetch` stubbed: failing, a 500 and a 429 leave every answer as it was.
 
 The PostHog project has the same locks on its side, as a second line: client IPs are discarded, and session recording, autocapture,
 heatmaps, dead clicks and surveys are off. The settings in the code are still required.
@@ -429,5 +611,9 @@ the `Authorization` header would reach PostHog. The route builds its own request
 - It needs no sign-in (the sign-in page reports too), writes no audit row, and is never cached.
 - `skipTrailingSlashRedirect` is on in `next.config.ts`, because PostHog's paths end in a slash.
 
-`pnpm e2e` builds without a key and checks that a whole session sends nothing to `/ingest` or outside the app
-(`e2e/analytics.e2e.ts`). The proxy's rules are in `tests/ingest.test.ts`.
+**How it is tested.** `pnpm e2e` runs two app servers from one build. The first has no key and checks that a whole session sends nothing to
+`/ingest` or outside the app (`e2e/analytics.e2e.ts`). The second (`e2e/keyed-server.mts`) has a key and a secret, with PostHog replaced by a file
+(`e2e/support/posthog-capture.cjs`: nothing leaves the machine), and `e2e/analytics-keyed.e2e.ts` checks what a real browser and the real server
+send: the pseudonym and the group, the server's business events once each, no browser copy, nothing naming anyone, no CSP violation, and nothing at
+all for someone opted out (also by the switch on `/privacy`), with Global Privacy Control, or with Do Not Track, with the stored visitor id removed.
+The proxy's rules are in `tests/ingest.test.ts`.

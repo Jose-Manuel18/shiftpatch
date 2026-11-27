@@ -25,6 +25,34 @@ test.describe("across roles", () => {
     await expect(row).toContainText("Maria Lopez");
   });
 
+  test("a claim writes two held emails, and the admin's Emails section shows them", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await shiftRow(page, "shift-3").getByTestId("shift-claim-button").click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift claimed");
+
+    await signIn(page, PEOPLE.admin);
+    const emails = section(page, "Emails");
+    await expect(emails).toContainText("Held, not sent");
+    const rows = emails.getByRole("row");
+    await expect(rows).toHaveCount(3); // the heading row and the two emails
+    const toNurse = rows.filter({ hasText: "You're booked: RN shift with Metro Care Partners on 2026-10-04" });
+    await expect(toNurse).toContainText("maria.lopez@example.com");
+    await expect(toNurse).toContainText("held");
+    await expect(toNurse).toContainText("Reserved address");
+    const toAgency = rows.filter({ hasText: "Maria Lopez claimed your RN shift on 2026-10-04" });
+    await expect(toAgency).toContainText("admin@metrocare.example");
+    await expect(emails).toContainText("Showing 2 of 2");
+
+    // The subject opens to the exact text, with the times as stored.
+    await toNurse.locator("summary").click();
+    await expect(toNurse).toContainText("Time: 19:00 to 07:00 (ends the next day)");
+
+    // Search and the kind filter run on the server and keep to the address.
+    await emails.getByRole("searchbox", { name: "Search emails" }).fill("metrocare");
+    await expect(emails).toContainText("Showing 1 of 1");
+    await expect(page).toHaveURL(/emails\.q=metrocare/);
+  });
+
   test("a shift that overlaps one the nurse holds is refused, and the banner says so", async ({ page }) => {
     // nurse-1 holds shift-2 (2026-10-03, 07:00 to 19:00). This one runs inside it.
     await signIn(page, PEOPLE.agencyA);

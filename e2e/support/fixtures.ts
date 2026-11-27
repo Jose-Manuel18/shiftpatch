@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from "@playwright/test";
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { seed } from "../../src/db/seed";
 import { DEFAULT_DB_PORT, databaseUrl, localDatabaseUrl } from "./local-db";
@@ -20,6 +21,11 @@ const database = drizzle(url);
 /** Loads the spec's seed data again: the same function `pnpm db:seed` runs, on the suite's own database only. */
 export async function resetDatabase(): Promise<void> {
   await seed(database as never);
+}
+
+/** Sets one person's "Don't measure my use" choice straight in the suite's own database (`true` opted out, `null` never chose). */
+export async function setAnalyticsChoice(userId: string, choice: boolean | null): Promise<void> {
+  await database.execute(sql`update users set analytics_opt_out = ${choice} where id = ${userId}`);
 }
 
 export const test = base.extend<{ fresh: void }>({

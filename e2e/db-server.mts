@@ -21,9 +21,9 @@ const db = drizzle(pglite, { schema });
 await migrate(db, { migrationsFolder: "drizzle" });
 await seed(db as never);
 
-// Several connections, because the app's pool opens more than one. The server takes turns between them
-// and keeps a transaction on one connection until it ends.
-const server = new PGLiteSocketServer({ db: pglite, port, host: "127.0.0.1", maxConnections: 20 });
+// Several connections, because the app's pool opens more than one, and there are two app servers (the second one has analytics on). The
+// server takes turns between them and keeps a transaction on one connection until it ends.
+const server = new PGLiteSocketServer({ db: pglite, port, host: "127.0.0.1", maxConnections: 40 });
 await server.start();
 console.log(`e2e database ready on 127.0.0.1:${port}`);
 

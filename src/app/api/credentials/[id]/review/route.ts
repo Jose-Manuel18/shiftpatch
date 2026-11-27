@@ -2,8 +2,11 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { credentials } from "@/db/schema";
+import { reportAfterResponse } from "@/lib/analytics/server";
 import { audit } from "@/lib/audit";
 import { deny, requireUser } from "@/lib/auth";
+import { notifyCredentialReviewed } from "@/lib/email/notify";
+import { sendAfterResponse, type PendingSend } from "@/lib/email/send";
 import { selectCredentials } from "@/lib/credentials";
 import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
 
@@ -18,16 +21,22 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
   if (!existing) throw new HttpError(404, "Credential not found");
 
   // One conditional update, so two admins reviewing at once cannot both succeed.
+  const toSend: PendingSend[] = [];
   const reviewed = await db.transaction(async (tx) => {
     const [row] = await tx
       .update(credentials)
       .set({ status: decision, reviewedBy: user.id, reviewedAt: new Date() })
       .where(and(eq(credentials.id, id), eq(credentials.status, "pending")))
       .returning({ id: credentials.id });
-    if (row) await audit({ actorId: user.id, action: "credential.review", outcome: "ok", target: id, detail: { decision } }, tx);
+    if (row) {
+      await audit({ actorId: user.id, action: "credential.review", outcome: "ok", target: id, detail: { decision } }, tx);
+      toSend.push(...(await notifyCredentialReviewed(tx, id, decision))); // logged (B8); never fails the review
+    }
     return row !== undefined;
   });
   if (!reviewed) return deny(user, request, "Credential was already reviewed", 409);
+  sendAfterResponse(toSend); // after the answer is out, and only now that the review has committed
+  reportAfterResponse(request, user, { name: "credential_reviewed", result: decision });
 
   const [credential] = await selectCredentials().where(eq(credentials.id, id));
   return json(credential);

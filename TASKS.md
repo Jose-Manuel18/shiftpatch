@@ -55,12 +55,34 @@ sign-in does not work.
   respected. Page views are sent by hand with the path only (`/shifts/:id`). Eleven typed events (`src/lib/client/analytics.ts`),
   sent after the action succeeded, plus `claim_refused` with its status; a `before_send` allowlist drops anything else. The only
   person-ish property is the viewer's role. Sign-out resets PostHog. `/spec-check`: both items NOT IN SPEC. README "Analytics" lists it all.
-- [ ] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
+- [x] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
   Depends on: F7. Also I4, if PostHog is built.
+  Done 2026-11-27: an enforced policy on every answer except the build's static files, set by `src/proxy.ts` and built in
+  `src/lib/csp.ts`. Pages: `default-src 'self'`, scripts only with a fresh per-request nonce plus `'strict-dynamic'` (no
+  `'unsafe-inline'`, no `'unsafe-eval'` in production), style elements with the nonce, `style-src-attr 'unsafe-inline'` for the
+  `style=""` attributes only, `connect-src 'self'` (PostHog goes through `/ingest`), `object-src 'none'`, `base-uri 'none'`,
+  `frame-ancestors 'none'`, `upgrade-insecure-requests`. API and `/ingest` answers: `default-src 'none'; frame-ancestors 'none'`
+  (the credential file is a download, so it needs nothing more). One hash exception, for Next's own 404 page style. Development
+  alone adds `'unsafe-eval'` and un-nonced styles, pinned in `tests/csp.test.ts`. Vercel's preview toolbar on QA is blocked on
+  purpose. `e2e/csp.e2e.ts` fails on any `securitypolicyviolation` across the main flows in light and dark; PostHog checked by hand
+  with `phc_test`. README "Security headers" lists every exception and why.
 - [x] **I6. Production build in CI.** Done 2026-11-26: a `build` job runs `pnpm build` on every pull
   request. B4 passed CI but failed on Vercel: two files imported each other, and only the production
   build loads them in the order that crashes. This job catches that before Vercel does.
   Depends on: nothing.
+- [x] **I7. PostHog for production.** Owner decision 2026-11-27: move analytics from "demo-safe" to what a real production
+  health app ships. Pseudonymous identify (HMAC of the user id, `ANALYTICS_ID_SECRET`), the `agency` group, business events sent
+  from the server after the response, a `/privacy` page, a per-user "Don't measure my use" switch (`GET`/`PUT /api/me/analytics`),
+  GPC and DNT always win, an opt-in mode for Europe (`ANALYTICS_REQUIRE_CONSENT`). Health data never goes into an event.
+  Depends on: I4, I5.
+  Done 2026-11-27: `ANALYTICS_ID_SECRET` makes the pseudonym (`src/lib/analytics/pseudonym.ts`); with none, nobody is identified. The browser
+  `identify`s by it (role only) and joins the `agency` group; the visitor id now persists (`localStorage+cookie`) and the opt-out removes it. The
+  seven business events (`signed_in`, `shift_claimed`, `claim_refused`, `shift_cancelled`, `shift_posted`, `credential_uploaded`,
+  `credential_reviewed`) are sent by the server with `posthog-node` after the answer (`after()`), and their browser copies are gone. `/privacy`, the
+  "Don't measure my use" switch (`users.analytics_opt_out`, migration 0009, `GET`/`PUT /api/me/analytics`), `Sec-GPC`/DNT on both sides and
+  `ANALYTICS_REQUIRE_CONSENT`. The `before_send` allowlist now also passes `$identify`, `$groupidentify` and `$groups`, with only the allowed fields.
+  New unit tests, a volume probe for the new column, and a second e2e server with analytics on (PostHog replaced by a file) for
+  `e2e/analytics-keyed.e2e.ts`. `/spec-check`: all eight items NOT IN SPEC. AGENTS.md rule 56 rewritten. README "Analytics" lists every event.
 
 ## Backend
 
@@ -121,9 +143,22 @@ sign-in does not work.
   that change data need a same-origin `Origin` (403 otherwise). New `POST /api/auth/logout` (204).
   The spec's header flow is unchanged. Listed in README ("Cookie sign-in").
   Depends on: D1 (only if the decision is "cookie").
-- [ ] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
+- [x] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
   the seed addresses (`example.com`, `.example`).
   Depends on: F7.
+  Done 2026-11-27 (pull request open; the owner merges): every notification is built and written to a log the admin
+  reads, and sent only to a demo inbox. There is no sending service of the company's own (`ESCALATION.md`, "Escalation
+  2"; owner decisions 2026-11-27). A claim writes an email to the nurse and one to the agency; a cancel to the nurse and
+  the agency, except whoever cancelled, with the reason; a credential review to the nurse. Written only after the action
+  succeeded, in its transaction, inside a savepoint, so a notification never fails the action or changes its answer.
+  Table `email_log` (migration 0008). Without settings nothing is sent: `held` with `no-sending-service`, or
+  `reserved-address` for `example.com`, `.net`, `.org` (and subdomains) and `.example`, `.test`, `.invalid`, `.localhost`,
+  a rule that holds even once a service is on. With `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `EMAIL_FROM` and
+  `EMAIL_DEMO_INBOX` set, a Mailjet transport (`fetch`, no SDK) sends every email to the demo inbox after the response
+  (`after()`, 5 s timeout, no retry), at most 50 a day counted from the log (`daily-cap`), and the row becomes `sent` or
+  `failed`. The list always shows the intended recipient. `GET /api/emails` (admin, `q`, `kind`, `status`, `sort`, paging,
+  and `mode`) and the admin's "Emails" section. Tested at 20,000 emails in the volume test. `/spec-check`: see the pull
+  request. See README "Email notifications".
 - [x] **B9. Apply the recruiter's answers.** Done 2026-11-26: the recruiter answered "up to your
   judgment" for all three `PENDING.md` items, so each fallback is now the decision. Rule 29 stays.
   `GET /api/cancellations?shiftId=` takes a comma list of up to 100 ids, for the admin badge marker.

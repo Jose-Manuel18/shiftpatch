@@ -685,6 +685,7 @@ mockups play that part.
 | `/shifts/[id]` | any role | One shift (task F5) |
 | `/nurses/[id]` | admin | One nurse (task F5) |
 | `/agencies/[id]` | admin | One agency (task F5) |
+| `/privacy` | anyone | What is measured, what never is, and the "Don't measure my use" switch (task I7). Public: it needs no sign-in |
 
 Someone who is not signed in is sent to `/`. Someone who opens another role's page is sent to their
 own. A nurse who opens their own `/nurses/[id]`, or an agency its own `/agencies/[id]`, is sent to
@@ -846,7 +847,8 @@ One narrow column, 23rem wide, centered, starting a sixth of the way down the wi
 3. The form, headed "Sign in": the banner when there is one, Email, Password, the button.
 4. A foot line: "Nurses, agencies and the admin all sign in here. Times are 24-hour, local to the
    facility."
-5. The theme choice, with its "Theme" label showing, on its own line under the foot line. It comes
+5. A "Privacy" link on its own line under the foot line (task I7), in the label size. It opens `/privacy`.
+6. The theme choice, with its "Theme" label showing, on its own line under the link. It comes
    after the form in the tab order, so Email is still the first field a keyboard reaches.
 
 | Test ID | Element |
@@ -994,6 +996,7 @@ updated.
 | 3 | Cancellations | Every cancel, newest first, 10 rows | Reason filter with counts; search (nurse, shift id); count; paging | `GET /api/cancellations` |
 | 4 | Audit log | Every change and refused attempt, newest first, 10 rows | Outcome filter with counts (all, ok, denied); search (actor, action, target); count; paging; Export CSV | `GET /api/audit-log`, `GET /api/audit-log/export` |
 | 5 | Timesheets | One line per filled shift up to today, latest first, 10 rows | Search (nurse, agency, role, shift id); dates; sort; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
+| 6 | Emails | Every notification the app built, newest first, 10 rows | Kind filter with counts (all, claimed, cancelled, credential); status select (any, held, sent, failed); search (recipient, subject); count; paging | `GET /api/emails` |
 
 | Test ID | Element |
 |---|---|
@@ -1023,6 +1026,20 @@ updated.
   cell's `<time datetime>`), actor (name, or "Not signed in" for a failed sign-in with no account),
   action, outcome tag (`ok`, `denied`), target (a link when it is a shift), detail (the JSON as sent,
   one line, cut with an ellipsis, the full text in `title`).
+- **Emails (task B8):** the log of every notification, and what became of it. The section's one-line hint says which mode the
+  server is in, from `mode` in the answer, and never names an address: log-only, "Held, not sent: no email service is connected
+  yet, so each notification waits here exactly as it would be sent."; demo, "Demo mode: every email is sent to one test inbox,
+  not to the recipient shown. Sample addresses are never emailed directly."; live, "Each email is sent to the recipient shown.
+  Sample addresses, such as example.com, are held." Columns: built at (a `<time>`, the viewer's zone), to (the intended name, the
+  address under it in the mono cut), kind (a neutral chip: `claimed`, `cancelled`, `credential`), subject, status. The subject
+  is a `<details>` summary: it opens to the exact text, in the `sunken` tone with its line breaks, then the shift it is about (a
+  link) or the credential id. No JavaScript, so it works with the keyboard and a screen reader as it is. The status cell is the
+  word (`held`, `sent`, `failed`) with its reason under it in the muted `sub` line, in plain words ("Reserved address: it can
+  never receive mail", "Sent to the demo inbox, not to this address", "Could not send: no answer in time"). The kind filter has
+  counts like the others; the status is a select behind "Filters" on a phone, and lives in the address as `emails.status`. A
+  kind or status that narrows the list counts toward the "Filters" badge. Empty: "No emails yet. When a nurse claims or cancels
+  a shift, or a credential is reviewed, its email is kept here." The section sits last, after Timesheets, so the five sections
+  the test IDs live in keep their places.
 - **Export CSV** is a link to the export route with the list's current search, filter and sort. The
   section's hint says it: "The file holds every matching line, not only this page."
 - **Empty states:** Shifts: "No shifts yet. They appear here as agencies post them." Credentials on
@@ -1032,6 +1049,25 @@ updated.
   sideways. Each bar is compact, with its status filter behind "Filters". Five section links do not
   fit one row, so the row scrolls sideways. This screen is for a desk, and it stays usable, not
   comfortable, on a phone.
+
+### Privacy (`/privacy`, task I7)
+
+A public text page, outside the app shell (it has no top bar, so it also opens from the sign-in page). One column, 42rem wide, centered:
+the wordmark, the heading "Privacy", one lede sentence, then five sections in this order, each an `h2` with plain sentences or a short list:
+"What is measured", "How you are named", "What is never measured", "Why", "How to turn it off". The switch sits inside the last one.
+The foot, under a rule, has one link: "Back to your page" for someone signed in, "Back to sign in" for a stranger. Copy follows "Copy voice":
+short sentences, "sign in", no em dashes.
+
+- **The switch** is one native checkbox, labeled "Don't measure my use", 44 px tall to tap, checked when the person is opted out. It saves the
+  moment it changes (`PUT /api/me/analytics`) and the banner (the page's own, in the switch's block) says "Your use is not measured" or
+  "Your use is measured". The checkbox keeps its place while the request runs; a second change while busy is ignored, like every action.
+- **States:** a stranger sees "Sign in to change this setting. It is kept on your account." and no checkbox. While the session or the setting is
+  being read it says "Checking your session" or "Checking your setting". If the setting cannot be read, one line says so and to reload.
+  When the browser sends Global Privacy Control or Do Not Track, a line says nothing is sent from it whatever the switch says. When the
+  deployment requires consent, a line says measuring is off until the person allows it and that turning the switch off allows it.
+- **The app's foot** (every signed-in page): one "Privacy" link under the page, left aligned with the page, in the label size and faded ink.
+  It is not in the top bar, which is full on a phone.
+- No test ID is added to any existing element. The 15 test IDs are untouched.
 
 ### Record pages (task F5)
 
@@ -1099,7 +1135,7 @@ half of F7 and is not in this list.
 | **F1** App shell and sign-in | The tokens (below) with all three theme choices, the theme choice control and its cookie, both fonts, the base components of section 5 (lift the CSS from `design/mockups/states.html`), the top bar, the banner and its rules, "States of every action", the Sign in screen, the addresses table and its redirects. Also the shared list pieces every later task needs: the pinned bar, status filter, search, the "Dates" select (it sends `from` and `to` once B15 is in), count and paging, URL state, the 15-second refresh, and the five list states |
 | **F2** Nurse page | The Nurse screen: four sections, seven test IDs, the cancel pair preset to `advance`, the credential form that uploads by itself and by its button, the phone layout |
 | **F3** Agency page | The Agency screen: three sections, six test IDs, the post form, the `cancelled` marker |
-| **F4** Admin page | The Admin screen: five sections, six test IDs, the badge. Cancellations is a section here too (it was not in the task before) |
+| **F4** Admin page | The Admin screen: five sections (B8 later added a sixth, Emails), six test IDs, the badge. Cancellations is a section here too (it was not in the task before) |
 | **F5** All-day tools | The three record pages, the quick jump, selection and "Cancel N shifts", names from the directory. No bulk approve |
 | **F6** End-to-end tests | The test ID tables above are the checklist. Assert the banner's text exactly, and that `/` shows the form while signed in. Fill only `credential-upload-input` and `credential-expiry-date-input`, click nothing, and assert "Credential uploaded" appears once and one row was added |
 | **F7** Accessibility, phone, volume | PRODUCT.md "Accessibility & Inclusion"; the 720 px breakpoint; the paging mockup in the state sheet; both themes, each reached by the device setting and by the theme choice; the theme choice by keyboard and screen reader; no wrong-theme flash on load. The phone and accessibility half is done: its decisions are listed under "Design lead decisions" at the top, and what was checked is in section 7, "Phone and accessibility check" |

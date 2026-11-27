@@ -130,6 +130,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
       call<T>(path, { ...rest, query }),
     post: <T = unknown>(path: string, body?: unknown, rest: Omit<RequestOptions, "method" | "body"> = {}) =>
       call<T>(path, { ...rest, method: "POST", body }),
+    put: <T = unknown>(path: string, body?: unknown, rest: Omit<RequestOptions, "method" | "body"> = {}) =>
+      call<T>(path, { ...rest, method: "PUT", body }),
     /** One handler for the whole app: what to do when the server says the session is gone. */
     setUnauthorizedHandler(handler: ((error: ApiError) => void) | undefined) {
       onUnauthorized = handler;

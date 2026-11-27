@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "@/db/client";
 import { shifts } from "@/db/schema";
+import { reportAfterResponse } from "@/lib/analytics/server";
 import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { withDateWindow } from "@/lib/date-window";
@@ -57,6 +58,7 @@ export const POST = route(async (request) => {
     return created.id;
   });
 
+  reportAfterResponse(request, agency, { name: "shift_posted" }); // only now that the shift is saved
   const shift = await findShift(id);
   if (!shift) throw new HttpError(500, "Internal server error");
   return json(shift, 201);

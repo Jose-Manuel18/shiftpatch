@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { GET as agencyCounts } from "@/app/api/agencies/[agencyId]/shifts/counts/route";
 import { GET as auditExport } from "@/app/api/audit-log/export/route";
 import { GET as auditLog } from "@/app/api/audit-log/route";
+import { GET as emailList } from "@/app/api/emails/route";
 import { GET as shiftCounts } from "@/app/api/shifts/counts/route";
 import { GET as shiftList } from "@/app/api/shifts/route";
 import { GET as timesheetExport } from "@/app/api/timesheets/export/route";
@@ -16,7 +17,7 @@ import { recorder } from "./recorder";
 // That must change nothing a caller can see: the same rows in the same order, whatever the page size, with no row repeated
 // or skipped between pages. Checked on a loaded database (scripts/volume.ts), where every sort has ties and deep offsets.
 recorder.keepData = true;
-const SIZE = { agencies: 4, nurses: 80, shifts: 1_500, nurse1Shifts: 40, nurse2Shifts: 10, auditRows: 1_200 };
+const SIZE = { agencies: 4, nurses: 80, shifts: 1_500, nurse1Shifts: 40, nurse2Shifts: 10, auditRows: 1_200, emailRows: 900 };
 
 beforeAll(async () => {
   await loadVolume(db as never, SIZE);
@@ -46,6 +47,10 @@ const LISTS = [
   { name: "audit log, sort=-action, outcome=denied", handler: auditLog, path: "/api/audit-log", key: "entries", as: "admin-1", query: { sort: "-action", outcome: "denied" }, id: "id" },
   { name: "audit log, q=claim", handler: auditLog, path: "/api/audit-log", key: "entries", as: "admin-1", query: { q: "claim" }, id: "id" },
   { name: "audit log, sort=actorName (joined first)", handler: auditLog, path: "/api/audit-log", key: "entries", as: "admin-1", query: { sort: "actorName" }, id: "id" },
+  { name: "emails, newest first", handler: emailList, path: "/api/emails", key: "emails", as: "admin-1", query: {}, id: "id" },
+  { name: "emails, sort=-subject, status=held", handler: emailList, path: "/api/emails", key: "emails", as: "admin-1", query: { sort: "-subject", status: "held" }, id: "id" },
+  { name: "emails, sort=kind, q=shift", handler: emailList, path: "/api/emails", key: "emails", as: "admin-1", query: { sort: "kind", q: "shift" }, id: "id" },
+  { name: "emails, sort=recipientName (joined first)", handler: emailList, path: "/api/emails", key: "emails", as: "admin-1", query: { sort: "recipientName" }, id: "id" },
   { name: "timesheets, default order", handler: timesheets, path: "/api/timesheets", key: "timesheets", as: "admin-1", query: {}, id: "shiftId" },
   { name: "timesheets, sort=-hours", handler: timesheets, path: "/api/timesheets", key: "timesheets", as: "admin-1", query: { sort: "-hours" }, id: "shiftId" },
   { name: "timesheets, q=rn, sort=date", handler: timesheets, path: "/api/timesheets", key: "timesheets", as: "admin-1", query: { q: "rn", sort: "date" }, id: "shiftId" },
