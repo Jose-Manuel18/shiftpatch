@@ -1,0 +1,110 @@
+import { expect, PEOPLE, section, shiftRow, signIn, test } from "./support/fixtures";
+
+const PDF = { name: "license.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") };
+
+test.describe("nurse", () => {
+  test("the open-shifts list holds the spec's two open shifts, each with a claim button", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await expect(page.getByTestId("shift-list-item")).toHaveCount(2);
+    await expect(shiftRow(page, "shift-1")).toBeVisible();
+    await expect(shiftRow(page, "shift-3")).toBeVisible();
+    await expect(page.getByTestId("shift-claim-button")).toHaveCount(2);
+  });
+
+  test("a claim succeeds, even next to a shift the nurse holds (spec: nurse-1 holds shift-2 and claims shift-1, they touch at 07:00)", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await shiftRow(page, "shift-1").getByTestId("shift-claim-button").click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift claimed");
+    // The row leaves the open list and shows in My shifts, which has the cancel button.
+    await expect(shiftRow(page, "shift-1")).toHaveCount(0);
+    const mine = section(page, "My shifts");
+    await expect(mine).toContainText("shift-1");
+    await expect(mine).toContainText("shift-2");
+    await expect(mine.getByTestId("shift-cancel-button")).toHaveCount(2);
+  });
+
+  test("the nurse with the expired credential is refused, in the banner, and the shift stays open", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse2);
+    await shiftRow(page, "shift-1").getByTestId("shift-claim-button").click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Credential expired, cannot claim shift");
+    await expect(shiftRow(page, "shift-1")).toBeVisible();
+    await expect(section(page, "My shifts")).not.toContainText("shift-1");
+  });
+
+  test("the claim button is never disabled, before or after a refusal", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse2);
+    const buttons = page.getByTestId("shift-claim-button");
+    await expect(buttons).toHaveCount(2);
+    for (const button of await buttons.all()) await expect(button).toBeEnabled();
+    await buttons.first().click();
+    await expect(page.getByTestId("notification-banner")).toContainText("Credential expired");
+    for (const button of await buttons.all()) await expect(button).toBeEnabled();
+    // Pressing again is allowed and answers the same.
+    await buttons.first().click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Credential expired, cannot claim shift");
+  });
+
+  test("the banner stays through searching, and goes at the next action", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await shiftRow(page, "shift-1").getByTestId("shift-claim-button").click();
+    const banner = page.getByTestId("notification-banner");
+    await expect(banner).toHaveText("Shift claimed");
+
+    // A search is not an action: the banner stays.
+    await section(page, "Open shifts").getByRole("searchbox").fill("shift-3");
+    await expect(page.getByTestId("shift-list-item")).toHaveCount(1);
+    await expect(banner).toHaveText("Shift claimed");
+
+    // The next action replaces it, and there is still only one banner.
+    await section(page, "My shifts").getByTestId("shift-cancel-button").first().click();
+    await expect(banner).toHaveText("Shift cancelled");
+    await expect(page.getByTestId("notification-banner")).toHaveCount(1);
+  });
+
+  test("cancel reopens the shift: it leaves My shifts and returns to the open list", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    const mine = section(page, "My shifts");
+    await expect(mine).toContainText("shift-2");
+    await mine.getByTestId("shift-cancel-button").click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift cancelled");
+    await expect(mine).not.toContainText("shift-2");
+    await expect(shiftRow(page, "shift-2")).toBeVisible();
+    await expect(page.getByTestId("shift-list-item")).toHaveCount(3);
+  });
+
+  test("a claimed shift can be claimed back after a cancel", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await section(page, "My shifts").getByTestId("shift-cancel-button").click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift cancelled");
+    await shiftRow(page, "shift-2").getByTestId("shift-claim-button").click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift claimed");
+    await expect(section(page, "My shifts")).toContainText("shift-2");
+  });
+
+  test("a credential uploads by itself once the file and the expiry date are both set, with no button pressed", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await page.getByTestId("credential-upload-input").setInputFiles(PDF);
+    await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
+    await expect(page.getByTestId("notification-banner")).toHaveText("Credential uploaded");
+    // It is pending until the admin approves it, and the fields clear so nothing sends twice.
+    const credentials = section(page, "Credential");
+    await expect(credentials).toContainText("license.pdf");
+    await expect(credentials).toContainText("pending");
+    await expect(page.getByTestId("credential-expiry-date-input")).toHaveValue("");
+  });
+
+  test("a file the server refuses puts its exact words in the banner", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await page.getByTestId("credential-upload-input").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+    await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
+    await expect(page.getByTestId("notification-banner")).toHaveText("File must be a PDF, JPG or PNG under 4 MB");
+  });
+
+  test("the timesheet shows the filled shift the nurse worked", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    const table = page.getByTestId("timesheet-table");
+    await expect(table).toBeVisible();
+    await expect(table).toContainText("2026-10-03");
+    await expect(table).toContainText("shift-2");
+  });
+});

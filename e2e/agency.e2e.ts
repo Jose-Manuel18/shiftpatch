@@ -1,0 +1,73 @@
+import { expect, PEOPLE, shiftRow, signIn, test } from "./support/fixtures";
+
+test.describe("agency", () => {
+  test("lists only its own shifts", async ({ page }) => {
+    await signIn(page, PEOPLE.agencyA);
+    await expect(page.getByTestId("shift-list-item")).toHaveCount(2);
+    await expect(shiftRow(page, "shift-1")).toBeVisible();
+    await expect(shiftRow(page, "shift-2")).toBeVisible();
+    await expect(shiftRow(page, "shift-3")).toHaveCount(0);
+
+    await signIn(page, PEOPLE.agencyB);
+    await expect(page.getByTestId("shift-list-item")).toHaveCount(1);
+    await expect(shiftRow(page, "shift-3")).toBeVisible();
+  });
+
+  test("the post button opens the form, the submit button posts, and the new shift is a row", async ({ page }) => {
+    await signIn(page, PEOPLE.agencyA);
+    await page.getByTestId("agency-post-shift-button").click();
+    const form = page.getByRole("form", { name: "Post a shift" });
+    await expect(form).toBeVisible();
+    await form.getByLabel("Role").fill("CNA");
+    await form.getByLabel("Date").fill("2026-12-05");
+    await form.getByLabel("Start time").fill("07:00");
+    await form.getByLabel("End time").fill("19:00");
+    await page.getByTestId("agency-post-shift-submit-button").click();
+
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift posted");
+    await expect(page.getByTestId("shift-list-item")).toHaveCount(3);
+    // New ids continue the seed.
+    const posted = shiftRow(page, "shift-4");
+    await expect(posted).toBeVisible();
+    await expect(posted).toContainText("CNA");
+    await expect(posted).toContainText("2026-12-05");
+    await expect(posted).toContainText("07:00");
+    await expect(posted).toContainText("open");
+  });
+
+  test("opening the form again only opens it, and it remembers the last role and times", async ({ page }) => {
+    await signIn(page, PEOPLE.agencyA);
+    await page.getByTestId("agency-post-shift-button").click();
+    const form = page.getByRole("form", { name: "Post a shift" });
+    await form.getByLabel("Role").fill("RN");
+    await form.getByLabel("Date").fill("2026-12-05");
+    await form.getByLabel("Start time").fill("07:00");
+    await form.getByLabel("End time").fill("19:00");
+    await page.getByTestId("agency-post-shift-submit-button").click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift posted");
+
+    // Opening again only opens: the form keeps the last role and times, and the date is empty.
+    await page.getByTestId("agency-post-shift-button").click();
+    await expect(form.getByLabel("Date")).toHaveValue("");
+    await expect(form.getByLabel("Start time")).toHaveValue("07:00");
+    await expect(page.getByTestId("agency-post-shift-button")).toBeVisible();
+  });
+
+  test("cancel on the filled shift reopens it", async ({ page }) => {
+    await signIn(page, PEOPLE.agencyA);
+    const row = shiftRow(page, "shift-2");
+    await expect(row).toContainText("filled");
+    await row.getByTestId("shift-cancel-button").click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift cancelled");
+    await expect(row).toContainText("open");
+    await expect(row).toContainText("Nobody yet");
+    await expect(row.getByTestId("shift-cancel-button")).toHaveCount(0);
+  });
+
+  test("the timesheet shows the filled shift", async ({ page }) => {
+    await signIn(page, PEOPLE.agencyA);
+    const table = page.getByTestId("timesheet-table");
+    await expect(table).toBeVisible();
+    await expect(table).toContainText("shift-2");
+  });
+});
