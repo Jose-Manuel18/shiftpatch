@@ -144,6 +144,16 @@ components:
     backgroundColor: "{colors.bad-tint}"
     textColor: "{colors.ink}"
     padding: "10px 24px"
+  theme-choice:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    padding: "0 10px"
+    height: "28px"
+  theme-choice-current:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
 ---
 
 # Design System: ShiftPatch
@@ -160,6 +170,26 @@ The colors above are OKLCH on purpose. Tailwind v4 uses OKLCH, and these values 
 truth. Every text pair was checked: 4.5:1 or better in both themes (the lowest is muted text on a dark
 marker tag, 4.2:1, which is never used).
 
+**Owner decisions, 2026-11-26.** The owner answered the questions F0 left open. Each answer is written
+into the section named here.
+
+1. **Date window:** yes. Each shift list and timesheet bar gets a "Dates" control. Lists still open on
+   every date (section 7, "The date window"; B15 in section 8).
+2. **Names:** the admin sees every name, an agency sees the nurses who hold or held its shifts, a nurse
+   sees only their own. Agency names show to every role. Where a name is not visible, the id shows
+   (section 7, "Names"; B14 in section 8).
+3. **`shift-list-item`:** on the nurse's Open shifts and the agency's shift rows, not on "My shifts".
+   Confirmed, unchanged.
+4. **Credential form:** it also uploads by itself once a file and an expiry date are both set. The
+   button stays (section 7, "Nurse").
+5. **The 15-second refresh:** kept.
+6. **Theme:** the person chooses System, Light or Dark. System is the default (sections 1 and 5,
+   "Theme choice"; the tokens in section 8).
+7. **`AGENTS.md`** names this file as the source for every screen's look, layout, copy and test ID
+   placement.
+8. **Nurse cancel:** on the nurse's page the reason is preset to `advance` (section 5, "The cancel
+   pair").
+
 ## 1. Overview
 
 **Creative North Star: "The Duty Roster"**
@@ -172,8 +202,13 @@ because that is the thing that needs someone. Nothing else on the page is colore
 The scene that decides the theme: a coordinator at a desk under office light at three in the
 afternoon, phone on the shoulder, reading down a column of tomorrow's shifts; and a nurse in a bright
 break room with a phone in one hand. Both are in daylight, reading. So the product is **light first**:
-ink on paper. A nurse on a dim ward at 03:00 gets the dark theme from the phone's own setting. There
-is no theme switch.
+ink on paper, and that is what the light theme is designed around. A nurse on a dim ward at 03:00
+needs the dark one.
+
+**The person chooses the theme: System, Light or Dark.** System is the default and follows the
+device, so a phone in dark mode gets the dark theme with nothing to set. Light and Dark hold whatever
+the device says: the ward's shared computer may be locked to light, and the nurse on nights still
+wants dark. The choice is remembered in that browser. The control is the "Theme choice" in section 5.
 
 This system rejects, by name, what PRODUCT.md rejects: the healthcare stock look, the SaaS dashboard
 template, the gig-app hustle, AI-made card decoration and the cautious interface.
@@ -199,9 +234,11 @@ highlighter marks, and Linear's lists (row density, keyboard reach, no ornament)
 - **Rows.** A list row is 52 px tall on a desk. On a phone a shift row restacks to two or three lines
   and every control is 44 px tall.
 - **The pinned stack.** The banner pins to the top of the window. Each section's bar pins right under
-  it while that section is on screen. The top bar scrolls away: it only holds the name and sign out.
+  it while that section is on screen. The top bar scrolls away: it only holds the theme choice, the
+  name and sign out.
 - **Breakpoint.** One: 720 px. Under it, shift lists restack, bars wrap, the quick-jump button hides
-  (the shortcut still works), and wide tables scroll sideways inside their own box.
+  (the shortcut still works), the top bar becomes two lines (the wordmark and the theme choice, then
+  the name and "Sign out"), and wide tables scroll sideways inside their own box.
 - **Stacking order:** section bar 20, banner 30, quick jump 40.
 
 ### Motion
@@ -213,6 +250,7 @@ Motion reports a change of state and nothing else. No page-load sequences, no sc
   to plain over 1.2 s. With reduced motion it holds for 1.2 s and switches off.
 - A busy button shows a small spinning ring before its label. With reduced motion the ring is still.
 - The banner, the post form and list updates appear at once. Nothing slides and no height animates.
+- A change of theme swaps every color at once. No fade.
 
 ### Copy voice
 
@@ -360,6 +398,37 @@ which also shows every state side by side.
 - **Status filter:** a row of links in a pinned bar, each a word and its count (`open 2`). The current
   one is an ink fill with paper text and `aria-current="true"`. The counts come from the server.
 
+### Theme choice
+
+One small group of three, on every page: **System**, **Light**, **Dark**, in that order.
+
+- **Shape:** three segments side by side inside one 1 px field edge, 6 px radius. Each is a word in the
+  label size (0.8125rem, 600). 28 px tall on a desk, 44 px on a phone. The chosen segment is an ink
+  fill with paper text, the same "current" look as the status filter. The others are paper with ink
+  text, and step to `sunken` on hover. Words only, no sun or moon icons.
+- **Markup:** a `<fieldset>` with `<legend>Theme</legend>` and three native
+  `<input type="radio" name="theme">` with the values `system`, `light` and `dark`, each inside its
+  `<label>`. The inputs are hidden from sight only, never with `display: none`. It has no test ID.
+- **Label:** the legend. It is visually hidden in the top bar, where "System, Light, Dark" explain
+  themselves, and visible ("Theme", label style, faded ink) on the sign-in page.
+- **Where:** in the top bar, between the quick jump and the signed-in name. Under 720 px the top bar
+  is two lines: the wordmark and the group, then the name and "Sign out". What you see and the Tab
+  order stay the same at every width. The sign-in page has no top bar, so the group sits under the
+  foot line of the form's column. It is never inside a menu.
+- **Keyboard:** one Tab stop. Left and Right (or Up and Down) move between the three and choose at
+  once, as native radios do. The focus ring is the usual 2 px ink ring around the focused segment.
+- **Screen reader:** it is read as "Theme, group", then "System, radio button, 1 of 3, selected". The
+  change is not announced through the banner.
+- **Behavior:** choosing applies at once, with no reload and no fade. It is not an action: the banner
+  stays as it is, focus stays on the group, nothing scrolls. Nothing is sent to the API.
+- **Memory:** a cookie named `theme`, set in the browser: `light` or `dark`, one year, `Path=/`,
+  `SameSite=Lax`. Choosing System deletes it. The cookie holds only that word. It is per browser, not
+  per account, so it also holds on the sign-in page and after signing out.
+- **No flash:** the server reads the cookie and renders `<html data-theme="light">` or
+  `<html data-theme="dark">`. With no cookie it renders no `data-theme`, and the CSS follows the
+  device (the tokens in section 8). So the first paint is already right, with no script in the
+  `<head>`. Another open tab picks the change up on its next load.
+
 ### Cards / Containers
 
 - **There are none.** Sections sit straight on the paper.
@@ -376,7 +445,8 @@ which also shows every state side by side.
 - **Error:** the edge turns refusal red and one line of red text appears under the field, linked with
   `aria-describedby`. Fields are checked when the person leaves them, never on each key. The server
   still has the last word: its message goes in the banner.
-- **Native controls stay native:** the date picker, the file picker and the reason select. They work
+- **Native controls stay native:** the date picker, the file picker, the reason select, the "Dates"
+  select and the theme's radio buttons. They work
   with a keyboard, a screen reader and a phone without help. The file input is visible, not hidden
   behind a custom button.
 - **Search:** a field with a magnifier inside, in the bar above its list. It asks the server 300 ms
@@ -386,8 +456,9 @@ which also shows every state side by side.
 
 ### Navigation
 
-- **Top bar:** the wordmark (links to `/`), the quick-jump button, the signed-in name with the role as
-  a tag, and "Sign out". One hairline under it. It is not pinned.
+- **Top bar:** the wordmark (links to `/`), the quick-jump button, the theme choice, the signed-in name
+  with the role as a tag, and "Sign out". One hairline under it. It is not pinned. Under 720 px it is
+  two lines: the wordmark and the theme choice, then the name and "Sign out".
 - **Section links:** a row of plain underlined links under the page title that scroll to each section
   of the same page. They are a table of contents, not a menu: every section is already on the page.
 - **Back link:** on a record page, an arrow and the name of the role page.
@@ -422,17 +493,25 @@ The signature component, and the one the automated checks read most.
   Only the fields the API can sort by are sortable.
 - **Row states:** rest (paper), hover (`surface`), selected (`sunken`), just changed (marker tint,
   fading), refreshing (the whole list at 60% opacity with `aria-busy`).
-- **The bar above:** status filter, search, then on the right the count ("Showing 26–50 of 6,002"),
-  rows per page, the paging arrows, and the section's one main button or "Export CSV". Paging lives in
-  the bar, never under the list.
+- **The bar above:** status filter, search, the "Dates" select on shift lists and timesheets (section
+  7, "The date window"), then on the right the count ("Showing 26–50 of 6,002"), rows per page, the
+  paging arrows, and the section's one main button or "Export CSV". Paging lives in the bar, never
+  under the list.
 - **Selection** (agency and admin shift lists): a checkbox on each filled shift. When any is ticked,
   the bar swaps to "3 filled shifts selected", a reason, "Cancel 3 shifts" and "Clear selection".
 
 ### The cancel pair
 
 Cancel needs a reason, and it must be one click (rule 32). So every filled shift carries a small
-reason select next to its "Cancel shift" button. The select is already set: `no-show` when the shift
-has started, `advance` when it has not. One click on the button cancels with the reason shown.
+reason select next to its "Cancel shift" button. The select is already set, so one click on the button
+cancels with the reason shown:
+
+- **For a nurse: always `advance`.** On the nurse's page, and for the nurse who holds the shift on its
+  record page. A nurse who gives a shift back is giving advance notice. A no-show is something the
+  agency or the admin reports. The nurse can still pick `no-show`: the API allows either reason
+  (AGENTS.md rule 29).
+- **For an agency and the admin:** `no-show` when the shift has started, `advance` when it has not.
+
 There is no confirm dialog. The banner says "Shift cancelled", the row updates, and the cancellation
 is listed.
 
@@ -450,6 +529,7 @@ is listed.
 - **Do** keep each list's search, filter, sort and page in the URL.
 - **Do** give every control a visible 2 px ink focus ring and a 44 px target on a phone.
 - **Do** use the marker for open shifts only.
+- **Do** build every color from the tokens, so System, Light and Dark all work without a second rule.
 
 ### Don't:
 
@@ -472,6 +552,8 @@ is listed.
 - **Don't** use a dropdown that lists every nurse, agency or shift. Use a search field that asks the
   server.
 - **Don't** add a second accent color, a gradient, gradient text, a blur or a second shadow.
+- **Don't** use Tailwind's `dark:` variant or a raw color. The tokens already swap with the theme.
+- **Don't** open a list on a date window. Every list opens on every date.
 - **Don't** use the name or assets of the company running the trial.
 
 ## 7. Screens
@@ -528,17 +610,49 @@ on "mine / today" and never on everyone at once. Each screen applies it as far a
 - "Mine" is built in. A nurse's page is their shifts, credential and hours. An agency's page is its
   own shifts. The admin's credential list opens on `pending`, their inbox.
 - Nothing shows "everyone at once": every list is one page of 10 or 25 rows with a count.
-- "Today" cannot be the default, for two reasons. The API has no date filter yet. And the spec's seed
-  shifts are all dated October 2026, in the past, and must stay claimable (AGENTS.md rule 19): the
-  automated checks look for them in the open-shifts list. A default of "from today" would hide the
-  very rows the checks click.
+- "Today" cannot be the default. The spec's seed shifts are all dated October 2026, in the past, and
+  must stay claimable (AGENTS.md rule 19): the automated checks look for them in the open-shifts
+  list. A default of "from today" would hide the very rows the checks click.
 - So the shift lists open on every date, and the admin and agency lists open on every status, because
-  a check may sign in as either to press `shift-cancel-button` on the filled seed shift. A date window
-  is offered as a filter once the backend has one (B15 in section 8). Until then the bar has no date
-  control.
+  a check may sign in as either to press `shift-cancel-button` on the filled seed shift. "Today" is
+  one choice away, in the date window below (owner's answer, 2026-11-26).
+
+**The date window (task B15).** The shift lists and the timesheets can be narrowed to a window of
+dates. It is a filter the person turns on. It is never the default.
+
+- **Which lists:** the nurse's Open shifts, My shifts and Timesheets; the agency's Shifts and
+  Timesheets; the admin's Shifts and Timesheets; and the same sections on the nurse and agency record
+  pages. Not credentials, cancellations or the audit log: their routes take no dates.
+- **The control:** one native `<select>` in the bar, after the search, with a hidden label ("Dates for
+  open shifts"). Its first option, "All dates", is the default and reads as its own label.
+  - Shift lists: All dates, Today, This week, Custom range.
+  - Timesheets: All dates, This week, Last week, This month, Last month, Custom range. Timesheets
+    only hold shifts dated today or earlier, and payroll asks for a closed week or month.
+- **Custom range:** choosing it shows two native date fields right after the select, labelled "From"
+  and "To". Either can stay empty: only From means "from that date on", only To means "through that
+  date". Both ends are included. The list asks again when a field holds a full date. If From is after
+  To, the To field shows the field error "To must be on or after From" and nothing is sent.
+- **What it sends:** `from` and `to` as `YYYY-MM-DD`, both inclusive. Today is `from` and `to` on the
+  same date. A week runs Monday to Sunday. "Today" is the date on the person's own device, because
+  shift dates are facility-local and carry no time zone (AGENTS.md rule 5).
+- **The count names the window**, so the exact dates are always in print: "Showing 2 of 2, dated
+  2026-11-23 to 2026-11-29". One day: "dated 2026-11-26". Open-ended: "dated from 2026-11-01" or
+  "dated through 2026-11-30". With "All dates" the count is as before.
+- **URL:** a preset is `{list}.dates` (`today`, `week`, `last-week`, `month`, `last-month`), so a
+  saved link to "Today" still means today tomorrow. A custom range is `{list}.from` and `{list}.to`.
+  "All dates" is the default and is left out. Changing the window sets the page back to 1.
+- **Refresh:** a preset is worked out again on each 15-second refresh, so "Today" rolls over at
+  midnight by itself.
+- **Counts:** the two counts routes take no dates. So while a window is on, the status filter shows
+  its words without numbers. It never shows a number that does not match the list.
+- **Export CSV** carries the window, like the search and the sort.
+- **Empty:** "No open shifts dated 2026-11-26." and a "Show all dates" button, as for a search.
+- **On a phone:** the select sits in the bar beside the sort select. "From" and "To" take a row of
+  their own, side by side.
 
 **URL state.** Each list keeps its state in the query string under its own prefix:
-`{list}.q`, `{list}.status` (or `.reason`, `.outcome`), `{list}.sort`, `{list}.page`, `{list}.rows`.
+`{list}.q`, `{list}.status` (or `.reason`, `.outcome`), `{list}.sort`, `{list}.page`, `{list}.rows`,
+and on shift lists and timesheets `{list}.dates` or `{list}.from` and `{list}.to`.
 Example: `/admin?shifts.status=open&shifts.sort=date&audit.outcome=denied&audit.page=3`. A value equal
 to the default is left out. Filters are links, so "open in a new tab" works. Back, forward and reload
 keep the place. Changing a filter or a search sets that list's page back to 1.
@@ -548,7 +662,7 @@ keep the place. Changing a filter or a search sets that list's page back to 1.
 always shows: "Showing 3 of 3", or "Showing 26–50 of 6,002".
 
 **Fresh data.** Every list on a role page asks again every 15 seconds while the tab is visible, and
-when the tab gets focus. The agency and admin page heads say when ("Updated 14:07:19", the viewer's
+when the tab gets focus (kept by the owner, 2026-11-26). The agency and admin page heads say when ("Updated 14:07:19", the viewer's
 clock). A refresh
 never moves focus, never scrolls, never clears the banner, and waits while rows are selected or a
 request for that list is running. A row that changed is marked for a moment.
@@ -559,7 +673,24 @@ request per value. Nothing is counted in the browser.
 
 **Names.** The spec's shift shape gives `claimedBy` as an id. A name is better, so a small component
 shows the person's name once it is known (from the directory route in B14) and the id until then.
-Nothing waits for it.
+Nothing waits for it. Who may see which name is the owner's decision (2026-11-26), and the server
+enforces it:
+
+| Viewer | Names they see |
+|---|---|
+| Admin | Everyone: every nurse, every agency, the admin |
+| Agency | Its own name, and the nurses who hold or held one of its shifts |
+| Nurse | Only their own |
+| Every role | Every agency's name (it is already in each shift as `agencyName`) |
+
+**Where a name is not visible, the screen prints the id**, in the mono cut, in the same place:
+`nurse-2`, `admin-1`. It is never blank, never "Unknown" and never a guess. So a nurse who reads the
+cancellations of a shift sees an agency by name and another nurse or the admin by id. An agency sees
+`admin-1` when the admin cancelled one of its shifts. The directory simply leaves out the ids the
+viewer may not see, and the component keeps showing the id it already has.
+
+**Theme.** Every page carries the theme choice (section 5): in the top bar on the role and record
+pages, under the form on the sign-in page. It works the same signed in or not.
 
 **States of every list.**
 
@@ -577,7 +708,8 @@ line in the banner, the row updates and is marked, the counts refresh. Answer 4x
 reach the server. Check the list before trying again." Answer 401: go to `/` and show the server's
 "Not signed in" there.
 
-**Keyboard.** Tab order follows the page: top bar, section links, then each section's bar and rows. A
+**Keyboard.** Tab order follows the page: top bar (wordmark, quick jump, theme, sign out), section
+links, then each section's bar and rows. A
 "Skip to content" link is first. `/` focuses the search of the section in view. Cmd+K or Ctrl+K opens
 the quick jump. Escape closes the quick jump or the post form and returns focus to what opened it.
 
@@ -590,6 +722,8 @@ One narrow column, 23rem wide, centered, starting a sixth of the way down the wi
 3. The form, headed "Sign in": the banner when there is one, Email, Password, the button.
 4. A foot line: "Nurses, agencies and the admin all sign in here. Times are 24-hour, local to the
    facility."
+5. The theme choice, with its "Theme" label showing, on its own line under the foot line. It comes
+   after the form in the tab order, so Email is still the first field a keyboard reaches.
 
 | Test ID | Element |
 |---|---|
@@ -619,16 +753,16 @@ below." That line is information only. It never disables a claim button.
 
 | # | Section | Lists | Bar | Request |
 |---|---|---|---|---|
-| 1 | Open shifts | Every open shift from every agency, soonest first, 25 rows | Search (role, agency, shift id); sort by date, role or agency; count; paging | `GET /api/shifts?status=open&sort=date` |
-| 2 | My shifts | Shifts this nurse holds, latest first, 10 rows | Sort; count; paging | `GET /api/shifts?claimedBy={me}&sort=-date` |
+| 1 | Open shifts | Every open shift from every agency, soonest first, 25 rows | Search (role, agency, shift id); dates; sort by date, role or agency; count; paging | `GET /api/shifts?status=open&sort=date` |
+| 2 | My shifts | Shifts this nurse holds, latest first, 10 rows | Dates; sort; count; paging | `GET /api/shifts?claimedBy={me}&sort=-date` |
 | 3 | Credential | The upload form, then this nurse's credentials, newest first, 10 rows | The form itself | `GET /api/credentials`, `POST /api/credentials` |
-| 4 | Timesheets | One line per shift this nurse filled up to today, latest first, 10 rows | Search; sort by date or hours; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
+| 4 | Timesheets | One line per shift this nurse filled up to today, latest first, 10 rows | Search; dates; sort by date or hours; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
 
 | Test ID | Element |
 |---|---|
-| `shift-list-item` | Each row (`<li>`) of **Open shifts**. Not on "My shifts": the spec says "the open-shifts list" |
+| `shift-list-item` | Each row (`<li>`) of **Open shifts**. Not on "My shifts": the spec says "the open-shifts list" (confirmed by the owner, 2026-11-26) |
 | `shift-claim-button` | The "Claim" button in each open-shift row. Primary. Never disabled |
-| `shift-cancel-button` | The "Cancel shift" button in each "My shifts" row, next to its reason select |
+| `shift-cancel-button` | The "Cancel shift" button in each "My shifts" row, next to its reason select, which is preset to `advance` |
 | `credential-upload-input` | `<input type="file" name="file">`, visible, in the Credential form |
 | `credential-expiry-date-input` | `<input type="date" name="expiresOn">`, next to it |
 | `timesheet-table` | The `<table>` in Timesheets |
@@ -639,13 +773,33 @@ below." That line is information only. It never disables a claim button.
 - **Claim:** one click. Success: "Shift claimed". The row leaves Open shifts and appears, marked, in
   My shifts. Refused: the server's words, for example "Credential expired, cannot claim shift",
   "Shift is no longer open" or "Shift overlaps with a shift you already hold".
-- **Cancel:** one click, with the reason shown in the select (see "The cancel pair"). Success: "Shift
-  cancelled". The row leaves My shifts and returns to Open shifts.
-- **Credential form:** file, expiry date, "Upload credential". It also submits with Enter. There is no
-  test ID for the upload button in the spec, so nothing uploads by itself when the fields are filled.
-  Hint: "PDF, JPG or PNG, 4 MB at most." Success: "Credential uploaded", the form clears, the new row
-  shows `pending`. Refused: the server's words, for example "File must be a PDF, JPG or PNG under
-  4 MB".
+- **Cancel:** one click, with the reason shown in the select. On this page the select is always
+  preset to `advance` (see "The cancel pair"). Success: "Shift cancelled". The row leaves My shifts
+  and returns to Open shifts.
+- **Credential form:** file, expiry date, "Upload credential". Hint: "PDF, JPG or PNG, 4 MB at most.
+  It uploads as soon as a file and an expiry date are both set."
+- **It uploads two ways** (owner's decision, 2026-11-26). The spec gives test IDs to the two inputs
+  and none to a button, so a check may fill only those two and expect the upload to happen.
+  - *By itself:* as soon as a file is chosen and the date field holds a full date, whichever is set
+    last. It waits 600 ms after the last change to either field, and it waits for a year of four
+    digits (1000 or later): a date typed by hand passes through years like `0002` on the way to
+    `2027`, and those must not be sent.
+  - *By the button:* "Upload credential", or Enter in the date field, sends at once with whatever is
+    in the fields. It needs no pause and no year check. An empty field gets the browser's own
+    "required" message and nothing is sent.
+- **Never two uploads for one answer.** One request runs at a time. A click, an Enter or a field
+  change while it runs starts nothing. Pressing the button during the 600 ms wait sends now and drops
+  the wait. After an answer, the form uploads by itself again only when a field changes: the same file
+  and date are never sent twice without the person asking, so a refusal is not retried in a loop. The
+  button always sends again.
+- **While it uploads:** the old banner goes, as for any action. The button turns busy (ring,
+  `aria-busy="true"`, same label) however the upload started, and the hint line reads "Uploading
+  license.pdf" with the file's own name. The fields are not disabled and focus does not move.
+- **The answer:** success: "Credential uploaded" in the banner, both fields clear (so nothing sends
+  again), the hint returns, and the new row shows `pending`, marked. Refused: the server's exact
+  words in the banner, for example "File must be a PDF, JPG or PNG under 4 MB". The fields keep what
+  they held so the person can change one. No answer: "Could not reach the server. Check the list
+  before trying again."
 - **Credential list:** id, file name (a link that opens the nurse's own file) or "No file on record"
   for a seed credential, expiry date (with an `expired` tag when the date has passed), the server's
   status (`pending`, `approved`, `rejected`), and when it was uploaded.
@@ -653,9 +807,11 @@ below." That line is information only. It never disables a claim button.
   them." My shifts: "You hold no shifts. Claim one above and it shows here." Credentials: "No
   credential on record. Upload your license above. An admin reviews it before you can claim."
   Timesheets: "No hours yet. A shift you filled shows here from its date on."
-- **On a phone:** the top bar keeps the name and "Sign out". Shift rows restack to three lines with
+- **On a phone:** the top bar is two lines: the wordmark and the theme choice, then the name and
+  "Sign out". Shift rows restack to three lines with
   "Claim" on the right, 44 px tall. In My shifts the reason and the cancel button go on their own
-  line. The upload form stacks. Sorting moves from the column headings to a select in the bar.
+  line. The upload form stacks. Sorting moves from the column headings to a select in the bar, next
+  to the "Dates" select.
 
 ### Agency (`/agency`)
 
@@ -664,9 +820,9 @@ lists were last updated.
 
 | # | Section | Lists | Bar | Request |
 |---|---|---|---|---|
-| 1 | Shifts | This agency's shifts, newest post first, 25 rows | Status filter with counts (all, open, filled); search (role, shift id); "N reopened by a cancel" when above zero (a link to section 2); count; paging; **Post a shift** | `GET /api/agencies/{id}/shifts?sort=-id`, `GET /api/agencies/{id}/shifts/counts` |
+| 1 | Shifts | This agency's shifts, newest post first, 25 rows | Status filter with counts (all, open, filled); search (role, shift id); dates; "N reopened by a cancel" when above zero (a link to section 2); count; paging; **Post a shift** | `GET /api/agencies/{id}/shifts?sort=-id`, `GET /api/agencies/{id}/shifts/counts` |
 | 2 | Cancellations | Each cancel of one of its shifts, newest first, 10 rows | Reason filter with counts (all, no-show, advance); search (nurse, shift id); count; paging | `GET /api/cancellations` |
-| 3 | Timesheets | One line per filled shift up to today, latest first, 10 rows | Search; sort; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
+| 3 | Timesheets | One line per filled shift up to today, latest first, 10 rows | Search; dates; sort; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
 
 | Test ID | Element |
 |---|---|
@@ -687,7 +843,8 @@ lists were last updated.
   the same shift is quick to post. Refused: the server's words in the banner, the form stays open with
   what was typed.
 - **A row of Shifts** prints: weekday, date, times, length, role, status tag, the nurse's name or
-  "Nobody yet", shift id (a link). An open shift that a cancel reopened shows `open` and `cancelled`
+  "Nobody yet", shift id (a link). An agency may see the name of any nurse who holds or held one of
+  its shifts, so every nurse in its lists has a name (see "Names"). An open shift that a cancel reopened shows `open` and `cancelled`
   (one `GET /api/cancellations?shiftId=` call for the open rows on the page). A filled row ends with
   the cancel pair.
 - **Selection (F5):** a checkbox on each filled row. See "Selection" in section 5.
@@ -705,11 +862,11 @@ updated.
 
 | # | Section | Lists | Bar | Request |
 |---|---|---|---|---|
-| 1 | Shifts | Every shift from every agency, latest date first, 25 rows | Status filter with counts (all, open, filled); search (agency, role, shift id); "N reopened by a cancel" when above zero (a link to section 3); count; paging | `GET /api/shifts?sort=-date`, `GET /api/shifts/counts` |
+| 1 | Shifts | Every shift from every agency, latest date first, 25 rows | Status filter with counts (all, open, filled); search (agency, role, shift id); dates; "N reopened by a cancel" when above zero (a link to section 3); count; paging | `GET /api/shifts?sort=-date`, `GET /api/shifts/counts` |
 | 2 | Credentials | Uploads to review. Opens on `pending`, newest first, 10 rows | Status filter with counts (pending, approved, rejected, all); search (nurse, file name); count; paging | `GET /api/credentials?status=pending` |
 | 3 | Cancellations | Every cancel, newest first, 10 rows | Reason filter with counts; search (nurse, shift id); count; paging | `GET /api/cancellations` |
 | 4 | Audit log | Every change and refused attempt, newest first, 10 rows | Outcome filter with counts (all, ok, denied); search (actor, action, target); count; paging; Export CSV | `GET /api/audit-log`, `GET /api/audit-log/export` |
-| 5 | Timesheets | One line per filled shift up to today, latest first, 10 rows | Search (nurse, agency, role, shift id); sort; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
+| 5 | Timesheets | One line per filled shift up to today, latest first, 10 rows | Search (nurse, agency, role, shift id); dates; sort; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
 
 | Test ID | Element |
 |---|---|
@@ -749,16 +906,18 @@ updated.
 
 ### Record pages (task F5)
 
-Same top bar and banner. A back link to the role page, then the record's title.
+Same top bar (with the theme choice) and banner. A back link to the role page, then the record's
+title.
 
 **Shift (`/shifts/[id]`), any role.** Title: the shift id in the mono cut, with its status badge (the
 same element and test ID as the admin table). One line under it: "LPN at Sunrise Health Staffing."
 
 1. A pinned bar with the action this viewer can take: "Claim" for a nurse on an open shift
-   (`shift-claim-button`), the cancel pair for the nurse who holds it, its agency or the admin
-   (`shift-cancel-button`). When there is none, a plain sentence: "Nobody holds this shift." The
+   (`shift-claim-button`), the cancel pair for the nurse who holds it (preset to `advance`), its
+   agency or the admin (`shift-cancel-button`). When there is none, a plain sentence: "Nobody holds this shift." The
    admin also gets a link to the audit log searched for this id.
-2. Shift: a two-column list of facts. Date, time and length, role, agency, status, held by.
+2. Shift: a two-column list of facts. Date, time and length, role, agency, status, held by (a name
+   where the viewer may see it, the id where not).
 3. Cancellations: each cancel of this shift, newest first (`GET /api/cancellations?shiftId={id}`),
    scoped by the server to what the viewer may see.
 
@@ -779,13 +938,13 @@ An audit row is reached by the audit log's URL with its search.
 
 | Task | Takes from this file |
 |---|---|
-| **F1** App shell and sign-in | The tokens (below), both fonts, the base components of section 5 (lift the CSS from `design/mockups/states.html`), the top bar, the banner and its rules, "States of every action", the Sign in screen, the addresses table and its redirects. Also the shared list pieces every later task needs: the pinned bar, status filter, search, count and paging, URL state, the 15-second refresh, and the five list states |
-| **F2** Nurse page | The Nurse screen: four sections, seven test IDs, the cancel pair, the phone layout |
+| **F1** App shell and sign-in | The tokens (below) with all three theme choices, the theme choice control and its cookie, both fonts, the base components of section 5 (lift the CSS from `design/mockups/states.html`), the top bar, the banner and its rules, "States of every action", the Sign in screen, the addresses table and its redirects. Also the shared list pieces every later task needs: the pinned bar, status filter, search, the "Dates" select (it sends `from` and `to` once B15 is in), count and paging, URL state, the 15-second refresh, and the five list states |
+| **F2** Nurse page | The Nurse screen: four sections, seven test IDs, the cancel pair preset to `advance`, the credential form that uploads by itself and by its button, the phone layout |
 | **F3** Agency page | The Agency screen: three sections, six test IDs, the post form, the `cancelled` marker |
 | **F4** Admin page | The Admin screen: five sections, six test IDs, the badge. Cancellations is a section here too (it was not in the task before) |
 | **F5** All-day tools | The three record pages, the quick jump, selection and "Cancel N shifts", names from the directory. No bulk approve |
-| **F6** End-to-end tests | The test ID tables above are the checklist. Assert the banner's text exactly, and that `/` shows the form while signed in |
-| **F7** Accessibility, phone, volume | PRODUCT.md "Accessibility & Inclusion"; the 720 px breakpoint; the paging mockup in the state sheet; both themes |
+| **F6** End-to-end tests | The test ID tables above are the checklist. Assert the banner's text exactly, and that `/` shows the form while signed in. Fill only `credential-upload-input` and `credential-expiry-date-input`, click nothing, and assert "Credential uploaded" appears once and one row was added |
+| **F7** Accessibility, phone, volume | PRODUCT.md "Accessibility & Inclusion"; the 720 px breakpoint; the paging mockup in the state sheet; both themes, each reached by the device setting and by the theme choice; the theme choice by keyboard and screen reader; no wrong-theme flash on load |
 
 **B14: yes, build it.** Two routes, both outside the spec, so both need the owner's OK and a
 `/spec-check`:
@@ -796,24 +955,46 @@ An audit row is reached by the audit log's URL with its search.
    paged like our other lists. It turns the `claimedBy`, `previousNurseId` and `cancelledBy` ids into
    names (one call per page of rows, as the cancellations route already does with shift ids), and it
    is what the quick jump searches for people. The nurse and agency record pages take their title
-   from it. Suggested scope: the admin sees everyone; an agency sees itself and the nurses who hold or
-   held its shifts; a nurse sees themself and the agencies.
+   from it. Scope (owner's decision, 2026-11-26): the admin sees everyone; an agency sees itself and
+   the nurses who hold or held its shifts; a nurse sees only themself; every role sees every agency's
+   name. An id the viewer may not see is left out of the answer, with no error, and the screen keeps
+   showing the id (section 7, "Names"). So the quick jump's People group lists everyone for the
+   admin, an agency's own nurses for an agency, and is absent for a nurse.
 
 F2, F3 and F4 do not wait for B14: they show the id where a name will go. F5 needs it.
 
-**B15 (new, optional): a date window.** `from` and `to` (`YYYY-MM-DD`) on the two shift lists and on
-timesheets and its export. It is what "today", "this week" and "this pay period" need. With it, the
-shift and timesheet bars get a date range control, off by default (see "Mine and today"). Without it
-the screens are complete, only less sharp. Outside the spec: needs the owner's OK.
+**B15: yes, build it** (owner's decision, 2026-11-26). `from` and `to` (`YYYY-MM-DD`, both
+inclusive, each optional) on the two shift lists, on timesheets and on the timesheet export. With
+neither, the answers are exactly as today, so the spec's two lists are untouched. The screens use it
+through the "Dates" select (section 7, "The date window"), which is off by default. It still needs
+its `/spec-check`. Until B15 is merged, the frontend tasks build the select and the bar but leave
+"All dates" as its only working choice.
+
+One thing the owner has not been asked: the two counts routes take no `from` and `to`. If they did,
+the status filter could keep its numbers while a window is on. Until someone approves that, the
+filter shows no numbers under a window.
 
 **Tokens for `src/app/globals.css`** (Tailwind v4). The names map one to one onto utilities:
 `bg-paper`, `text-ink-muted`, `border-rule`, `bg-marker text-on-marker`, `rounded-control`,
 `text-label`, `font-mono`.
 
+The theme is decided in one place: the `data-theme` attribute on `<html>`.
+
+| Choice | `<html>` | Which values apply |
+|---|---|---|
+| System (default) | no `data-theme` | Light, or dark when the device asks for it (`prefers-color-scheme`) |
+| Light | `data-theme="light"` | Light, whatever the device says |
+| Dark | `data-theme="dark"` | Dark, whatever the device says |
+
+The dark values are written twice, once for each way in. The two blocks must stay identical.
+`color-scheme` follows the same three cases, so the native date picker, selects, file button and
+scrollbars match the page.
+
 ```css
 @import "tailwindcss";
 
 :root {
+  color-scheme: light dark;
   --paper: oklch(0.985 0.004 100);
   --surface: oklch(0.962 0.007 100);
   --sunken: oklch(0.935 0.009 100);
@@ -830,8 +1011,9 @@ the screens are complete, only less sharp. Outside the spec: needs the owner's O
   --bad-tint: oklch(0.955 0.022 27);
 }
 
+/* System: no data-theme. Dark only when the device asks. An explicit Light opts out. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: oklch(0.175 0.006 100);
     --surface: oklch(0.215 0.008 100);
     --sunken: oklch(0.255 0.01 100);
@@ -847,6 +1029,30 @@ the screens are complete, only less sharp. Outside the spec: needs the owner's O
     --bad: oklch(0.8 0.11 27);
     --bad-tint: oklch(0.29 0.06 27);
   }
+}
+
+/* Dark, chosen. The same values as the block above. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: oklch(0.175 0.006 100);
+  --surface: oklch(0.215 0.008 100);
+  --sunken: oklch(0.255 0.01 100);
+  --rule: oklch(0.31 0.01 100);
+  --rule-strong: oklch(0.56 0.012 100);
+  --ink: oklch(0.94 0.006 100);
+  --ink-hover: oklch(0.85 0.006 100);
+  --ink-muted: oklch(0.72 0.01 100);
+  --marker: oklch(0.37 0.075 103);
+  --on-marker: oklch(0.91 0.14 103);
+  --ok: oklch(0.8 0.12 150);
+  --ok-tint: oklch(0.28 0.05 150);
+  --bad: oklch(0.8 0.11 27);
+  --bad-tint: oklch(0.29 0.06 27);
+}
+
+/* Light, chosen. The values are the :root ones. Only the native controls need telling. */
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 @theme inline {
@@ -888,4 +1094,11 @@ the screens are complete, only less sharp. Outside the spec: needs the owner's O
 In `src/app/layout.tsx`, load `Atkinson_Hyperlegible_Next` (weights 400, 600, 700) as
 `--font-atkinson` and `Atkinson_Hyperlegible_Mono` (400, 600) as `--font-atkinson-mono` from
 `next/font/google`, in place of Geist. The mockups use `light-dark()` for the same values, to stay in
-one file each; the app uses the media query above, which older Safari also reads.
+one file each; the app uses the blocks above, which older Safari also reads.
+
+Also in `src/app/layout.tsx`: read the `theme` cookie on the server and put `data-theme` on `<html>`
+when it is `light` or `dark`. Any other value counts as no cookie. The theme choice (a small client
+component) sets or removes the attribute and the cookie in the same click. Do not add a script to the
+`<head>` for this, and do not keep the choice in `localStorage`: the server could not read it, and
+the first paint would flash. Reading a cookie makes every page render on demand, the sign-in page
+included. That is the price of no flash, and it is accepted.
