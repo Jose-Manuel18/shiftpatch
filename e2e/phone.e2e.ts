@@ -78,7 +78,8 @@ test.describe("the bar on a phone", () => {
     const open = section(page, "Open shifts");
     const bar = open.getByRole("group", { name: "Open shifts" });
     const filters = bar.getByRole("button", { name: "Filters" });
-    const dates = bar.getByLabel("Dates for open shifts");
+    // By role too: once "Custom range" is on, its From and To group is named "Custom dates for open shifts".
+    const dates = bar.getByRole("combobox", { name: "Dates for open shifts" });
     const height = async () => (await bar.boundingBox())?.height ?? 0;
 
     // Closed: "Filters", the search, then the count. The filters are not on screen, and the bar pins.
