@@ -21,8 +21,9 @@ TypeScript, Next.js (App Router), Neon Postgres with Drizzle, deployed on Vercel
 - Production, branch `main`: https://shiftpatch-vert.vercel.app
 - QA, branch `qa`: https://shiftpatch-git-qa-josemanuel18s-projects.vercel.app (a Vercel preview, visible only when signed in to Vercel)
 
-This README describes the code on `qa`. Production gets the same code when the owner merges `qa` into `main` (a pull request,
-`AGENTS.md` section E); the final live check is task X4 in `TASKS.md`.
+Production runs the same code as `qa` since the release of 2026-11-27 (#47, a pull request from `qa` into `main`, `AGENTS.md`
+section E). After it deployed, the live database was reset to the spec's sample data, the spec's examples were replayed against it
+(25 checks passed), and it was reset again (`TASKS.md` X4). It holds exactly the sample data.
 
 ## What is built, and what is not
 
