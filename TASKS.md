@@ -10,7 +10,7 @@ Rules for this file (`AGENTS.md`, section E):
   tick it here.
 - New work that comes up is added here first, with its own **Depends on** line.
 
-Questions waiting on the recruiter live in `PENDING.md`.
+Questions we sent the recruiter, and what we decided, live in `PENDING.md` (none is open).
 
 Do I1 and I2 first. Until they are done, the QA site shares the production database and its
 sign-in does not work.
@@ -26,6 +26,9 @@ sign-in does not work.
   Depends on: nothing.
 - [x] **D3. Final scope.** Decided 2026-11-26. Firm: everything on the wish list except email,
   PostHog and the export. Stretch: PostHog and email. Out on purpose: the export as asked.
+  Note 2026-11-27 (X3, a fact, not a change of the decision): both stretch items shipped. PostHog is I4 and I7. Email is B8: logged for
+  the admin and sent through Mailjet to a demo inbox; real recipients need the company's own sending account and domain (README,
+  "What's needed to go live"). The export was not built (`ESCALATION.md`).
 - [x] **D4. Private details in the transcripts.** Decided 2026-11-26: private details unrelated to
   this project are replaced with visible `[REDACTED: ...]` markers. Nothing else is edited.
 
@@ -45,15 +48,44 @@ sign-in does not work.
   (OWASP Top 10 and more) and `secrets` (gitleaks over the git history), all green. `pnpm security`
   runs the same locally. Actions are pinned to commits.
   Depends on: nothing.
-- [ ] **I4. PostHog (stretch).** Privacy-safe setup only: no session replay, no names, emails or
+- [x] **I4. PostHog (stretch).** Privacy-safe setup only: no session replay, no names, emails or
   document data in events.
   Depends on: F7.
-- [ ] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
+  Done 2026-11-27: `posthog-js` starts once in the app shell, only when `NEXT_PUBLIC_POSTHOG_KEY` is set (no key: nothing is
+  loaded or sent, locally, in tests, in e2e and on other previews). Events go through our own `/ingest` route, a small proxy with
+  fixed PostHog hosts and a short list of paths that forwards no cookie or token (a plain rewrite would have sent the session
+  cookie to PostHog). No recording, autocapture, heatmaps, identify or person profiles, no stored visitor id, Do Not Track
+  respected. Page views are sent by hand with the path only (`/shifts/:id`). Eleven typed events (`src/lib/client/analytics.ts`),
+  sent after the action succeeded, plus `claim_refused` with its status; a `before_send` allowlist drops anything else. The only
+  person-ish property is the viewer's role. Sign-out resets PostHog. `/spec-check`: both items NOT IN SPEC. README "Analytics" lists it all.
+- [x] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
   Depends on: F7. Also I4, if PostHog is built.
+  Done 2026-11-27: an enforced policy on every answer except the build's static files, set by `src/proxy.ts` and built in
+  `src/lib/csp.ts`. Pages: `default-src 'self'`, scripts only with a fresh per-request nonce plus `'strict-dynamic'` (no
+  `'unsafe-inline'`, no `'unsafe-eval'` in production), style elements with the nonce, `style-src-attr 'unsafe-inline'` for the
+  `style=""` attributes only, `connect-src 'self'` (PostHog goes through `/ingest`), `object-src 'none'`, `base-uri 'none'`,
+  `frame-ancestors 'none'`, `upgrade-insecure-requests`. API and `/ingest` answers: `default-src 'none'; frame-ancestors 'none'`
+  (the credential file is a download, so it needs nothing more). One hash exception, for Next's own 404 page style. Development
+  alone adds `'unsafe-eval'` and un-nonced styles, pinned in `tests/csp.test.ts`. Vercel's preview toolbar on QA is blocked on
+  purpose. `e2e/csp.e2e.ts` fails on any `securitypolicyviolation` across the main flows in light and dark; PostHog checked by hand
+  with `phc_test`. README "Security headers" lists every exception and why.
 - [x] **I6. Production build in CI.** Done 2026-11-26: a `build` job runs `pnpm build` on every pull
   request. B4 passed CI but failed on Vercel: two files imported each other, and only the production
   build loads them in the order that crashes. This job catches that before Vercel does.
   Depends on: nothing.
+- [x] **I7. PostHog for production.** Owner decision 2026-11-27: move analytics from "demo-safe" to what a real production
+  health app ships. Pseudonymous identify (HMAC of the user id, `ANALYTICS_ID_SECRET`), the `agency` group, business events sent
+  from the server after the response, a `/privacy` page, a per-user "Don't measure my use" switch (`GET`/`PUT /api/me/analytics`),
+  GPC and DNT always win, an opt-in mode for Europe (`ANALYTICS_REQUIRE_CONSENT`). Health data never goes into an event.
+  Depends on: I4, I5.
+  Done 2026-11-27: `ANALYTICS_ID_SECRET` makes the pseudonym (`src/lib/analytics/pseudonym.ts`); with none, nobody is identified. The browser
+  `identify`s by it (role only) and joins the `agency` group; the visitor id now persists (`localStorage+cookie`) and the opt-out removes it. The
+  seven business events (`signed_in`, `shift_claimed`, `claim_refused`, `shift_cancelled`, `shift_posted`, `credential_uploaded`,
+  `credential_reviewed`) are sent by the server with `posthog-node` after the answer (`after()`), and their browser copies are gone. `/privacy`, the
+  "Don't measure my use" switch (`users.analytics_opt_out`, migration 0009, `GET`/`PUT /api/me/analytics`), `Sec-GPC`/DNT on both sides and
+  `ANALYTICS_REQUIRE_CONSENT`. The `before_send` allowlist now also passes `$identify`, `$groupidentify` and `$groups`, with only the allowed fields.
+  New unit tests, a volume probe for the new column, and a second e2e server with analytics on (PostHog replaced by a file) for
+  `e2e/analytics-keyed.e2e.ts`. `/spec-check`: all eight items NOT IN SPEC. AGENTS.md rule 56 rewritten. README "Analytics" lists every event.
 
 ## Backend
 
@@ -114,9 +146,22 @@ sign-in does not work.
   that change data need a same-origin `Origin` (403 otherwise). New `POST /api/auth/logout` (204).
   The spec's header flow is unchanged. Listed in README ("Cookie sign-in").
   Depends on: D1 (only if the decision is "cookie").
-- [ ] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
+- [x] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
   the seed addresses (`example.com`, `.example`).
   Depends on: F7.
+  Done 2026-11-27 (pull request #40, merged): every notification is built and written to a log the admin
+  reads, and sent only to a demo inbox. Real recipients need the company's own sending account and domain (README, "What's needed to go live";
+  owner decisions 2026-11-27: first escalated, then withdrawn the same day once Mailjet was sending). A claim writes an email to the nurse and one to the agency; a cancel to the nurse and
+  the agency, except whoever cancelled, with the reason; a credential review to the nurse. Written only after the action
+  succeeded, in its transaction, inside a savepoint, so a notification never fails the action or changes its answer.
+  Table `email_log` (migration 0008). Without settings nothing is sent: `held` with `no-sending-service`, or
+  `reserved-address` for `example.com`, `.net`, `.org` (and subdomains) and `.example`, `.test`, `.invalid`, `.localhost`,
+  a rule that holds even once a service is on. With `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `EMAIL_FROM` and
+  `EMAIL_DEMO_INBOX` set, a Mailjet transport (`fetch`, no SDK) sends every email to the demo inbox after the response
+  (`after()`, 5 s timeout, no retry), at most 50 a day counted from the log (`daily-cap`), and the row becomes `sent` or
+  `failed`. The list always shows the intended recipient. `GET /api/emails` (admin, `q`, `kind`, `status`, `sort`, paging,
+  and `mode`) and the admin's "Emails" section. Tested at 20,000 emails in the volume test. `/spec-check`: see the pull
+  request. See README "Email notifications".
 - [x] **B9. Apply the recruiter's answers.** Done 2026-11-26: the recruiter answered "up to your
   judgment" for all three `PENDING.md` items, so each fallback is now the decision. Rule 29 stays.
   `GET /api/cancellations?shiftId=` takes a comma list of up to 100 ids, for the admin badge marker.
@@ -131,6 +176,13 @@ sign-in does not work.
   the case where the founder picks "store less" (option E) in `ESCALATION.md`. No reply comes during
   the trial (rule 18), so the escalation stands as the answer and the follow-up stays in it.
   Depends on: nothing.
+- [x] **B16. Password hashing at OWASP's cost.** Asked by the owner 2026-11-27. Done 2026-11-27 (pull
+  request #36). Two findings: the seed
+  hashed the password once, so all five users shared one salt and one hash; and scrypt ran at Node's
+  default cost (N=2^14, r=8, p=1), below OWASP's minimum. Now each user gets their own salt, and new
+  hashes use N=2^14, r=8, p=5 (OWASP's equal of N=2^17, r=8, p=1), with the cost written in the hash.
+  Old hashes still verify until the next seed. The seed password stays `Trial2026!`. README "Passwords".
+  Depends on: nothing.
 
 ## Frontend
 
@@ -139,46 +191,102 @@ The design lead is a Fable agent using the `impeccable` skill: it decides the lo
 follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search, filters and paging,
 "showing X of N", filters in the URL). Routes and parameters are in `README.md`.
 
-- [ ] **F0. Design direction.** The Fable design lead writes `docs/PRODUCT.md` and `docs/DESIGN.md`
-  (colors, type, spacing, components, states, copy), the shape of each screen (login, nurse, agency,
-  admin: sections, where each test ID sits, empty, loading and error states), and one static mockup
-  per screen. No app code.
+- [x] **F0. Design direction.** Done 2026-11-26: `docs/PRODUCT.md`, `docs/DESIGN.md` ("The Duty
+  Roster": ink on paper, one marker yellow for open shifts, Atkinson Hyperlegible, no cards, light and
+  dark) with the shape of every screen and where each test ID sits, and six static mockups in
+  `docs/design/mockups/`. It calls for record pages, so B14 is needed. No app code.
+  Follow-up, 2026-11-26: the owner's answers to F0's open questions are in `docs/DESIGN.md` ("Owner
+  decisions"): a theme choice (System, Light, Dark), the date window, who sees which name, a credential
+  form that also uploads by itself, and `advance` as the nurse's preset cancel reason.
   Depends on: nothing.
-- [ ] **F1. App shell and sign-in.** The login form at `/` (`login-email-input`,
+- [x] **F1. App shell and sign-in.** Built 2026-11-27 (pull request #26, merged). The login form at `/` (`login-email-input`,
   `login-password-input`, `login-submit-button`), cookie sign-in (`X-Auth-Mode: cookie`), staying
   signed in after a reload (`GET /api/me`), logout, sending each role to its page, the
   `notification-banner` (stays until the next action, shows the server's exact message), one shared API
-  client, and the design tokens and base components from F0.
+  client, and the design tokens and base components from F0. `/` shows the form even when signed in.
+  The theme choice (System, Light or Dark; System by default) on every page, remembered in a `theme`
+  cookie and rendered by the server so the wrong theme never flashes (`docs/DESIGN.md` section 5).
+  Also the list pieces F2 to F4 share (`docs/DESIGN.md` section 7, "What every screen shares"): the
+  pinned bar with filter, search, count and paging, state in the URL, the 15-second refresh, and the
+  loading, empty and failed states. Also the Tailwind wiring the project never had (`next.config.ts`).
   Depends on: F0, B1, B7.
-- [ ] **F2. Nurse page.** Open shifts (`shift-list-item`, `shift-claim-button`: one click, never
+- [x] **F2. Nurse page.** Open shifts (`shift-list-item`, `shift-claim-button`: one click, never
   disabled), my shifts with cancel (`shift-cancel-button`), credential upload with expiry date
   (`credential-upload-input`, `credential-expiry-date-input`) and its review status, my timesheets
-  (`timesheet-table`).
+  (`timesheet-table`). The credential form also uploads by itself once both inputs are set, and the
+  cancel reason is preset to `advance`. Shape: `docs/DESIGN.md` section 7, "Nurse".
   Depends on: F1.
-- [ ] **F3. Agency page.** Post a shift (`agency-post-shift-button` opens the form,
-  `agency-post-shift-submit-button`), its own shifts with counts per status, cancel
-  (`shift-cancel-button`), its cancellations, its timesheets with CSV export.
+- [x] **F3. Agency page.** Built 2026-11-27 (pull request #28, merged). Post a shift
+  (`agency-post-shift-button` opens the form in place, `agency-post-shift-submit-button`), its own shifts
+  (`shift-list-item`) with counts per status and "N reopened by a cancel", the cancel pair
+  (`shift-cancel-button`, reason preset to `no-show` once the shift has started and `advance` before), its
+  cancellations, its timesheets (`timesheet-table`) with the CSV export as a link carrying the search, sort
+  and dates. Every list asks the server for one page (search, filter, sort, paging in the address, the
+  15-second refresh, loading, empty and failed states). The "Dates" select sends `from` and `to` to the list,
+  its counts and the export; the server side is B15, so the window does nothing until B15 is merged. Nurse
+  names come from one directory request per page. The shift id is plain text until F5 adds the record pages.
+  Shape: `docs/DESIGN.md` section 7, "Agency".
   Depends on: F1.
-- [ ] **F4. Admin page.** The shift table (`admin-dashboard-shift-table`, `admin-shift-status-badge`
+- [x] **F4. Admin page.** The shift table (`admin-dashboard-shift-table`, `admin-shift-status-badge`
   with the "cancelled" marker from `PENDING.md` item 3), counts per status, credential review (approve,
-  reject, open the file), the audit log (`audit-log-table`) with filters and CSV export, all timesheets
-  with export, cancel.
+  reject, open the file), every cancellation, the audit log (`audit-log-table`) with filters and CSV
+  export, all timesheets (`timesheet-table`) with export, cancel (`shift-cancel-button`).
+  Shape: `docs/DESIGN.md` section 7, "Admin".
   Depends on: F1.
-- [ ] **F5. Tools for all-day screens.** A quick jump (Cmd+K) to any shift, nurse, agency or record;
-  a page with its own URL for each record; bulk actions where the backend supports them.
-  Depends on: F2, F3, F4. Also B14, if F0 calls for record pages.
-- [ ] **B14. One-record routes.** For example `GET /api/shifts/:id` (the spec's shift shape), so a
-  record page can load on its own. Outside the spec: needs the owner's OK and a `/spec-check`.
-  Depends on: F0, and only if F0 calls for record pages.
-- [ ] **F6. End-to-end tests.** A browser test (Playwright) that drives the 15 test IDs through the
+- [x] **F5. Tools for all-day screens.** A quick jump (Cmd+K) to any shift, nurse or agency and to a
+  section of the page; record pages `/shifts/[id]` (any role), `/nurses/[id]` and `/agencies/[id]`
+  (admin); nurse names in place of ids; selecting filled shifts to cancel several with one reason. No
+  bulk approve of credentials: each one means somebody read the document.
+  Shape: `docs/DESIGN.md` section 7, "Record pages".
+  Built 2026-11-27 (pull request #33, merged): the quick jump (Cmd+K or Ctrl+K, and a button in the top
+  bar; shifts for every role, people for the admin, the sections of the page, all searched by the server); the
+  three record pages; shift, nurse and agency ids linked where the viewer may open them; bulk cancel on the agency
+  and admin shift lists (one `POST /api/shifts/:id/cancel` per shift, four at a time, one banner with each refusal's
+  exact words; no bulk route, so nothing outside the spec). Also folded the duplicates F2 to F4 left (one set of
+  types, one set of time helpers, one page sync in place of three).
+  Depends on: F2, F3, F4, B14.
+- [x] **B14. One-record routes.** Done 2026-11-26: `GET /api/shifts/:id` (the spec's shift shape, the same object
+  the lists return; 404 `Shift not found`; any signed-in role) and `GET /api/directory` (`ids`, up to 100, or `q`
+  on the name, never both; `{ people: [{ id, name, role }] }`, paged, total in `X-Total-Count`, optional `role`
+  filter). The admin sees everyone, an agency every agency plus the nurses who hold or held (cancelled) one of its
+  shifts, a nurse every agency plus themself; a person the caller may not see is left out like an unknown id.
+  Migration 0007 swaps `shifts (claimed_by)` for `(claimed_by, agency_id)` and adds `cancellations (previous_nurse_id,
+  agency_id)`, so each visibility check is one index probe. `/spec-check`: all three items NOT IN SPEC. The volume
+  test checks both routes, with 10,000 more nurses added for the directory.
+  Depends on: F0.
+- [x] **B15. Date window on lists.** Approved by the owner 2026-11-26. `from` and `to` (`YYYY-MM-DD`,
+  both inclusive, each optional) on the two shift lists, the two shift counts routes (owner,
+  2026-11-27, so the status filter's numbers match a dated list), timesheets and the timesheet export, so a
+  list can show "today", "this week" or a month. With neither parameter the answers are exactly as
+  today: default views stay on every date, because the seed shifts are in the past and the checks
+  must see them. The screens use it through the "Dates" select (`docs/DESIGN.md` section 7, "The date
+  window"). Outside the spec: needs a `/spec-check`.
+  Depends on: F0.
+  Done 2026-11-27: `from` and `to` (`YYYY-MM-DD`, inclusive, on the start date, either alone) on both shift
+  lists, timesheets, the timesheet export and both shift counts routes, so a screen's counts match its list; a
+  bad date or `from` after `to` is a 400; no parameters answer as before. `/spec-check`: all NOT IN SPEC.
+  See README "Date window".
+- [x] **F6. End-to-end tests.** A browser test (Playwright) that drives the 15 test IDs through the
   spec's flows: each role logs in, a claim succeeds, the expired credential shows its error in the
   banner, an agency posts a shift, a cancel reopens a shift. It runs on a local app with its own
   Postgres, in CI too. Heavy local runs go to the Windows PC.
   Depends on: F2, F3, F4.
-- [ ] **F7. Accessibility, phone and volume pass.** Keyboard use, contrast, phone widths, and every
+- [x] **F7. Accessibility, phone and volume pass.** Keyboard use, contrast, phone widths, and every
   screen checked with 10,000+ seeded rows on a local database (never the shared `dev` one). The report
   names the volume tested.
   Depends on: F5, F6.
+  Done 2026-11-27 in two pull requests. Phone and accessibility (#34, the design lead with `impeccable`): on a
+  phone the pinned bar keeps "Filters", the search and the paging arrows, and the open filters scroll away with
+  the list (pinned height 239 px to 169 px at 375 px wide, 391 px to 169 px with a custom range); no sideways
+  scroll from 320 px to desk widths; 44 px tap targets on phones; focus stays on the row after a claim, cancel or
+  review; the banner is heard once by screen readers; valid sort labels; axe-core clean in light and dark on the
+  role pages and the shift page; `e2e/phone.e2e.ts`. Volume (#35): `pnpm db:volume` loads 10,000 nurses, 20 more
+  agencies, 50,003 shifts, 12,037 credentials, 5,000 cancellations, 100,000 audit rows and 24,385 timesheet
+  lines into a local Postgres (17.5) only. Every screen and route was checked at that volume: paged requests
+  median 17 ms, slowest screen `/admin` at 100 rows 566 ms; deep pages and exports now pick the page before
+  joining names (audit export 15 s to 3.3 s, timesheet export 4.2 s to 0.6 s, counts 98 ms to 26 ms). No new
+  routes, parameters or migrations. Not checked: the sign-in page's axe scan, and the admin's nurse and agency
+  record pages at 375 px.
 
 ## Delivery
 
@@ -187,8 +295,23 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
 - [ ] **X2. Loom video.** Five minutes for the founder, no jargon: what was built, what was not, and
   why.
   Depends on: F7, and every stretch task that will ship.
-- [ ] **X3. Last read of `README.md`, `PENDING.md` and `ESCALATION.md`** so they match what shipped.
+- [x] **X3. Last read of `README.md`, `PENDING.md` and `ESCALATION.md`** so they match what shipped.
   Depends on: every Backend, Infrastructure and Frontend task that will ship.
+  Done 2026-11-27: every route, parameter, status code, header, env var, command, path and number in `README.md` was checked against the
+  code on `qa`; the volume test was run again at the standard size and at ten times, `pnpm e2e` ran on the Windows PC (64 passed), and
+  the Vercel environment list was read for names and scopes. Corrected in `README.md`: the volume numbers (new run, now with the 20,000
+  emails and the 3.3 GB measured at ten times) and the claim that both volume runs pass (at ten times one test fails by 19 rows, now
+  stated); the F7 section (it predates B8 and I7, and its check does not call `/api/emails` or `/api/me/analytics`); the `/privacy` page
+  path in the page-view list; which file holds `planAnalytics`, `POSTHOG_CONFIG` and the browser's event list; `/ingest` caching (a script
+  file is cached); the `reserved-address` row (with a demo inbox a reserved address is sent to the inbox); the timesheet route's admin
+  filters; the status codes (405, 404 `Not found`, a 409 for an already reviewed credential). Added to `README.md`: where it runs, what is
+  built and what is not (the wish list), known gaps, the six CI jobs, a table of pages and `/ingest`, the Windows PC note (`corepack
+  pnpm`), and which Vercel environments hold the email and analytics settings. `PENDING.md` now says no question is open and that only
+  the X4 reset remains. `ESCALATION.md`: a dated status line, and the line naming the rules that likely apply (HIPAA, the ADA's rule on employee medical
+  records, Florida law; for counsel to confirm). The email escalation was removed by the owner the same day: email is not something we
+  refused to build, it is built and sending, and what remains is a launch step (README, "What's needed to go live").
+  Here: D3 got a dated note, and the "pull request open" notes on B8, F1, F3 and F5 now say merged. Two code problems it found were
+  fixed in #46: a cancel that lost a race answered 409 with no audit row (rule 33), and `.env.example` lacked the four email settings.
 - [ ] **X4. Final live check.** With the production database address in `DATABASE_URL` (Neon
   branch `main`; `vercel env pull` no longer gives it): `pnpm db:seed --production`,
   `pnpm smoke <url> --production`, `pnpm db:seed --production` again, then do not touch the live

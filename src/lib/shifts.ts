@@ -1,6 +1,7 @@
 import { and, count, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
 import { shifts, users } from "@/db/schema";
+import { inWindow, type DateWindow } from "./date-window";
 import { orderFor, type Sort } from "./http";
 import { search } from "./search";
 
@@ -33,7 +34,7 @@ export async function findShift(id: string): Promise<Shift | undefined> {
 
 export const SHIFT_SORT_FIELDS = ["id", "date", "role", "agencyName", "status"] as const;
 
-type ShiftFilter = {
+type ShiftFilter = DateWindow & {
   agencyId?: string;
   status?: Shift["status"];
   claimedBy?: string;
@@ -44,9 +45,15 @@ type ShiftFilter = {
   offset?: number;
 };
 
-// Ids are "shift-<n>", so shorter-then-alphabetical is numeric order: shift-2 before shift-10.
-const idOrder = [sql`length(${shifts.id})`, shifts.id];
-const defaultOrder = [sql`length(${shifts.id})`, sql`${shifts.id}`];
+/**
+ * A date window that matches this many shifts or fewer is read through its date (or agency and date) index and sorted,
+ * so the page reads only the shifts in the window. Above it, Postgres is free to walk the order index instead.
+ * Why: for the default order Postgres can walk the `length(id), id` index and throw away every row outside the window,
+ * a good plan when the window holds a big share of the table and a bad one (the whole agency, 10,002 rows, for 0 matches)
+ * when it holds few, because it assumes the window's dates are spread evenly along the ids. Counting the window first
+ * tells us which case we are in, and `X-Total-Count` has to count it anyway.
+ */
+const WINDOW_SORT_LIMIT = 1_000;
 
 /**
  * Lists shifts in the order they were created (seed first, newest post last), or sorted when asked.
@@ -59,6 +66,7 @@ export async function listShifts(filter: ShiftFilter = {}): Promise<{ shifts: Sh
   if (filter.agencyId) conditions.push(eq(shifts.agencyId, filter.agencyId));
   if (filter.status) conditions.push(eq(shifts.status, filter.status));
   if (filter.claimedBy) conditions.push(eq(shifts.claimedBy, filter.claimedBy));
+  conditions.push(inWindow(shifts.date, filter));
   conditions.push(
     search(filter.q, {
       table: shifts,
@@ -70,20 +78,39 @@ export async function listShifts(filter: ShiftFilter = {}): Promise<{ shifts: Sh
   );
   const where = and(...conditions);
 
-  const query = selectShifts()
-    .where(where)
-    .orderBy(
-      ...orderFor(
-        filter.sort,
-        { id: idOrder, date: [shifts.date, shifts.startTime], role: [shifts.role], agencyName: [users.name], status: [sql`${shifts.status}::text`] },
-        idOrder,
-        defaultOrder,
-      ),
-    )
-    .$dynamic();
-  if (filter.limit) query.limit(filter.limit);
-  if (filter.offset) query.offset(filter.offset);
+  // A small window is sorted instead of walked: `length(id) + 0` is the same number, but it no longer matches the index
+  // expression, so Postgres cannot read the order index for it and uses the date index for the window.
+  const windowed = Boolean(filter.from || filter.to);
+  const counted = windowed ? await countWhere(where) : undefined;
+  const sorted = counted !== undefined && counted <= WINDOW_SORT_LIMIT;
+  const idOrder = sorted ? [sql`length(${shifts.id}) + 0`, shifts.id] : [sql`length(${shifts.id})`, shifts.id];
+  const defaultOrder = sorted ? [sql`length(${shifts.id}) + 0`, sql`${shifts.id}`] : [sql`length(${shifts.id})`, sql`${shifts.id}`];
 
-  const [rows, [{ total }]] = await Promise.all([query, db.select({ total: count() }).from(shifts).where(where)]);
+  const order = orderFor(
+    filter.sort,
+    { id: idOrder, date: [shifts.date, shifts.startTime], role: [shifts.role], agencyName: [users.name], status: [sql`${shifts.status}::text`] },
+    idOrder,
+    defaultOrder,
+  );
+
+  // F7: when the order needs nothing from `users` (every sort but the agency's name) the page is picked from `shifts` alone and
+  // only those rows are joined to their agency, as in `listAuditLog`. A deep page of `sort=-role` joined and sorted all 50,000
+  // shifts to keep 25: 320 ms.
+  let query;
+  if (filter.limit && filter.sort?.field !== "agencyName") {
+    const page = db.select({ id: shifts.id }).from(shifts).where(where).orderBy(...order).limit(filter.limit).offset(filter.offset ?? 0);
+    query = selectShifts().where(sql`${shifts.id} = any(array(${page}))`).orderBy(...order).$dynamic();
+  } else {
+    query = selectShifts().where(where).orderBy(...order).$dynamic();
+    if (filter.limit) query.limit(filter.limit);
+    if (filter.offset) query.offset(filter.offset);
+  }
+
+  const [rows, total] = await Promise.all([query, counted ?? countWhere(where)]);
   return { shifts: rows.map(toShift), total };
+}
+
+async function countWhere(where: SQL | undefined): Promise<number> {
+  const [{ total }] = await db.select({ total: count() }).from(shifts).where(where);
+  return total;
 }

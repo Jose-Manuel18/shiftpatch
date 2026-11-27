@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { db } from "@/db/client";
 import { shifts } from "@/db/schema";
+import { reportAfterResponse } from "@/lib/analytics/server";
 import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
+import { withDateWindow } from "@/lib/date-window";
 import {
   HttpError,
   json,
@@ -17,7 +19,7 @@ import {
 } from "@/lib/http";
 import { findShift, listShifts, SHIFT_SORT_FIELDS } from "@/lib/shifts";
 
-const Query = z.object({
+const Query = withDateWindow({
   status: z.enum(["open", "filled"]).optional(),
   claimedBy: z.string().max(64).optional(),
   ...searchQuery,
@@ -56,6 +58,7 @@ export const POST = route(async (request) => {
     return created.id;
   });
 
+  reportAfterResponse(request, agency, { name: "shift_posted" }); // only now that the shift is saved
   const shift = await findShift(id);
   if (!shift) throw new HttpError(500, "Internal server error");
   return json(shift, 201);

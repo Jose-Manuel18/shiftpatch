@@ -6,6 +6,10 @@ import { GET as auditExport } from "@/app/api/audit-log/export/route";
 import { GET as auditLogList } from "@/app/api/audit-log/route";
 import { GET as cancellationList } from "@/app/api/cancellations/route";
 import { GET as credentialList } from "@/app/api/credentials/route";
+import { GET as directoryList } from "@/app/api/directory/route";
+import { GET as emailList } from "@/app/api/emails/route";
+import { GET as myAnalytics, PUT as setMyAnalytics } from "@/app/api/me/analytics/route";
+import { GET as shiftById } from "@/app/api/shifts/[id]/route";
 import { GET as shiftCounts } from "@/app/api/shifts/counts/route";
 import { GET as shiftList } from "@/app/api/shifts/route";
 import { GET as timesheetExport } from "@/app/api/timesheets/export/route";
@@ -15,6 +19,7 @@ import { seed } from "@/db/seed";
 import { AUDIT_SORT_FIELDS } from "@/lib/audit-log";
 import { CANCELLATION_SORT_FIELDS } from "@/lib/cancellations";
 import { CREDENTIAL_SORT_FIELDS } from "@/lib/credentials";
+import { EMAIL_SORT_FIELDS } from "@/lib/emails";
 import { SHIFT_SORT_FIELDS } from "@/lib/shifts";
 import { TIMESHEET_SORT_FIELDS } from "@/lib/timesheets";
 import { call, type SeedUser } from "./api";
@@ -25,7 +30,7 @@ import { recorder } from "./recorder";
  * the SQL each one sends and runs EXPLAIN ANALYZE on it. The pass or fail is what the plan reads, not the clock:
  *
  *   A paged request may look at no more than `10 x (offset + limit) + 1,000` rows of any big table
- *   (shifts, audit_log, credentials, cancellations). "Looked at" is rows returned plus rows thrown away
+ *   (shifts, audit_log, credentials, cancellations, email_log). "Looked at" is rows returned plus rows thrown away
  *   by a filter or an index recheck, over every loop. A page read from an index looks at about
  *   `offset + limit` rows. A Seq Scan, or an index walked end to end because a filter rejects most rows,
  *   looks at the whole table and fails. So does sorting all of a table's rows to take the top 50.
@@ -59,6 +64,13 @@ import { recorder } from "./recorder";
  *       a scope's own btree range is bounded by the scope, not by the table, and costs about the same as the GIN probe
  *       (2,000 rows: 1.1 ms against 0.77 ms). The rule is `read <= max(4 x matches + 10 x (offset + limit) + 1,000, min(scopeRows, 2,500))`.
  *       Above 2,500 rows the planner chooses the GIN index by itself and only the normal budget applies.
+ *   (g) A date window (B15, `from` and `to`) is a plain range on `shifts.date`, served by the date indexes. The page and the
+ *       ordering are checked as for any list: a window gets the plain budget, and the plan must not walk the table to find it.
+ *       A window may read the rows it matches, up to `4 x matches` more than the plain budget, because `X-Total-Count` has to
+ *       touch every one of them anyway and, for a big window, walking the id index and discarding the rows outside the window
+ *       (about `50 / share` rows) is what Postgres chooses. A window that matches little gets the plain budget, so a plan
+ *       that walks an agency's whole list (10,002 rows at ten times) for a window with no shifts in it fails. `listShifts`
+ *       counts the window first and sorts a window of up to 1,000 shifts from its date index, to keep it so.
  *   The CSV exports (B4) page through the same list functions, 1,000 rows at a time, so each of their batch queries
  *   gets the same check with its own limit and offset. An export is allowed to take longer (`export`): it
  *   sends every matching row, by design.
@@ -72,6 +84,7 @@ const SHIFTS = 12_000 * SCALE;
 const CREDENTIALS = 10_000 * SCALE;
 const CANCELLATIONS = 10_000 * SCALE;
 const AUDIT_ROWS = 50_000 * (SCALE === 1 ? 1 : 10);
+const EMAILS = 20_000 * SCALE;
 
 // The ceilings are for a machine as fast as the one they were written on (an Apple M-series laptop). A slower
 // machine gets proportionally more time, measured with a fixed, data-free reference query (see `speedFactor`),
@@ -83,7 +96,9 @@ const REFERENCE_MS = 45;
 let slowness = 1;
 /** Rows a page may look at: a page read from an index looks at about `offset + limit`; this leaves room for filters. */
 const readBudget = (offset: number, limit: number) => 10 * (offset + limit) + 1_000;
-const BIG_TABLES = new Set(["shifts", "audit_log", "credentials", "cancellations"]);
+const BIG_TABLES = new Set(["shifts", "audit_log", "credentials", "cancellations", "email_log"]);
+// The directory (B14) reads `users`, which the other routes only join by primary key, so only its probes count it as a big table.
+const BIG_TABLES_WITH_USERS = new Set([...BIG_TABLES, "users"]);
 
 // The nurse pool is the 2 seed nurses plus `NURSES - 2` more, so the seed users own real rows.
 const nurseId = (n: string) => `case when ${n} = 1 then 'nurse-1' when ${n} = 2 then 'nurse-2' else 'vol-nurse-' || ${n} end`;
@@ -155,6 +170,19 @@ async function load() {
       case when i % 3 = 0 then 'shift-' || (i % ${SHIFTS}) end
     from generate_series(1, ${AUDIT_ROWS}) i`));
 
+  // The email log (B8): a third of each kind, to a nurse or an agency. 90% held, 7% sent, 3% failed, so every status filter has rows.
+  await run(sql.raw(`insert into email_log (recipient_id, recipient_address, kind, subject, body, shift_id, credential_id, status, reason, created_at)
+    select u.id, u.email, (array['shift-claimed', 'shift-cancelled', 'credential-reviewed'])[i % 3 + 1]::email_kind,
+      case i % 3 when 0 then 'You are booked: shift-' || (4 + i % ${SHIFTS}) when 1 then 'Cancelled: shift-' || (4 + i % ${SHIFTS}) else 'Your credential was approved' end,
+      'Hello ' || u.name,
+      case when i % 3 < 2 then 'shift-' || (4 + i % ${SHIFTS}) end,
+      case when i % 3 = 2 then 'cred-' || (3 + i % ${CREDENTIALS}) end,
+      (case when i % 100 < 90 then 'held' when i % 100 < 97 then 'sent' else 'failed' end)::email_status,
+      case when i % 100 < 90 then 'reserved-address' end,
+      timestamptz '2026-06-01 00:00:00+00' + i * interval '3 minutes'
+    from generate_series(1, ${EMAILS}) i
+    join users u on u.id = case when i % 20 = 0 then 'nurse-1' when i % 20 = 1 then 'agency-a' when i % 2 = 0 then 'vol-agency-' || (i % ${AGENCIES} + 1) else 'vol-nurse-' || (3 + i % ${NURSES - 2}) end`));
+
   // The planner must see a full database's statistics, or it would pick plans for a small one. `vacuum` also empties the
   // GIN pending lists that the bulk inserts above leave in every trigram index. Until it does, each probe of those indexes
   // is priced as a scan of the whole list and the planner prefers a Seq Scan. Autovacuum does the same in production.
@@ -199,12 +227,12 @@ const isTrigramBitmap = (node: PlanNode) =>
   node["Node Type"] === "Bitmap Heap Scan" && walk(node).some((n) => n["Index Name"]?.endsWith("_trgm_idx"));
 
 /** Rows looked at per big table. A trigram bitmap scan is not counted (e). */
-function rowsLooked(plan: PlanNode): Map<string, number> {
+function rowsLooked(plan: PlanNode, tables = BIG_TABLES): Map<string, number> {
   const totals = new Map<string, number>();
   const skip = new Set(walk(plan).filter(isTrigramBitmap).flatMap(walk));
   for (const node of walk(plan)) {
     const table = node["Relation Name"];
-    if (!table || !BIG_TABLES.has(table) || skip.has(node)) continue;
+    if (!table || !tables.has(table) || skip.has(node)) continue;
     totals.set(table, (totals.get(table) ?? 0) + looked(node));
   }
   return totals;
@@ -234,6 +262,10 @@ type Probe = {
   total?: number;
   /** The rows in the caller's scope (an agency's shifts, a nurse's credentials), for a scoped `q` (B13). Counted with a plain `count(*)`. */
   scopeRows?: number;
+  /** Counts `users` as a big table too (the directory). */
+  countUsers?: boolean;
+  /** The rows `q` finds alone, when the route's own total leaves some out (the directory hides the people a caller may not see). */
+  matches?: number;
 };
 
 /** Above this many rows in its scope, a `q` search must use the composite GIN index and may not read the scope in full. */
@@ -300,8 +332,12 @@ async function check(requests: Probe[]): Promise<string[]> {
     let matches = 0;
     if (searched) {
       const onlyQ = await request.runAt?.(`${url.pathname}?${new URLSearchParams({ q: url.searchParams.get("q")!, limit: "1" })}`);
-      matches = Number((onlyQ ?? response).headers.get("X-Total-Count") ?? 0);
+      matches = request.matches ?? Number((onlyQ ?? response).headers.get("X-Total-Count") ?? 0);
     }
+
+    // (g) A window request may read the rows its window matches (the count touches them anyway).
+    const windowed = Boolean(url.searchParams.get("from") || url.searchParams.get("to"));
+    const windowMatches = windowed ? Number(response.headers.get("X-Total-Count") ?? 0) : 0;
 
     for (const { sql: text, params } of queries) {
       if (!/^select\b/i.test(text.trim())) continue; // EXPLAIN ANALYZE runs the query, so never an insert
@@ -309,10 +345,11 @@ async function check(requests: Probe[]): Promise<string[]> {
       // (f) Reading a small scope in full through its own index is bounded and cheap (about 1 ms for 2,000 rows). Above
       // SMALL_SCOPE rows the planner picks the composite GIN index by itself, and only the normal budget applies.
       const scopeBound = searched && request.scopeRows !== undefined ? Math.min(request.scopeRows, SMALL_SCOPE) : 0;
-      const budget = Math.max(queryBudget(text, params, matches), scopeBound);
+      const budget = Math.max(queryBudget(text, params, matches + windowMatches), scopeBound);
       const plan = await explain(text, params);
-      const over = [...rowsLooked(plan)].filter(([, rows]) => rows > budget);
-      read = Math.max(read, ...[...rowsLooked(plan).values()]);
+      const looked = rowsLooked(plan, request.countUsers ? BIG_TABLES_WITH_USERS : BIG_TABLES);
+      const over = [...looked].filter(([, rows]) => rows > budget);
+      read = Math.max(read, ...looked.values());
       if (over.length > 0 && !allow.full && !allow.topN) {
         failures.push(`${request.name}: looked at ${over.map(([table, rows]) => `${rows} rows of ${table}`).join(", ")}, budget ${budget}\n${describePlan(plan)}`);
       }
@@ -334,6 +371,27 @@ const get = <P>(handler: (request: globalThis.Request, context: { params: Promis
   run: () => call(handler as never, "GET", path, { as, params }),
   runAt: (other: string) => call(handler as never, "GET", other, { as, params }),
 });
+
+/** (g) B15: windows a screen would ask for. A day, a week, a month, a half-open range on each side, and one that holds nothing. */
+const WINDOWS = [
+  "from=2026-10-10&to=2026-10-10",
+  "from=2026-10-10&to=2026-10-16",
+  "from=2026-11-01&to=2026-11-30",
+  "from=2026-11-10",
+  "to=2026-10-20",
+  "from=2030-01-01&to=2030-12-31",
+];
+/** The same, for a list that only holds shifts dated today (2026-11-26) or earlier. */
+const WINDOWS_PAST = [
+  "from=2026-11-10&to=2026-11-10",
+  "from=2026-11-10&to=2026-11-16",
+  "from=2026-11-01&to=2026-11-30",
+  "from=2026-11-10",
+  "to=2026-11-15",
+  "from=2030-01-01&to=2030-12-31",
+];
+const windowRequests = (label: string, path: string, make: (query: string, name: string, allow?: Allow) => Probe, windows = WINDOWS) =>
+  windows.map((window) => make(`${path}&${window}`, `${label} ${window}`));
 
 const deep = (total: number, page = 50) => Math.max(0, Math.min(9_900, total - page));
 
@@ -371,7 +429,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
     const slowest = [...paged].sort((a, b) => b.ms - a.ms)[0];
     console.log(
       [
-        `Volume x${SCALE} (this machine is ${slowness.toFixed(1)}x the reference, so ceilings are ${(slowness * PAGE_CEILING_MS).toFixed(0)} ms paged and ${(slowness * FULL_LIST_CEILING_MS).toFixed(0)} ms full list): ${SHIFTS} shifts, ${NURSES} nurses, ${AGENCIES + 2} agencies, ${CREDENTIALS} credentials, ${CANCELLATIONS} cancellations, ${AUDIT_ROWS} audit rows`,
+        `Volume x${SCALE} (this machine is ${slowness.toFixed(1)}x the reference, so ceilings are ${(slowness * PAGE_CEILING_MS).toFixed(0)} ms paged and ${(slowness * FULL_LIST_CEILING_MS).toFixed(0)} ms full list): ${SHIFTS} shifts, ${NURSES} nurses, ${AGENCIES + 2} agencies, ${CREDENTIALS} credentials, ${CANCELLATIONS} cancellations, ${AUDIT_ROWS} audit rows, ${EMAILS} emails`,
         `${results.length} requests. Paged: median of medians ${median(paged.map((r) => r.ms)).toFixed(0)} ms, slowest ${slowest?.ms.toFixed(0)} ms (${slowest?.name}). Full lists and exports: ${results
           .filter((r) => r.note.startsWith("full") || r.note === "export")
           .map((r) => `${r.name} ${r.ms.toFixed(0)} ms`)
@@ -387,6 +445,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
     expect(await countRows("audit_log")).toBe(AUDIT_ROWS);
     expect(await countRows("credentials")).toBe(CREDENTIALS + 2);
     expect(await countRows("cancellations")).toBe(CANCELLATIONS);
+    expect(await countRows("email_log")).toBe(EMAILS);
     expect(await countRows("users", "role = 'nurse'")).toBe(NURSES);
     expect(await countRows("users", "role = 'agency'")).toBe(AGENCIES + 2);
     expect(await countRows("shifts", "status = 'filled' and date <= '2026-11-26'")).toBeGreaterThan(SHIFTS / 4);
@@ -435,6 +494,16 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       admin("limit=50&q=lpn&status=open", "shifts q+status"),
       ...sortRequests("shifts", "limit=50", SHIFT_SORT_FIELDS, topN, admin),
       ...sortRequests("shifts", `limit=50&offset=${deep(total)}`, ["id", "date"], {}, (query, name) => admin(query, `${name} deep`)),
+      // (g) B15: a date window, alone and with every other kind of filter.
+      ...windowRequests("shifts", "limit=50", admin),
+      admin(`limit=50&from=2026-10-01&offset=${deep(total)}`, "shifts from=2026-10-01 (every date) deep"),
+      admin("limit=50&from=2026-10-10&to=2026-10-16&status=open", "shifts window+status=open"),
+      admin("limit=50&from=2026-11-10&to=2026-11-16&status=filled", "shifts window+status=filled"),
+      admin("limit=50&from=2026-11-10&to=2026-11-16&claimedBy=nurse-1", "shifts window+claimedBy"),
+      admin("limit=50&from=2026-10-10&to=2026-10-16&q=lpn", "shifts window+q=lpn"),
+      admin("limit=50&from=2026-10-10&to=2026-10-16&q=zzzz", "shifts window+q=zzzz (no match)"),
+      ...sortRequests("shifts week window", "limit=50&from=2026-10-10&to=2026-10-16", SHIFT_SORT_FIELDS, topN, admin),
+      ...["nurse-1", "agency-a"].map((as) => make(as as SeedUser)("limit=50&from=2026-10-10&to=2026-10-16", "shifts window")),
     );
     expect(await check(requests)).toEqual([]);
   });
@@ -474,6 +543,17 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
     const at = make("agency-a", "agency-a");
     const topN = { role: "no index on the role", agencyName: "the agency name is in another table", status: "an enum cast to text" };
     requests.push(...sortRequests("agency shifts", "limit=50", SHIFT_SORT_FIELDS, topN, at));
+    // (g) B15: a date window inside one agency, for a big one and a small one.
+    for (const [as, agencyId] of [["agency-a", "agency-a"], ["admin-1", rare]] as const) {
+      const inAgency = make(as, agencyId);
+      requests.push(
+        ...windowRequests("agency shifts", "limit=50", inAgency),
+        inAgency("limit=50&from=2026-10-10&to=2026-10-16&status=open", "agency shifts window+status=open"),
+        inAgency("limit=50&from=2026-10-10&to=2026-10-16&q=lpn", "agency shifts window+q=lpn"),
+        inAgency("limit=50&from=2026-10-10&to=2026-10-16&q=zzzz", "agency shifts window+q=zzzz (no match)"),
+        ...sortRequests("agency shifts week window", "limit=50&from=2026-10-10&to=2026-10-16", ["id", "date"], {}, inAgency),
+      );
+    }
     expect(await check(requests)).toEqual([]);
   });
 
@@ -587,6 +667,32 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
     expect(await check(requests)).toEqual([]);
   });
 
+  it("emails: GET /api/emails", async () => {
+    const total = EMAILS;
+    const admin = (query: string, name: string, allow?: Allow): Probe => ({ name: `${name} as admin-1`, ...get(emailList, `/api/emails?${query}`, "admin-1"), allow });
+    const topN = { kind: "an enum cast to text", status: "an enum cast to text", subject: "no index on the subject (a trigram index cannot order)", recipientName: "the recipient's name is in another table" };
+    const requests: Probe[] = [
+      { ...admin("", "emails page 1 (default 50)"), total },
+      admin(`limit=50&offset=${deep(total)}`, "emails deep page"),
+      admin("limit=50&kind=shift-claimed", "emails kind=shift-claimed"),
+      admin(`limit=50&kind=credential-reviewed&offset=${deep(Math.floor(total / 3))}`, "emails kind deep"),
+      admin("limit=50&status=held", "emails status=held"),
+      admin("limit=50&status=failed", "emails status=failed"),
+      admin(`limit=50&status=sent&offset=${deep(Math.floor(total / 15))}`, "emails status=sent deep"),
+      admin("limit=50&kind=shift-cancelled&status=held", "emails kind+status"),
+      admin("limit=50&q=shift-777", "emails q=shift-777 (subject)"),
+      admin("limit=50&q=vol-nurse-77", "emails q=vol-nurse-77 (address)"),
+      admin("limit=50&q=Nurse 77", "emails q=Nurse 77 (recipient name)"),
+      admin("limit=50&q=maria", "emails q=maria (seed nurse)"),
+      admin("limit=50&q=zzzz", "emails q=zzzz (no match)"),
+      admin(`limit=50&q=cancelled&offset=${deep(total)}`, "emails q=cancelled deep"),
+      admin("limit=50&q=cancelled&kind=shift-cancelled&status=held", "emails q+kind+status"),
+      ...sortRequests("emails", "limit=50", EMAIL_SORT_FIELDS, topN, admin),
+      ...sortRequests("emails", `limit=50&offset=${deep(total)}`, ["createdAt"], {}, (query, name) => admin(query, `${name} deep`)),
+    ];
+    expect(await check(requests)).toEqual([]);
+  });
+
   it("timesheets: GET /api/timesheets", async () => {
     const total = await countRows("shifts", "status = 'filled' and date <= '2026-11-26'");
     // The search is scoped by the caller's agency or nurse on `shifts`, whatever the other filters leave.
@@ -624,7 +730,79 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       admin("limit=50&agencyId=agency-a&nurseId=nurse-1", "timesheets agencyId+nurseId"),
       admin(`limit=50&q=shift&offset=${deep(total)}`, "timesheets q=shift deep"),
       ...sortRequests("timesheets", `limit=50&offset=${deep(total)}`, ["date"], {}, (query, name) => admin(query, `${name} deep`)),
+      // (g) B15: a date window inside "dated today or earlier", alone and with the other filters.
+      ...windowRequests("timesheets", "limit=50", admin, WINDOWS_PAST),
+      admin("limit=50&from=2026-11-27", "timesheets from=tomorrow (nothing)"),
+      admin("limit=50&from=2026-11-10&to=2026-11-16&nurseId=nurse-1", "timesheets window+nurseId"),
+      admin("limit=50&from=2026-11-10&to=2026-11-16&agencyId=agency-a", "timesheets window+agencyId"),
+      admin("limit=50&from=2026-11-10&to=2026-11-16&q=lpn", "timesheets window+q=lpn"),
+      admin("limit=50&from=2026-11-10&to=2026-11-16&q=zzzz", "timesheets window+q=zzzz (no match)"),
+      ...sortRequests("timesheets week window", "limit=50&from=2026-11-10&to=2026-11-16", TIMESHEET_SORT_FIELDS, topN, admin),
+      ...["nurse-1", "agency-a"].map((as) => make(as as SeedUser)("limit=50&from=2026-11-10&to=2026-11-16", "timesheets window")),
     );
+    expect(await check(requests)).toEqual([]);
+  });
+
+  it("one-record routes (B14): GET /api/shifts/:id and GET /api/directory, and the analytics switch (I7)", async () => {
+    const requests: Probe[] = [];
+    // I7: a person's "Don't measure my use" switch is one column of their own users row, read and written by primary key. With
+    // 12,000 users in the table (the roster below makes it so), a plan that reads more than the row fails, as it would with a Seq Scan.
+    for (const as of ["nurse-1", "agency-a", "admin-1"] as const) {
+      requests.push({ name: `analytics switch (GET) as ${as}`, ...get(myAnalytics, "/api/me/analytics", as), countUsers: true });
+    }
+    requests.push({
+      name: "analytics switch (PUT) as nurse-1",
+      path: "/api/me/analytics",
+      run: () => call(setMyAnalytics as never, "PUT", "/api/me/analytics", { as: "nurse-1", body: { optOut: true } }),
+    });
+    for (const [as, id] of [["nurse-1", "shift-777"], ["agency-a", "shift-3"], ["admin-1", `shift-${SHIFTS}`]] as const) {
+      requests.push({ name: `shift by id (${id}) as ${as}`, ...get(shiftById, `/api/shifts/${id}`, as, { id }) });
+    }
+
+    // The roster outgrows the nurses above: 10,000 more people who hold no shifts, so the name search runs on a table big enough
+    // for the planner to prefer its trigram index to reading it. Nothing else reads them, so the other tests do not change.
+    const ROSTER = 10_000;
+    await db.execute(sql`insert into users (id, email, name, role, password_hash)
+      select 'roster-' || i, 'roster' || i || '@volume.example', 'Roster Person ' || i || ' Clinical', 'nurse', 'x'
+      from generate_series(1, ${ROSTER}) i`);
+    await db.execute(sql`vacuum analyze users`);
+
+    // The visible set of an agency is the nurses who hold or held its shifts, so test the biggest ones (a and b own about 8% of
+    // the shifts each) and a small one. Every caller also asks by id for 100 people it can and cannot see.
+    const hundred = Array.from({ length: 100 }, (_, i) => (i % 20 === 0 ? "admin-1" : i % 10 === 0 ? `vol-agency-${i / 10}` : `vol-nurse-${i * 7 + 3}`)).join(",");
+    const visibleToA = await countRows("users u", "u.role = 'nurse' and (exists (select 1 from shifts s where s.claimed_by = u.id and s.agency_id = 'agency-a') or exists (select 1 from cancellations c where c.previous_nurse_id = u.id and c.agency_id = 'agency-a'))");
+    expect(await countRows("users", "role = 'nurse'")).toBe(NURSES + ROSTER);
+    expect(visibleToA).toBeGreaterThan(300); // a large visible set, not the whole roster
+
+    // `matches` is what the name search finds before the caller's visibility cuts it down: the probes run for each of those.
+    const named = (like: string) => countRows("users", `name ilike '%${like}%'`);
+    const make = (as: SeedUser) => async (query: string, name: string, like?: string, total?: number): Promise<Probe> => ({
+      name: `${name} as ${as}`,
+      ...get(directoryList, `/api/directory?${query}`, as),
+      total,
+      countUsers: true,
+      matches: like === undefined ? undefined : await named(like),
+    });
+    for (const as of ["admin-1", "agency-a", "agency-b", "nurse-1"] as const) {
+      const at = make(as);
+      requests.push(
+        await at(`ids=${hundred}`, "directory 100 ids"),
+        await at("ids=nurse-1", "directory 1 id"),
+        await at("q=Nurse 77", "directory q=Nurse 77", "Nurse 77"),
+        await at("q=Volume", "directory q=Volume (every volume person)", "Volume"),
+        await at(`q=Volume&limit=50&offset=${deep(NURSES)}`, "directory q=Volume deep", "Volume"),
+        await at("q=Volume&role=nurse", "directory q+role=nurse", "Volume"),
+        await at("q=Staffing", "directory q=Staffing (agencies)", "Staffing"),
+        await at("q=maria", "directory q=maria (seed nurse)", "maria"),
+        await at("q=zzzz", "directory q=zzzz (no match)", "zzzz"),
+        // 10,000 matches, and none of them visible to a caller who can only see agencies and the nurses of its own shifts.
+        await at("q=Roster", "directory q=Roster (10,000 matches)", "Roster"),
+        await at("q=Roster Person 7777", "directory q=Roster Person 7777", "Roster Person 7777"),
+      );
+    }
+    // The biggest answer, to name the volume: the admin sees the whole roster.
+    requests.push(await make("admin-1")("q=Roster&limit=50", "directory admin q=Roster (whole roster)", "Roster", ROSTER));
+    requests.push(await make("admin-1")(`q=Roster&limit=50&offset=${ROSTER - 50}`, "directory admin q=Roster last page", "Roster", ROSTER));
     expect(await check(requests)).toEqual([]);
   });
 
@@ -638,6 +816,8 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       { name: "timesheets export as admin-1", ...get(timesheetExport, "/api/timesheets/export", "admin-1"), allow },
       { name: "timesheets export as agency-a", ...get(timesheetExport, "/api/timesheets/export", "agency-a"), allow },
       { name: "timesheets export as nurse-1", ...get(timesheetExport, "/api/timesheets/export", "nurse-1"), allow },
+      { name: "timesheets export window as admin-1", ...get(timesheetExport, "/api/timesheets/export?from=2026-11-10&to=2026-11-16", "admin-1"), allow },
+      { name: "timesheets export from only as nurse-1", ...get(timesheetExport, "/api/timesheets/export?from=2026-11-20", "nurse-1"), allow },
       { name: "timesheets export nurseId=rare as admin-1", ...get(timesheetExport, "/api/timesheets/export?nurseId=vol-nurse-77", "admin-1"), allow },
     ];
     expect(await check(requests)).toEqual([]);
@@ -653,6 +833,16 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
         name: `agency counts (${agencyId}) as ${as}`,
         ...get(agencyCounts, `/api/agencies/${agencyId}/shifts/counts`, as, { agencyId }),
       });
+    }
+    // (g) B15: the same counts over a date window.
+    for (const window of ["from=2026-10-10&to=2026-10-16", "from=2026-11-01", "to=2026-10-31", "from=2026-12-01&to=2026-12-01"]) {
+      requests.push(
+        { name: `shift counts ${window} as admin-1`, ...get(shiftCounts, `/api/shifts/counts?${window}`, "admin-1") },
+        {
+          name: `agency counts (agency-a) ${window} as agency-a`,
+          ...get(agencyCounts, `/api/agencies/agency-a/shifts/counts?${window}`, "agency-a", { agencyId: "agency-a" }),
+        },
+      );
     }
     expect(await check(requests)).toEqual([]);
   });

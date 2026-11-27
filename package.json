@@ -15,7 +15,9 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/db.mts migrate",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/db.mts seed",
     "db:check": "tsx --env-file-if-exists=.env.local scripts/db.mts check",
+    "db:volume": "tsx scripts/volume-seed.mts",
     "smoke": "tsx scripts/smoke.mts",
+    "e2e": "tsx scripts/e2e.mts",
     "security": "scripts/security.sh",
     "transcripts": "tsx scripts/transcripts.mts"
   },
@@ -24,12 +26,16 @@
     "jose": "^6.2.18",
     "next": "16.4.6",
     "pg": "^8.23.1",
+    "posthog-js": "^1.455.4",
+    "posthog-node": "^6.2.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.0",
+    "@electric-sql/pglite-socket": "0.3.0",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24",
     "@types/pg": "^8.23.1",

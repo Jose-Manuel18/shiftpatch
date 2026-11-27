@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunrise Health Staffing · ShiftPatch</title>
+<!-- Static mockup for ShiftPatch (TASKS.md F0, with the owner's answers of 2026-11-26). No scripts. Tokens and rules: docs/DESIGN.md. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* ShiftPatch design tokens and base components. Source of truth: docs/DESIGN.md. */
+*, *::before, *::after { box-sizing: border-box; }
+:root {
+  color-scheme: light dark;
+  /* Paper and ink. Every neutral leans toward the marker hue (100). */
+  --paper: light-dark(oklch(0.985 0.004 100), oklch(0.175 0.006 100));
+  --surface: light-dark(oklch(0.962 0.007 100), oklch(0.215 0.008 100));
+  --sunken: light-dark(oklch(0.935 0.009 100), oklch(0.255 0.01 100));
+  --rule: light-dark(oklch(0.885 0.01 100), oklch(0.31 0.01 100));
+  --rule-strong: light-dark(oklch(0.6 0.015 100), oklch(0.56 0.012 100));
+  --ink: light-dark(oklch(0.215 0.012 100), oklch(0.94 0.006 100));
+  --ink-hover: light-dark(oklch(0.33 0.012 100), oklch(0.85 0.006 100));
+  --ink-muted: light-dark(oklch(0.46 0.014 100), oklch(0.72 0.01 100));
+  /* The one accent: highlighter on a roster. */
+  --marker: light-dark(oklch(0.925 0.155 103), oklch(0.37 0.075 103));
+  --on-marker: light-dark(oklch(0.215 0.012 100), oklch(0.91 0.14 103));
+  /* Outcomes. */
+  --ok: light-dark(oklch(0.44 0.11 150), oklch(0.8 0.12 150));
+  --ok-tint: light-dark(oklch(0.955 0.035 150), oklch(0.28 0.05 150));
+  --bad: light-dark(oklch(0.47 0.17 27), oklch(0.8 0.11 27));
+  --bad-tint: light-dark(oklch(0.955 0.022 27), oklch(0.29 0.06 27));
+  /* The wordmark keeps its marker in both themes. */
+  --brand-marker: oklch(0.925 0.155 103);
+  --brand-ink: oklch(0.215 0.012 100);
+
+  --font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-label: 0.8125rem;
+  --text-data: 0.9375rem;
+  --text-body: 1rem;
+  --text-heading: 1.125rem;
+  --text-title: 1.5rem;
+
+  --radius-tag: 3px;
+  --radius-control: 6px;
+  --radius-overlay: 10px;
+  --gutter: 1.5rem;
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --shadow-overlay: 0 16px 40px -12px oklch(0.2 0.02 100 / 0.35);
+  --pinned-top: 0px;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--text-body) / 1.5 var(--font-sans);
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+button, input, select { font: inherit; color: inherit; }
+svg { flex: none; }
+.mono { font-family: var(--font-mono); font-size: 0.9333em; font-variant-ligatures: none; }
+.muted { color: var(--ink-muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
+
+/* ---------- Wordmark ---------- */
+.wordmark { font-weight: 700; font-size: 1.0625rem; letter-spacing: -0.01em; text-decoration: none; white-space: nowrap; }
+.wordmark span { background: var(--brand-marker); color: var(--brand-ink); padding: 0.08em 0.28em 0.1em; margin-left: 0.12em; border-radius: 2px; }
+
+/* ---------- Top bar (scrolls away; it is not pinned) ---------- */
+.topbar { display: flex; align-items: center; gap: 1rem; padding: 0.75rem var(--gutter); border-bottom: 1px solid var(--rule); }
+.topbar .jump { margin-left: auto; display: inline-flex; align-items: center; gap: 0.5rem; height: 2.25rem; padding: 0 0.625rem; background: var(--surface); border: 0; border-radius: var(--radius-control); color: var(--ink-muted); font-size: var(--text-data); cursor: pointer; min-width: 15rem; }
+.topbar .jump:hover { background: var(--sunken); color: var(--ink); }
+.topbar .jump kbd { margin-left: auto; font: 600 0.75rem var(--font-mono); color: var(--ink-muted); }
+.who { display: flex; align-items: center; gap: 0.5rem; font-size: var(--text-data); font-weight: 600; }
+
+/* ---------- Theme choice: System, Light or Dark. Three native radios drawn as segments. ---------- */
+.theme { display: flex; align-items: center; gap: 0.625rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.theme-label { color: var(--ink-muted); font-size: var(--text-label); font-weight: 600; }
+.theme .segs { display: inline-flex; gap: 1px; padding: 1px; border: 1px solid var(--rule-strong); border-radius: var(--radius-control); background: var(--paper); }
+.theme label { position: relative; display: inline-flex; align-items: center; height: 1.5rem; padding: 0 0.5rem; border-radius: 4px; font-size: var(--text-label); font-weight: 600; line-height: 1; cursor: pointer; transition: background-color 120ms var(--ease-out); }
+.theme input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.theme label:hover { background: var(--sunken); }
+.theme label:has(input:checked) { background: var(--ink); color: var(--paper); }
+.theme label:has(input:focus-visible), .theme label.is-focus { outline: 2px solid var(--ink); outline-offset: 2px; }
+.topbar .theme-label { display: none; }
+
+/* ---------- Banner: the result of the last action. Pinned, plain background. ---------- */
+.pin { position: sticky; top: 0; z-index: 30; }
+.banner { display: flex; align-items: flex-start; gap: 0.625rem; padding: 0.625rem var(--gutter); font-weight: 600; font-size: var(--text-body); }
+.banner svg { margin-top: 0.25rem; }
+.banner-ok { background: var(--ok-tint); }
+.banner-ok svg { color: var(--ok); }
+.banner-bad { background: var(--bad-tint); }
+.banner-bad svg { color: var(--bad); }
+/* A one-line banner is 2.75rem tall. The app measures the real height, so a wrapped message still clears the bars below. */
+.pin:has(.banner) ~ .page { --pinned-top: 2.75rem; }
+
+/* ---------- Page ---------- */
+.page { max-width: 78rem; margin-inline: auto; padding: 2rem var(--gutter) 6rem; }
+.page-head h1 { font-size: var(--text-title); line-height: 1.25; font-weight: 700; letter-spacing: -0.012em; }
+.page-head .facts { margin-top: 0.25rem; color: var(--ink-muted); font-size: var(--text-data); display: flex; flex-wrap: wrap; gap: 0.125rem 0.875rem; }
+.page-head .facts strong { color: var(--ink); font-weight: 600; }
+.onpage { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: var(--text-data); }
+.section { margin-top: 3.5rem; scroll-margin-top: 4rem; }
+.page-head + .section { margin-top: 2.25rem; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.875rem; margin-bottom: 0.625rem; }
+.section-head h2 { font-size: var(--text-heading); line-height: 1.3; font-weight: 700; }
+.section-head p { color: var(--ink-muted); font-size: var(--text-data); }
+
+/* ---------- Toolbar: filters, search, count, paging and the main button. Pinned above its list. ---------- */
+.toolbar { position: sticky; top: var(--pinned-top); z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.5rem 0.75rem; background: var(--surface); }
+.toolbar .grow { flex: 1 1 0; }
+.toolbar .select { width: auto; }
+.toolbar .range { display: inline-flex; align-items: center; gap: 0.5rem; font-size: var(--text-label); font-weight: 600; }
+.toolbar .range .input { width: 9.5rem; font-size: var(--text-data); }
+.filters { display: flex; gap: 0.125rem; }
+.filters a { display: inline-flex; align-items: baseline; gap: 0.375rem; height: 2.25rem; padding: 0 0.625rem; line-height: 2.25rem; border-radius: var(--radius-control); font-size: var(--text-data); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.filters a .n { font: 400 0.8125rem var(--font-mono); color: var(--ink-muted); }
+.filters a:hover { background: var(--sunken); }
+.filters a[aria-current="true"] { background: var(--ink); color: var(--paper); }
+.filters a[aria-current="true"] .n { color: inherit; opacity: 0.8; }
+.count { font-size: var(--text-data); color: var(--ink-muted); white-space: nowrap; }
+.count b { font: 600 0.875rem var(--font-mono); color: var(--ink); }
+.pager { display: inline-flex; gap: 0.25rem; }
+
+/* ---------- Buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; height: 2.25rem; padding: 0 0.875rem; border: 1px solid var(--rule-strong); border-radius: var(--radius-control); background: var(--paper); color: var(--ink); font-size: var(--text-data); font-weight: 600; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out); }
+.btn:hover { background: var(--sunken); }
+.btn:active { background: var(--rule); }
+.btn-primary { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.btn-primary:hover { background: var(--ink-hover); border-color: var(--ink-hover); }
+.btn-primary:active { background: var(--ink); }
+.btn-danger { color: var(--bad); }
+.btn-danger:hover { background: var(--bad-tint); }
+.btn-quiet { border-color: transparent; background: transparent; padding-inline: 0.5rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+.btn-icon { width: 2.25rem; padding: 0; }
+.btn[aria-busy="true"] { cursor: progress; }
+.btn[aria-busy="true"]::before { content: ""; width: 0.75rem; height: 0.75rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 700ms linear infinite; }
+@keyframes spin { to { rotate: 1turn; } }
+
+/* ---------- Fields ---------- */
+.field { display: grid; gap: 0.25rem; align-content: start; }
+.field > span, .field > label { font-size: var(--text-label); font-weight: 600; }
+.input, .select { height: 2.25rem; width: 100%; padding: 0 0.625rem; border: 1px solid var(--rule-strong); border-radius: var(--radius-control); background: var(--paper); font-size: var(--text-body); }
+.input::placeholder { color: var(--ink-muted); opacity: 1; }
+.input:focus-visible, .select:focus-visible { outline-offset: 0; border-color: var(--ink); border-radius: var(--radius-control); }
+.input[aria-invalid="true"] { border-color: var(--bad); }
+.select { appearance: none; padding-right: 1.75rem; font-size: var(--text-data); font-weight: 600; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23828177' stroke-width='1.75'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.5rem center; }
+.field-error { color: var(--bad); font-size: var(--text-label); font-weight: 600; }
+.field-hint { color: var(--ink-muted); font-size: var(--text-label); }
+.search { position: relative; flex: 0 1 17rem; min-width: 11rem; }
+.search svg { position: absolute; left: 0.625rem; top: 50%; translate: 0 -50%; color: var(--ink-muted); pointer-events: none; }
+.search .input { padding-left: 2rem; font-size: var(--text-data); }
+input[type="file"].input { padding: 0.25rem; font-size: var(--text-data); line-height: 1.625rem; }
+input[type="file"]::file-selector-button { margin-right: 0.625rem; height: 1.625rem; padding: 0 0.625rem; border: 1px solid var(--rule-strong); border-radius: 4px; background: var(--surface); color: var(--ink); font: 600 var(--text-label) var(--font-sans); cursor: pointer; }
+
+/* ---------- Tags: every status is a word, printed as the server sends it ---------- */
+.tag { display: inline-block; padding: 0.0625rem 0.375rem; border-radius: var(--radius-tag); font: 600 0.8125rem / 1.45 var(--font-mono); white-space: nowrap; background: var(--sunken); color: var(--ink-muted); }
+.tag-open { background: var(--marker); color: var(--on-marker); }
+.tag-bad { background: var(--bad-tint); color: var(--bad); }
+.tag-ok { background: var(--ok-tint); color: var(--ok); }
+.badge { display: inline-flex; gap: 0.25rem; }
+
+/* ---------- Shift list: one line per shift on a desk, three on a phone ---------- */
+.shifts-head, .shifts > li { display: grid; grid-template-columns: var(--cols); column-gap: 1rem; align-items: center; }
+.shifts-head { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--rule); font-size: var(--text-label); font-weight: 600; color: var(--ink-muted); }
+.shifts > li { padding: 0.5rem 0.75rem; min-height: 3.25rem; border-bottom: 1px solid var(--rule); font-size: var(--text-data); transition: background-color 120ms var(--ease-out); }
+.shifts > li:hover { background: var(--surface); }
+.shifts > li.is-new { background: color-mix(in oklch, var(--marker) 35%, var(--paper)); }
+.shifts .when, .shifts .what { display: contents; }
+.shifts .date, .shifts .time, .shifts .id { font-family: var(--font-mono); font-size: 0.875rem; white-space: nowrap; }
+.shifts .date { font-weight: 600; }
+.dow { display: inline-block; width: 2.4em; color: var(--ink-muted); font-family: var(--font-sans); font-weight: 400; font-size: var(--text-data); }
+.plus { font-size: 0.75em; vertical-align: 0.35em; margin-left: 0.1em; color: var(--ink-muted); }
+.dur { margin-left: 0.625rem; color: var(--ink-muted); }
+.shifts .role { font-weight: 600; }
+.shifts .agency, .shifts .nurse { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shifts .act { display: flex; justify-content: flex-end; gap: 0.375rem; }
+.shifts .act .select { width: auto; }
+.sort { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.sort:hover, [aria-sort] .sort { color: var(--ink); }
+.sort svg { opacity: 0; }
+[aria-sort] .sort svg, .sort:hover svg { opacity: 1; }
+[aria-sort="descending"] .sort svg { rotate: 180deg; }
+
+/* ---------- Tables ---------- */
+.scroll-x { overflow-x: auto; }
+.tt { width: 100%; border-collapse: collapse; font-size: var(--text-data); }
+.tt th { padding: 0.5rem 0.75rem; text-align: left; font-size: var(--text-label); font-weight: 600; color: var(--ink-muted); border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.tt td { padding: 0.5rem 0.75rem; height: 3.25rem; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.tt tbody tr { transition: background-color 120ms var(--ease-out); }
+.tt tbody tr:hover { background: var(--surface); }
+.tt tbody tr[aria-selected="true"] { background: var(--sunken); }
+.tt .num { text-align: right; }
+.tt td.num { font-family: var(--font-mono); font-size: 0.875rem; }
+.tt th.num .sort { flex-direction: row-reverse; }
+.tt .m { font-family: var(--font-mono); font-size: 0.875rem; white-space: nowrap; }
+.tt .strong { font-weight: 600; }
+.tt .name { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-dense th, .tt-dense td { padding-inline: 0.5rem; }
+.tt-dense th:first-child, .tt-dense td:first-child { padding-left: 0.75rem; }
+.tt-dense th:last-child, .tt-dense td:last-child { padding-right: 0.75rem; }
+.tt .act { text-align: right; white-space: nowrap; }
+.tt .act > * { vertical-align: middle; }
+.tt .act .select { width: auto; }
+.tt .check { width: 2.5rem; padding-right: 0; }
+.tt .sub { display: block; color: var(--ink-muted); font-size: var(--text-label); }
+.tt .detail { max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 0.8125rem; color: var(--ink-muted); }
+input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var(--ink); vertical-align: middle; }
+
+/* ---------- Disclosure panel (the post-a-shift form): part of the pinned bar's surface, not a card ---------- */
+.panel { background: var(--surface); padding: 0.75rem 0.75rem 1rem; border-top: 1px solid var(--rule); }
+.panel .fields { display: grid; grid-template-columns: repeat(4, minmax(0, 11rem)); gap: 0.75rem; }
+.panel .after { margin-top: 0.875rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+
+/* ---------- Empty, loading and failed lists ---------- */
+.empty { padding: 1.75rem 0.75rem 2rem; border-bottom: 1px solid var(--rule); }
+.empty > * { max-width: 38rem; }
+.empty strong { display: block; font-weight: 600; }
+.empty p { color: var(--ink-muted); font-size: var(--text-data); }
+.empty .btn { margin-top: 0.75rem; }
+.skeleton { height: 0.875rem; border-radius: 3px; background: var(--sunken); }
+
+/* ---------- Facts (record pages) ---------- */
+.factlist { display: grid; grid-template-columns: 9rem 1fr; border-top: 1px solid var(--rule); font-size: var(--text-data); }
+.factlist dt, .factlist dd { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--rule); }
+.factlist dt { color: var(--ink-muted); font-size: var(--text-label); font-weight: 600; padding-top: 0.75rem; }
+
+/* ---------- Phone ---------- */
+@media (max-width: 719px) {
+  :root { --gutter: 1rem; }
+  .topbar .jump { display: none; }
+  /* Two lines: the wordmark and the theme choice, then the name and "Sign out". */
+  .topbar { flex-wrap: wrap; row-gap: 0.25rem; }
+  .topbar .theme { margin-left: auto; }
+  .topbar .who { flex: 1 1 50%; min-width: 50%; }
+  .topbar .who > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .theme label { height: 2.5rem; padding-inline: 0.625rem; }
+  .page { padding-top: 1.5rem; }
+  .section { margin-top: 3rem; }
+  .toolbar { margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+  .search { flex: 1 1 100%; }
+  .btn, .input, .select, .filters a { height: 2.75rem; }
+  .filters a { line-height: 2.75rem; }
+  .btn-icon { width: 2.75rem; }
+  .shifts-head { display: none; }
+  .shifts > li { grid-template-columns: 1fr auto; row-gap: 0.125rem; margin-inline: calc(-1 * var(--gutter)); padding: 0.75rem var(--gutter); align-items: start; }
+  .shifts .when { display: flex; flex-wrap: wrap; column-gap: 0.75rem; grid-column: 1; }
+  .shifts .what { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; grid-column: 1; color: var(--ink-muted); }
+  .shifts .what > * + *::before { content: "·"; display: inline-block; margin-right: 0.5rem; color: var(--ink-muted); }
+  .shifts .what .role { color: var(--ink); }
+  .shifts .act { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .shifts.act-below .act { grid-column: 1 / -1; grid-row: auto; justify-content: flex-start; margin-top: 0.5rem; }
+  .panel { margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+  .panel .fields { grid-template-columns: 1fr 1fr; }
+  .factlist { grid-template-columns: 6.5rem 1fr; }
+  .empty { padding-inline: 0; }
+  .tt th, .tt td { padding-inline: 0.5rem; }
+  .scroll-x .tt:not(.tt-fit) :is(th, td) { white-space: nowrap; }
+  .tt th:first-child, .tt td:first-child { padding-left: 0; }
+  .tt th:last-child, .tt td:last-child { padding-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- This screen ---------- */
+.only-phone { display: none; }
+#shifts { --cols: 9.75rem 13.25rem 4rem 8.5rem minmax(7rem, 1fr) 5rem 14.5rem; }
+@media (max-width: 719px) {
+  .only-phone { display: revert; }
+  .tt .hide-phone { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="wordmark" href="/">Shift<span>Patch</span></a>
+  <button class="jump" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.2 10.2 3.3 3.3"/></svg>Search or jump to<kbd>⌘K</kbd></button>
+  <fieldset class="theme"><legend class="sr-only">Theme</legend><span class="segs"><label><input type="radio" name="theme" value="system" checked>System</label><label><input type="radio" name="theme" value="light">Light</label><label><input type="radio" name="theme" value="dark">Dark</label></span></fieldset>
+  <div class="who"><span>Sunrise Health Staffing</span><span class="tag">agency</span></div>
+  <button class="btn btn-quiet" type="button">Sign out</button>
+</header>
+
+<div class="pin" aria-live="polite">
+  <div class="banner banner-ok" data-testid="notification-banner" role="status"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 4.8"/></svg><span>Shift posted</span></div>
+</div>
+
+<main class="page">
+  <div class="page-head">
+    <h1>Sunrise Health Staffing</h1>
+    <p class="facts"><span class="mono">agency-a</span><span>Updated <span class="mono">14:09:41</span>. Lists refresh every 15 seconds.</span></p>
+    <nav class="onpage" aria-label="On this page">
+      <a href="#shifts">Shifts</a><a href="#cancellations">Cancellations</a><a href="#timesheets">Timesheets</a>
+    </nav>
+  </div>
+
+  <section class="section" id="shifts" aria-labelledby="shifts-h">
+    <div class="section-head">
+      <h2 id="shifts-h">Shifts</h2>
+      <p>Every shift this agency posted. Any nurse on the roster can claim an open one.</p>
+    </div>
+    <div class="toolbar">
+      <nav class="filters" aria-label="Filter shifts by status">
+        <a href="?" aria-current="true">all <span class="n">3</span></a>
+        <a href="?shifts.status=open">open <span class="n">2</span></a>
+        <a href="?shifts.status=filled">filled <span class="n">1</span></a>
+      </nav>
+      <label class="search"><span class="sr-only">Search shifts</span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.2 10.2 3.3 3.3"/></svg><input class="input" type="search" name="shifts.q" placeholder="Search role or shift id"></label>
+      <label><span class="sr-only">Dates for shifts</span>
+        <select class="select" name="shifts.dates"><option value="" selected>All dates</option><option value="today">Today</option><option value="week">This week</option><option value="custom">Custom range</option></select>
+      </label>
+      <label class="only-phone"><span class="sr-only">Sort shifts</span>
+        <select class="select" name="shifts.sort"><option value="-id" selected>Newest post first</option><option value="date">Soonest first</option><option value="-date">Latest first</option><option value="status">Status</option></select>
+      </label>
+      <span class="grow"></span>
+      <span class="count">Showing <b>3</b> of <b>3</b></span>
+      <button class="btn btn-primary" type="button" aria-expanded="true" aria-controls="post-shift" data-testid="agency-post-shift-button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.25v9.5M3.25 8h9.5"/></svg>Post a shift</button>
+    </div>
+
+    <form class="panel" id="post-shift" method="post" action="/api/shifts" aria-label="Post a shift">
+      <div class="fields">
+        <label class="field"><span>Role</span><input class="input" name="role" list="roles" value="RN" maxlength="40" required autocomplete="off"></label>
+        <label class="field"><span>Date</span><input class="input" type="date" name="date" required></label>
+        <label class="field"><span>Start time</span><input class="input mono" name="startTime" value="07:00" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="07:00" maxlength="5" required></label>
+        <label class="field"><span>End time</span><input class="input mono" name="endTime" value="19:00" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="19:00" maxlength="5" required aria-describedby="post-hint"></label>
+      </div>
+      <datalist id="roles"><option value="RN"><option value="LPN"><option value="CNA"></datalist>
+      <div class="after">
+        <button class="btn btn-primary" type="submit" data-testid="agency-post-shift-submit-button">Post shift</button>
+        <button class="btn btn-quiet" type="button">Close</button>
+        <p class="field-hint" id="post-hint">24-hour times. <span class="mono">07:00</span> to <span class="mono">19:00</span> is 12 hours. An end at or before the start means the shift ends the next day.</p>
+      </div>
+    </form>
+
+    <div class="shifts-head">
+      <span><button class="sort" type="button">Date <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/></svg></button></span>
+      <span>Time</span>
+      <span><button class="sort" type="button">Role <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/></svg></button></span>
+      <span><button class="sort" type="button">Status <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/></svg></button></span>
+      <span>Nurse</span>
+      <span aria-sort="descending"><button class="sort" type="button">Shift <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/></svg></button></span>
+      <span></span>
+    </div>
+    <ul class="shifts act-below" aria-labelledby="shifts-h">
+      <li class="is-new" data-testid="shift-list-item">
+        <div class="when">
+          <span class="date"><span class="dow">Mon</span>2026-10-05</span>
+          <span class="time">07:00 – 19:00<span class="dur">12 h</span></span>
+        </div>
+        <div class="what">
+          <span class="role">RN</span>
+          <span class="status"><span class="tag tag-open">open</span></span>
+          <span class="nurse muted">Nobody yet</span>
+          <a class="id" href="shift.html">shift-4</a>
+        </div>
+        <div class="act"></div>
+      </li>
+      <li data-testid="shift-list-item">
+        <div class="when">
+          <span class="date"><span class="dow">Sat</span>2026-10-03</span>
+          <span class="time">07:00 – 19:00<span class="dur">12 h</span></span>
+        </div>
+        <div class="what">
+          <span class="role">LPN</span>
+          <span class="status"><span class="tag">filled</span></span>
+          <span class="nurse">Maria Lopez</span>
+          <a class="id" href="shift.html">shift-2</a>
+        </div>
+        <div class="act">
+          <label><span class="sr-only">Reason for cancelling shift-2</span><select class="select" name="reason"><option selected>no-show</option><option>advance</option></select></label>
+          <button class="btn btn-danger" type="button" data-testid="shift-cancel-button">Cancel shift</button>
+        </div>
+      </li>
+      <li data-testid="shift-list-item">
+        <div class="when">
+          <span class="date"><span class="dow">Fri</span>2026-10-02</span>
+          <span class="time">19:00 – 07:00<span class="plus" title="Ends the next day">+1</span><span class="dur">12 h</span></span>
+        </div>
+        <div class="what">
+          <span class="role">RN</span>
+          <span class="status"><span class="tag tag-open">open</span></span>
+          <span class="nurse muted">Nobody yet</span>
+          <a class="id" href="shift.html">shift-1</a>
+        </div>
+        <div class="act"></div>
+      </li>
+    </ul>
+  </section>
+
+  <section class="section" id="cancellations" aria-labelledby="cancellations-h">
+    <div class="section-head">
+      <h2 id="cancellations-h">Cancellations</h2>
+      <p>Each time one of your filled shifts was cancelled, and why.</p>
+    </div>
+    <div class="toolbar">
+      <nav class="filters" aria-label="Filter cancellations by reason">
+        <a href="?" aria-current="true">all <span class="n">0</span></a>
+        <a href="?cancellations.reason=no-show">no-show <span class="n">0</span></a>
+        <a href="?cancellations.reason=advance">advance <span class="n">0</span></a>
+      </nav>
+      <label class="search"><span class="sr-only">Search cancellations</span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.2 10.2 3.3 3.3"/></svg><input class="input" type="search" name="cancellations.q" placeholder="Search nurse or shift id"></label>
+      <span class="grow"></span>
+      <span class="count">Showing <b>0</b> of <b>0</b></span>
+    </div>
+    <div class="empty">
+      <strong>No cancellations yet.</strong>
+      <p>When a nurse cancels or does not show, the shift opens again and the cancellation is listed here.</p>
+    </div>
+  </section>
+
+  <section class="section" id="timesheets" aria-labelledby="timesheets-h">
+    <div class="section-head">
+      <h2 id="timesheets-h">Timesheets</h2>
+      <p>One line per filled shift, up to today. The file holds every matching line, not only this page.</p>
+    </div>
+    <div class="toolbar">
+      <label class="search"><span class="sr-only">Search timesheets</span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.2 10.2 3.3 3.3"/></svg><input class="input" type="search" name="times.q" placeholder="Search nurse, role or shift id"></label>
+      <label><span class="sr-only">Dates for timesheets</span>
+        <select class="select" name="times.dates"><option value="" selected>All dates</option><option value="week">This week</option><option value="last-week">Last week</option><option value="month">This month</option><option value="last-month">Last month</option><option value="custom">Custom range</option></select>
+      </label>
+      <span class="grow"></span>
+      <span class="count">Showing <b>1</b> of <b>1</b></span>
+      <a class="btn" href="/api/timesheets/export"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.75 7.5 8 10.75l3.25-3.25M3 13.25h10"/></svg>Export CSV</a>
+    </div>
+    <div class="scroll-x">
+      <table class="tt" data-testid="timesheet-table">
+        <thead><tr>
+          <th scope="col" aria-sort="descending"><button class="sort" type="button">Date <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/></svg></button></th>
+          <th scope="col">Time</th>
+          <th scope="col" class="num"><button class="sort" type="button">Hours <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/></svg></button></th>
+          <th scope="col">Role</th>
+          <th scope="col"><button class="sort" type="button">Nurse <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/></svg></button></th>
+          <th scope="col">Shift</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td class="m strong">2026-10-03</td>
+            <td class="m">07:00 – 19:00</td>
+            <td class="num">12.00</td>
+            <td class="strong">LPN</td>
+            <td>Maria Lopez</td>
+            <td class="m"><a href="shift.html">shift-2</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>

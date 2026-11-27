@@ -3,6 +3,10 @@
 Raised on 2026-11-26, to the founder. Status: escalated. This delivery ships without the export and
 does not wait for an answer.
 
+Status, 2026-11-27 (final read): unchanged. No answer came and the export is still not built. The only exports that shipped are
+the audit-log and timesheets CSV files (`README.md`, "CSV export"), which hold no license documents and no TB results. The groundwork
+described under "Recommended solution" is as built.
+
 ## Problem
 
 The wish list asks for a "one-click export of nurses' license documents and TB test results, so we
@@ -34,8 +38,10 @@ it. It also treats two very different kinds of data as one:
 "One click, everything" removes the three protections this data needs: a limit on whose records
 come out, a reason for taking them out, and a record that it happened.
 
-I have not taken legal advice. Whether a specific law applies to these records is a question for
-someone qualified. The risk above does not depend on the answer.
+Rules that likely apply, for counsel to confirm: HIPAA, since the customers are hospitals; the rule
+that an employer keeps an employee's medical records confidential and apart from other files (the
+ADA); and Florida's own privacy and data-breach law. I have not taken legal advice, and which of these
+binds which party is a question for someone qualified. The risk above does not depend on the answer.
 
 ## Alternative solutions considered
 

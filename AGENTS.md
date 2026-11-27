@@ -15,12 +15,17 @@ unedited as part of the trial.
 - `docs/ShiftPatch-Technical-Spec.md` is the spec we were given: seed data, six
   routes with exact formats, 15 test IDs. Automated checks run against it. If
   this file and the spec disagree, the spec wins. Stop and say so.
+- `docs/Founder-Brief.md` is the founder's brief and full wish list. The spec is the minimum the checks
+  need; the wish list is what the founder wants. Something missing from the spec is not "not asked":
+  check the wish list and decision D3 in `TASKS.md` before saying what is in or out of scope.
 - `TASKS.md` lists everything still to do, one task per thread or subagent. Take work from there
   and tick it when it is done.
 - `PENDING.md` holds the questions we sent to the recruiter that are not
   answered yet, and the fallback we build meanwhile. Read it before touching
   cancel, the admin status badge, or seed data handling. The project is not done
   while it has open items.
+- `docs/DESIGN.md` is the source for every screen's look, layout, copy and test ID placement. Every
+  frontend task follows it. `docs/PRODUCT.md` says who the screens are for.
 
 ## Stack
 
@@ -121,13 +126,18 @@ examples depend on them, so "fixing" them fails the automated checks.
 The spec defines none of these. `README.md` lists every route and its parameters.
 
 36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
-    who am I (`GET /api/me`), shift counts (all, and per agency), CSV export (audit log, timesheets),
-    logout (`POST /api/auth/logout`), and the opt-in cookie sign-in (login with `X-Auth-Mode: cookie`).
+    who am I (`GET /api/me`), the person's own analytics switch (`GET` and `PUT /api/me/analytics`, rule 56), shift counts (all, and per agency), CSV export (audit log, timesheets), the email log (`GET /api/emails`, admin only: every notification, held or sent to a demo inbox only, see README, "Email notifications"),
+    logout (`POST /api/auth/logout`), one shift (`GET /api/shifts/:id`, the spec's shift shape, 404
+    `Shift not found`), the directory (`GET /api/directory`: `ids` or `q`, answering `{ people: [{ id, name, role }] }`;
+    the admin sees everyone, an agency every agency and the nurses of its own shifts, a nurse every agency and themself;
+    people a caller may not see are left out, never a 403), and the opt-in cookie sign-in (login with `X-Auth-Mode: cookie`).
     Routes also accept that cookie when there is no `Authorization` header (the header wins), and a
     cookie request that changes data from another origin is a 403. The spec's header flow is unchanged.
 37. Filters, search, sort and paging (`status`, `claimedBy`, `q`, `sort`, `limit`, `offset`, total in
-    `X-Total-Count`) are optional. With no parameters, or an empty `q` or `sort`, the two spec lists
-    answer exactly as the spec shows.
+    `X-Total-Count`) are optional, and so is a date window (`from` and `to`, `YYYY-MM-DD`, both
+    inclusive, on the shift's start date; also on timesheets, their export and the two shift counts).
+    With no parameters, or an empty `q`, `sort`, `from` or `to`, the two spec lists answer exactly as the
+    spec shows. A bad date, or `from` after `to`, is a 400.
 38. Any signed-in role can list all shifts. The admin can read any agency's list.
 39. Shifts are listed in creation order. New ids continue the seed: `shift-4`, `shift-5`.
 40. A shift's `role` is any short name. The spec's data uses RN and LPN and lists no allowed values.
@@ -140,9 +150,23 @@ The spec defines none of these. `README.md` lists every route and its parameters
 43. A credential is judged on the day of the shift, and counts through its expiry date.
 44. A new upload replaces the nurse's earlier unreviewed upload.
 45. Timesheets: one row per filled shift dated today or earlier. Hours come from the shift times.
-46. Security headers on every answer. Deploys run migrations. Nothing seeds automatically.
+46. Security headers on every answer, including an enforced Content-Security-Policy (task I5): pages get a nonce and no
+    `'unsafe-eval'` in production, API answers get `default-src 'none'`. Any new script, style, font, image or outside host
+    needs the policy changed in `src/lib/csp.ts` first (README, "Security headers"). Deploys run migrations. Nothing seeds automatically.
 54. A nurse gets 403 for any credential that is not theirs, whether it exists or not (owner approved
     2026-11-26). The admin gets 404 for an unknown id.
+56. Analytics (tasks I4 and I7; owner approved the production setup 2026-11-27): PostHog, only when `NEXT_PUBLIC_POSTHOG_KEY` is
+    set. A signed-in person may be identified to PostHog only by a pseudonym the server computes (HMAC-SHA256 of the user id with
+    `ANALYTICS_ID_SECRET`, hex, 32 characters; with no secret nobody is identified), with `role` as the only person property, and an agency's
+    people and shifts by the `agency` group (another pseudonym, never a name). Nothing else about a person or a record may ever be sent:
+    no names, emails, real ids, search text, free text or file names, and **never health data** (TB results, license documents): PostHog's
+    HIPAA agreement is only on paid plans, so the rule is to send none. No recording, autocapture, heatmaps or surveys, and the IP is not
+    forwarded. The business events are sent from the server only, after the change is saved and after the answer (`after()`), and must never
+    slow down, fail or change an answer; the browser sends page views and UI events only, so nothing counts twice. The browser sends through
+    our own `/ingest` route (outside `/api`, no sign-in, no audit row, fixed PostHog hosts, no cookie or token forwarded). Consent: `/privacy`
+    says what is measured; each person has a "Don't measure my use" switch (`users.analytics_opt_out`, `GET` and `PUT /api/me/analytics`,
+    any role, their own, under rules 25, 26 and 33); opted out means nothing is sent for them by the browser or the server; `Sec-GPC` or
+    DNT (header or browser) always wins; `ANALYTICS_REQUIRE_CONSENT` (default off) makes it opt-in. README, "Analytics".
 
 ## E. Branches, pull requests and tasks (owner's rules, 2026-11-26)
 
@@ -174,6 +198,11 @@ The spec defines none of these. `README.md` lists every route and its parameters
 - `pnpm verify`: type check, lint and tests. Run it before saying anything is done.
 - `pnpm build`: the production build. CI runs it as its own job. Run it too when a change moves imports
   between files in `src/lib/`: a circular import passes the tests but breaks the build.
+- `pnpm e2e`: the browser suite (Playwright, Chromium) in `e2e/`. It drives the production build through the
+  spec's flows using the 15 test IDs. It starts its own throwaway Postgres (PGlite behind a local socket) and
+  loads the seed data before every test, so it never touches `dev`, QA or production, and it is not part of
+  `pnpm verify`. CI runs it as the `e2e` job. First time on a machine: `pnpm exec playwright install chromium`.
+  Run it before saying a change to a role page is done. Heavy local runs go to the Windows PC.
 - `pnpm security`: dependency audit, Semgrep static scan (OWASP Top 10 and more) and gitleaks over
   the git history. Needs Docker. CI runs the same three as separate jobs. A false positive gets a
   narrow `nosemgrep` comment with its reason, never a blanket ignore.
@@ -185,6 +214,11 @@ The spec defines none of these. `README.md` lists every route and its parameters
   this resets `dev` and the QA site, never the live app. It
   refuses the production database (Neon branch `main`) unless you pass `--production`, and that
   needs the owner's OK.
+- `pnpm db:volume`: applies the migrations, WIPES the database, loads the spec's seed and then the volume (20 more agencies, 10,000
+  nurses, 50,000 shifts over three years, about 12,000 credentials, 5,000 cancellations, 100,000 audit rows, 50,000 emails). It refuses any database that
+  is not on this machine (`localhost`, a loopback address or a Unix socket) and does not read `.env.local`, so it can never reach the
+  shared `dev` database or production. `DATABASE_URL` must be set by hand. Check a running production build on it with
+  `pnpm exec tsx scripts/volume-check.mts http://localhost:3000`. Heavy runs go to the Windows PC (see README, "Volume on a real Postgres").
 - `pnpm smoke <url>`: replays the spec's examples against a running app and changes its data. It
   runs on `localhost` only, unless you pass `--production`. Previews sit behind Vercel's sign-in, so
   it cannot reach the QA site.

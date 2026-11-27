@@ -25,12 +25,17 @@ const SEED_SHIFTS = [
   { id: "shift-3", agencyId: "agency-b", role: "RN", date: "2026-10-04", startTime: "19:00", endTime: "07:00", status: "open", claimedBy: null },
 ] as const;
 
+// One hash per user, each with its own salt, so the five rows never share a hash. Made once per process and
+// reused by every later seed: a hash costs about 100 ms, and the tests seed before every test.
+let seedHashes: Promise<string[]> | undefined;
+const hashesForSeedUsers = () => (seedHashes ??= Promise.all(SEED_USERS.map(() => hashPassword(SAMPLE_PASSWORD))));
+
 /** Wipes every table and loads exactly the spec's sample data (AGENTS.md rule 3). Safe to run again. */
 export async function seed(db: Pick<Db, "transaction">): Promise<void> {
-  const passwordHash = await hashPassword(SAMPLE_PASSWORD);
+  const passwordHashes = await hashesForSeedUsers();
   await db.transaction(async (tx) => {
-    await tx.execute(sql`truncate table audit_log, login_attempts, cancellations, credentials, shifts, users restart identity cascade`);
-    await tx.insert(users).values(SEED_USERS.map((user) => ({ ...user, passwordHash })));
+    await tx.execute(sql`truncate table email_log, audit_log, login_attempts, cancellations, credentials, shifts, users restart identity cascade`);
+    await tx.insert(users).values(SEED_USERS.map((user, i) => ({ ...user, passwordHash: passwordHashes[i] })));
     await tx.insert(credentials).values([...SEED_CREDENTIALS]);
     await tx.insert(shifts).values([...SEED_SHIFTS]);
     await tx.execute(
