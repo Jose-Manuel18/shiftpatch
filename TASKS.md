@@ -181,12 +181,15 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   `{ people: [{ id, name, role }] }`), so screens show names where the spec's shapes give ids, and the
   quick jump can find people. Outside the spec: needs the owner's OK and a `/spec-check`.
   Depends on: F0.
-- [ ] **B15. Date window on lists (optional).** `from` and `to` on the two shift lists, timesheets and
+- [x] **B15. Date window on lists (optional).** `from` and `to` on the two shift lists, timesheets and
   the timesheet export, so a list can show "today", "this week" or a pay period. Asked for by F0: with
   no date filter no screen can open on "today". Default views stay on every date either way, because
   the seed shifts are in the past and the checks must see them. Outside the spec: needs the owner's OK
   and a `/spec-check`.
   Depends on: the owner's OK.
+  Done 2026-11-27: `from` and `to` (`YYYY-MM-DD`, inclusive, on the start date, either alone) on both shift
+  lists, timesheets, the timesheet export and both shift counts routes; a bad date or `from` after `to` is a 400;
+  no parameters answer as before. `/spec-check`: all NOT IN SPEC. See README "Date window".
 - [ ] **F6. End-to-end tests.** A browser test (Playwright) that drives the 15 test IDs through the
   spec's flows: each role logs in, a claim succeeds, the expired credential shows its error in the
   banner, an agency posts a shift, a cancel reopens a shift. It runs on a local app with its own

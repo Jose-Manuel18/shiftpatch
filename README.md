@@ -61,7 +61,7 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | Path | What |
 |---|---|
 | `src/app/api/` | One folder per route |
-| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`) |
+| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), the date window (`date-window`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`) |
 | `src/db/schema.ts` | Tables. `drizzle/` holds the SQL migrations |
 | `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
 | `drizzle/0002_search_indexes.sql` | `pg_trgm` and the trigram indexes behind search (`q`) |
@@ -129,11 +129,11 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | Route | Who | What |
 |---|---|---|
 | `POST /api/auth/login` | anyone | Returns `{ token, user }` |
-| `GET /api/shifts` | any role | Every shift, as `{ shifts }` |
+| `GET /api/shifts` | any role | Every shift, as `{ shifts }`. Optional `from` and `to` (see "Date window") |
 | `POST /api/shifts` | agency | Posts an open shift for the agency in the token |
 | `POST /api/shifts/:id/claim` | nurse | Claims an open shift |
 | `POST /api/shifts/:id/cancel` | holder nurse, owning agency, admin | Reopens a claimed shift. Body `{ reason: "no-show" \| "advance" }` |
-| `GET /api/agencies/:agencyId/shifts` | that agency, admin | That agency's shifts, as `{ agencyId, shifts }` |
+| `GET /api/agencies/:agencyId/shifts` | that agency, admin | That agency's shifts, as `{ agencyId, shifts }`. Optional `from` and `to` |
 
 ### Added by us
 
@@ -147,11 +147,11 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 for an unknown id |
 | `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token |
 | `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters, `q` and `sort` as the list |
-| `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours` |
-| `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export") |
+| `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours`. Optional `from` and `to` |
+| `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export"). Same `from` and `to` |
 | `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason` |
-| `GET /api/shifts/counts` | any role | `{ counts: { open, filled, cancelled }, total }` across every agency |
-| `GET /api/agencies/:agencyId/shifts/counts` | that agency, admin | `{ agencyId, counts: { open, filled, cancelled }, total }` |
+| `GET /api/shifts/counts` | any role | `{ counts: { open, filled, cancelled }, total }` across every agency. Optional `from` and `to` |
+| `GET /api/agencies/:agencyId/shifts/counts` | that agency, admin | `{ agencyId, counts: { open, filled, cancelled }, total }`. Optional `from` and `to` |
 
 In the counts, `cancelled` means open now and reopened by a cancel. Those shifts are also counted in
 `open`, so `open + filled = total`. A shift claimed again after a cancel is no longer `cancelled`.
@@ -185,6 +185,23 @@ A browser can ask for a session cookie instead, so page scripts never hold the t
 - **For the frontend.** Keep no token: log in with `X-Auth-Mode: cookie`, send `fetch` with
   `credentials: "same-origin"`, and call `GET /api/me` after a reload to restore the session. The cookie
   is `Secure`, so use `https` or `localhost` (Chrome treats it as secure; Safari does not on plain http).
+
+#### Date window
+
+`GET /api/shifts`, `GET /api/agencies/:agencyId/shifts`, `GET /api/timesheets`, `GET /api/timesheets/export` and the
+two shift counts routes take two optional parameters, so a screen can show "today", "this week" or a pay period (B15):
+
+- `from` and `to`: a day as `YYYY-MM-DD`, both included, either one may be given alone. They filter on the shift's
+  `date`, the day it starts: a night shift that ends the next morning belongs to the day it starts.
+- An empty or missing value means no limit on that side, and with neither the answer is exactly what it was
+  before (the two spec lists included). Nothing opens on a window by default, because the seed shifts are dated
+  October 2026.
+- A bad one is a 400 `{ "error": "from: must be a date like 2026-11-26" }`: not `YYYY-MM-DD`, not a real day
+  (`2026-02-30`), or `from` after `to` (`from: must not be after to`). The window is checked after sign-in, role and
+  ownership (401, 403), like every other parameter.
+- It works with `status`, `claimedBy`, `nurseId`, `agencyId`, `q`, `sort`, `limit` and `offset`, and `X-Total-Count`
+  counts the window. Timesheets still hold only shifts dated today or earlier, so the window narrows inside that.
+  The counts routes count the same window, so a screen's counts match its list. The CSV export audit row records the window.
 
 #### Search and sort
 
@@ -233,7 +250,7 @@ the audit log gets a `denied` row with `detail: { reason: "rate-limited" }` for 
 
 #### CSV export
 
-`GET /api/audit-log/export` and `GET /api/timesheets/export` take the same filters, `q` and `sort` as
+`GET /api/audit-log/export` and `GET /api/timesheets/export` take the same filters, `q`, `sort` (and, for timesheets, `from` and `to`) as
 their lists and run the same code, so a file always matches what the list shows. `limit` and
 `offset` are ignored: the file has every matching row, with no cap, and `X-Total-Count` has the
 count. Bad input is a normal JSON error. The answer is `text/csv; charset=utf-8` with

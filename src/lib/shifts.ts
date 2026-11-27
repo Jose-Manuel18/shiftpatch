@@ -1,6 +1,7 @@
 import { and, count, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
 import { shifts, users } from "@/db/schema";
+import { inWindow, type DateWindow } from "./date-window";
 import { orderFor, type Sort } from "./http";
 import { search } from "./search";
 
@@ -33,7 +34,7 @@ export async function findShift(id: string): Promise<Shift | undefined> {
 
 export const SHIFT_SORT_FIELDS = ["id", "date", "role", "agencyName", "status"] as const;
 
-type ShiftFilter = {
+type ShiftFilter = DateWindow & {
   agencyId?: string;
   status?: Shift["status"];
   claimedBy?: string;
@@ -59,6 +60,7 @@ export async function listShifts(filter: ShiftFilter = {}): Promise<{ shifts: Sh
   if (filter.agencyId) conditions.push(eq(shifts.agencyId, filter.agencyId));
   if (filter.status) conditions.push(eq(shifts.status, filter.status));
   if (filter.claimedBy) conditions.push(eq(shifts.claimedBy, filter.claimedBy));
+  conditions.push(inWindow(shifts.date, filter));
   conditions.push(
     search(filter.q, {
       table: shifts,
