@@ -448,6 +448,11 @@
     display: inline-flex;
     gap: 0.25rem;
   }
+  .reopened {
+    font-size: var(--text-data);
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
   .only-phone {
     display: none;
   }
@@ -665,8 +670,7 @@
   .shifts > li:hover {
     background: var(--surface);
   }
-  .shifts > li.is-new,
-  .tt tbody tr.is-new {
+  .shifts > li.is-new {
     background: color-mix(in oklch, var(--marker) 35%, var(--paper));
     animation: row-settle 1.2s var(--ease-out) forwards;
   }
@@ -683,6 +687,10 @@
   .shifts .when,
   .shifts .what {
     display: contents;
+  }
+  /* The agency's Shifts list: date, time, role, status, nurse, shift id, then the cancel pair. */
+  .cols-agency-shifts {
+    --cols: 9.75rem 13.25rem 4rem 8.5rem minmax(7rem, 1fr) 5rem 14.5rem;
   }
   .shifts .date,
   .shifts .time,
