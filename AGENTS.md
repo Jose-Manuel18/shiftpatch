@@ -124,7 +124,10 @@ The spec defines none of these. `README.md` lists every route and its parameters
 
 36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
     who am I (`GET /api/me`), shift counts (all, and per agency), CSV export (audit log, timesheets),
-    logout (`POST /api/auth/logout`), and the opt-in cookie sign-in (login with `X-Auth-Mode: cookie`).
+    logout (`POST /api/auth/logout`), one shift (`GET /api/shifts/:id`, the spec's shift shape, 404
+    `Shift not found`), the directory (`GET /api/directory`: `ids` or `q`, answering `{ people: [{ id, name, role }] }`;
+    the admin sees everyone, an agency every agency and the nurses of its own shifts, a nurse every agency and themself;
+    people a caller may not see are left out, never a 403), and the opt-in cookie sign-in (login with `X-Auth-Mode: cookie`).
     Routes also accept that cookie when there is no `Authorization` header (the header wins), and a
     cookie request that changes data from another origin is a 403. The spec's header flow is unchanged.
 37. Filters, search, sort and paging (`status`, `claimedBy`, `q`, `sort`, `limit`, `offset`, total in

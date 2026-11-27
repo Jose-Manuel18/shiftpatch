@@ -181,17 +181,18 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   bulk approve of credentials: each one means somebody read the document.
   Shape: `docs/DESIGN.md` section 7, "Record pages".
   Depends on: F2, F3, F4, B14.
-- [ ] **B14. One-record routes.** F0 calls for record pages, so this is needed. Two routes
-  (`docs/DESIGN.md` section 8): `GET /api/shifts/:id` (the spec's shift shape, 404 `Shift not found`),
-  so a shift page can load on its own; and `GET /api/directory` (`ids` or `q`, answering
-  `{ people: [{ id, name, role }] }`), so screens show names where the spec's shapes give ids, and the
-  quick jump can find people. Who sees which name (owner, 2026-11-26): the admin everyone; an agency
-  itself and the nurses who hold or held its shifts; a nurse only themself; every role every agency's
-  name. An id the viewer may not see is left out of the answer. Outside the spec: needs a
-  `/spec-check`.
+- [x] **B14. One-record routes.** Done 2026-11-26: `GET /api/shifts/:id` (the spec's shift shape, the same object
+  the lists return; 404 `Shift not found`; any signed-in role) and `GET /api/directory` (`ids`, up to 100, or `q`
+  on the name, never both; `{ people: [{ id, name, role }] }`, paged, total in `X-Total-Count`, optional `role`
+  filter). The admin sees everyone, an agency every agency plus the nurses who hold or held (cancelled) one of its
+  shifts, a nurse every agency plus themself; a person the caller may not see is left out like an unknown id.
+  Migration 0007 swaps `shifts (claimed_by)` for `(claimed_by, agency_id)` and adds `cancellations (previous_nurse_id,
+  agency_id)`, so each visibility check is one index probe. `/spec-check`: all three items NOT IN SPEC. The volume
+  test checks both routes, with 10,000 more nurses added for the directory.
   Depends on: F0.
 - [ ] **B15. Date window on lists.** Approved by the owner 2026-11-26. `from` and `to` (`YYYY-MM-DD`,
-  both inclusive, each optional) on the two shift lists, timesheets and the timesheet export, so a
+  both inclusive, each optional) on the two shift lists, the two shift counts routes (owner,
+  2026-11-27, so the status filter's numbers match a dated list), timesheets and the timesheet export, so a
   list can show "today", "this week" or a month. With neither parameter the answers are exactly as
   today: default views stay on every date, because the seed shifts are in the past and the checks
   must see them. The screens use it through the "Dates" select (`docs/DESIGN.md` section 7, "The date
