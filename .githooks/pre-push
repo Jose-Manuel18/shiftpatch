@@ -1,0 +1,16 @@
+#!/bin/sh
+# Refuses direct pushes to the two permanent branches (AGENTS.md rules 47 to 50).
+# Changes reach `qa` and `main` only through a pull request that the owner merges.
+# Git gives one line per ref being pushed: <local ref> <local sha> <remote ref> <remote sha>.
+
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main | refs/heads/qa)
+      echo "Refused: direct push to '${remote_ref#refs/heads/}'." >&2
+      echo "Push your own branch and open a pull request (AGENTS.md, section E)." >&2
+      exit 1
+      ;;
+  esac
+done
+
+exit 0

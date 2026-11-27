@@ -3,17 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint",
     "test": "vitest run",
-    "verify": "pnpm typecheck && pnpm lint && pnpm test",
+    "verify": "pnpm run prepare && pnpm typecheck && pnpm lint && pnpm test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/db.mts migrate",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/db.mts seed",
+    "db:check": "tsx --env-file-if-exists=.env.local scripts/db.mts check",
     "smoke": "tsx scripts/smoke.mts",
+    "security": "scripts/security.sh",
     "transcripts": "tsx scripts/transcripts.mts"
   },
   "dependencies": {

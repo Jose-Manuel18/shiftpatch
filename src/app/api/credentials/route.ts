@@ -1,11 +1,21 @@
-import { and, count, desc, eq, type SQL } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { credentials, credentialStatus } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
-import { MAX_FILE_BYTES, selectCredentials } from "@/lib/credentials";
-import { HttpError, json, methodNotAllowed, pageQuery, readQuery, route, totalHeader } from "@/lib/http";
+import { CREDENTIAL_SORT_FIELDS, listCredentials, MAX_FILE_BYTES, selectCredentials } from "@/lib/credentials";
+import {
+  HttpError,
+  json,
+  methodNotAllowed,
+  pageQuery,
+  readQuery,
+  route,
+  searchQuery,
+  sortQuery,
+  totalHeader,
+} from "@/lib/http";
 
 const FILE_ERROR = "File must be a PDF, JPG or PNG under 4 MB";
 
@@ -62,6 +72,8 @@ export const POST = route(async (request: Request) => {
 
 const Query = z.object({
   ...pageQuery,
+  ...searchQuery,
+  ...sortQuery(CREDENTIAL_SORT_FIELDS),
   status: z.enum(credentialStatus.enumValues).optional(),
   nurseId: z.string().optional(),
 });
@@ -70,22 +82,15 @@ export const GET = route(async (request: Request) => {
   const user = await requireUser(request, "nurse", "admin");
   const query = readQuery(request, Query);
 
-  const conditions: SQL[] = [];
-  if (user.role === "nurse") conditions.push(eq(credentials.nurseId, user.id));
-  else {
-    if (query.status) conditions.push(eq(credentials.status, query.status));
-    if (query.nurseId) conditions.push(eq(credentials.nurseId, query.nurseId));
-  }
-  const where = and(...conditions);
-
-  const [rows, [{ total }]] = await Promise.all([
-    selectCredentials()
-      .where(where)
-      .orderBy(desc(credentials.createdAt), desc(credentials.id))
-      .limit(query.limit ?? 50)
-      .offset(query.offset),
-    db.select({ total: count() }).from(credentials).where(where),
-  ]);
+  // A nurse sees only their own, whatever they ask for. Only the admin can filter by nurse or status.
+  const scope = user.role === "nurse" ? { nurseId: user.id } : { nurseId: query.nurseId, status: query.status };
+  const { credentials: rows, total } = await listCredentials({
+    ...scope,
+    q: query.q,
+    sort: query.sort,
+    limit: query.limit ?? 50,
+    offset: query.offset,
+  });
   return json({ credentials: rows }, 200, totalHeader(total));
 });
 

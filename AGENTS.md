@@ -62,7 +62,8 @@ unedited as part of the trial.
     no secrets in git history.
 18. An `ESCALATION.md` (Problem, Root cause, Alternative solutions considered,
     Recommended solution, Impact/urgency) is committed the moment we hit a real
-    escalation. Never as a defensive habit.
+    escalation. Never as a defensive habit. Escalating means saying what we can't
+    build, why, and to whom. No reply comes during the trial, so nothing waits for one.
 
 ## B. Must stay allowed
 
@@ -71,7 +72,8 @@ examples depend on them, so "fixing" them fails the automated checks.
 
 19. Past dates on shifts. Every seed shift is dated October 2026.
 20. Night shifts: an end time before the start time means the shift ends the
-    next day (19:00 to 07:00).
+    next day (19:00 to 07:00). Equal start and end times also mean the next day:
+    a 24-hour shift (08:00 to 08:00).
 21. No license-type matching: an RN or LPN shift can be claimed by any nurse.
 22. Touching shifts: one ends at 07:00, the next starts at 07:00. In the spec,
     `nurse-1` holds `shift-2` and claims `shift-1`, which touch.
@@ -94,7 +96,8 @@ examples depend on them, so "fixing" them fails the automated checks.
 27. An agency reads and changes only its own shifts. The admin sees all.
 28. A claim on a shift that is not open gets 409. Only one nurse can win.
 29. Cancel is allowed for the nurse who holds the shift, the agency that owns
-    it, and the admin, with either reason. This may change: see `PENDING.md`.
+    it, and the admin, with either reason. The recruiter left this to our judgment
+    (`PENDING.md` item 2, 2026-11-26).
 30. An uploaded credential is "pending" until the admin approves it. Only an
     approved, unexpired credential allows claims.
 31. Uploaded files are private, PDF, JPG or PNG only, 4 MB at most. (Vercel refuses any request
@@ -106,7 +109,9 @@ examples depend on them, so "fixing" them fails the automated checks.
     - The claim button is never disabled.
     - The banner stays until the next action and shows the server's exact
       message.
-33. The audit log gets a row for every change and every denied attempt.
+33. The audit log gets a row for every change and every denied attempt: 403, 409,
+    failed logins, and 400 or 404 answers to a signed-in user. Nothing is logged for
+    a request without a valid token (401), a wrong method (405) or an unknown address.
 34. Passwords are stored hashed. No secrets in code.
 35. Our own lists get server-side search and paging. The required answer shapes
     stay untouched.
@@ -115,27 +120,74 @@ examples depend on them, so "fixing" them fails the automated checks.
 
 The spec defines none of these. `README.md` lists every route and its parameters.
 
-36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations.
-37. Filters and paging (`status`, `claimedBy`, `limit`, `offset`, total in `X-Total-Count`) are
-    optional. With no parameters the two spec lists answer exactly as the spec shows.
+36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
+    who am I (`GET /api/me`), shift counts (all, and per agency), CSV export (audit log, timesheets),
+    logout (`POST /api/auth/logout`), and the opt-in cookie sign-in (login with `X-Auth-Mode: cookie`).
+    Routes also accept that cookie when there is no `Authorization` header (the header wins), and a
+    cookie request that changes data from another origin is a 403. The spec's header flow is unchanged.
+37. Filters, search, sort and paging (`status`, `claimedBy`, `q`, `sort`, `limit`, `offset`, total in
+    `X-Total-Count`) are optional. With no parameters, or an empty `q` or `sort`, the two spec lists
+    answer exactly as the spec shows.
 38. Any signed-in role can list all shifts. The admin can read any agency's list.
 39. Shifts are listed in creation order. New ids continue the seed: `shift-4`, `shift-5`.
 40. A shift's `role` is any short name. The spec's data uses RN and LPN and lists no allowed values.
 41. Status codes: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id or address,
-    405 wrong method, 409 `Shift is not claimed` when cancelling an open shift.
+    405 wrong method, 409 `Shift is not claimed` when cancelling an open shift,
+    429 `Too many failed logins, try again later` (with `Retry-After`) on login.
 42. Login tokens last 12 hours. A wrong email, a wrong password and a missing field all get the
-    same 401, in the same time.
+    same 401, in the same time. Only failed logins count toward a limit: 20 per IP and email and
+    100 per IP, per 15 minutes. A correct login is never counted.
 43. A credential is judged on the day of the shift, and counts through its expiry date.
 44. A new upload replaces the nurse's earlier unreviewed upload.
 45. Timesheets: one row per filled shift dated today or earlier. Hours come from the shift times.
 46. Security headers on every answer. Deploys run migrations. Nothing seeds automatically.
+54. A nurse gets 403 for any credential that is not theirs, whether it exists or not (owner approved
+    2026-11-26). The admin gets 404 for an unknown id.
+
+## E. Branches, pull requests and tasks (owner's rules, 2026-11-26)
+
+47. There are two permanent branches. `main` is production: https://shiftpatch-vert.vercel.app.
+    `qa` is QA: https://shiftpatch-git-qa-josemanuel18s-projects.vercel.app (a Vercel preview,
+    visible only when signed in to Vercel).
+48. Every feature or fix is built on its own short-lived branch, cut from `qa`, and reaches `qa`
+    only through a pull request.
+49. Production changes only through a pull request from `qa` into `main`.
+50. An AI agent never pushes to `main` or `qa`, never merges a pull request and never force-pushes.
+    It pushes its own branch, opens the pull request, and stops. Only the owner merges.
+51. A pull request says what changed and why, names the `TASKS.md` item it closes, and has
+    `pnpm verify` green in CI.
+52. Every task in `TASKS.md` has a "Depends on" line. Never start a task before everything on that
+    line is ticked. If a dependency is missing from the line, add it before starting.
+53. Rules 48 to 50 are also enforced on this machine. A git hook (`.githooks/pre-push`, switched on
+    by `pnpm verify` and by a fresh `pnpm install`) refuses any push to `main` or `qa`. Never skip it: no `--no-verify`, and no
+    change to `core.hooksPath`. Claude's project settings (`.claude/settings.json`) also refuse
+    `gh pr merge`, `--no-verify` and force pushes.
+55. A pull request is tested on top of the latest `qa`, not only on its own. Before it is reported
+    ready, and again each time `qa` moves while it is open, the agent merges the latest `qa` into its
+    branch (a merge commit, never a rebase or force-push), runs `pnpm verify` and `pnpm build`, and
+    pushes. The owner merges one pull request at a time, only after its checks pass on that latest
+    `qa`. GitHub can't enforce this on a free private repo, so it rests on this rule (owner decision,
+    2026-11-26, after two green pull requests broke `qa` together).
 
 ## Commands
 
 - `pnpm verify`: type check, lint and tests. Run it before saying anything is done.
-- `pnpm db:migrate`: apply the SQL migrations in `drizzle/`. Also runs on every deploy.
-- `pnpm db:seed`: WIPES the database and loads the spec's sample data. Local `.env.local` points at
-  the live database, so this resets the live app. Never run it without the owner's OK.
+- `pnpm build`: the production build. CI runs it as its own job. Run it too when a change moves imports
+  between files in `src/lib/`: a circular import passes the tests but breaks the build.
+- `pnpm security`: dependency audit, Semgrep static scan (OWASP Top 10 and more) and gitleaks over
+  the git history. Needs Docker. CI runs the same three as separate jobs. A false positive gets a
+  narrow `nosemgrep` comment with its reason, never a blanket ignore.
+- `pnpm db:migrate`: apply the SQL migrations in `drizzle/`. Also runs on every production deploy
+  and every QA deploy. Other preview builds run `pnpm db:check` instead, and any preview build that
+  points at the production database fails.
+- `pnpm db:seed`: WIPES the database and loads the spec's sample data. Local `.env.local`
+  (`vercel env pull .env.local`) points at the Neon branch `dev`, which the QA site also uses, so
+  this resets `dev` and the QA site, never the live app. It
+  refuses the production database (Neon branch `main`) unless you pass `--production`, and that
+  needs the owner's OK.
+- `pnpm smoke <url>`: replays the spec's examples against a running app and changes its data. It
+  runs on `localhost` only, unless you pass `--production`. Previews sit behind Vercel's sign-in, so
+  it cannot reach the QA site.
 - `pnpm transcripts`: copy every AI session about this project into `../shiftpatch-transcripts`,
   with an index. The owner's private details are replaced with `[REDACTED: ...]` markers, using
   rules kept outside the repo. Start new threads inside this project so their sessions are found.
@@ -157,6 +209,8 @@ Batch everything into ONE list for the owner, with one line each on what it is f
 - Tests first. Write the tests from the spec's examples before the code they check.
 - Run independent work in parallel with subagents. Each gets one narrow job and the list of files
   it may touch. Review their work before reporting it.
-- The live URL is https://shiftpatch-vert.vercel.app. Every push to `main` deploys there. After a
-  deploy, run `pnpm smoke <url>`: it replays the spec's examples against the live app. It changes
-  data, so it needs `pnpm db:seed` before and after.
+- A merge into `qa` deploys the QA site. A merge into `main` deploys production. After a
+  production deploy, run `pnpm smoke <url> --production`: it replays the spec's examples against
+  the live app. It changes data, so it needs `pnpm db:seed --production` before and after, with the
+  production database address in `DATABASE_URL` (`vercel env pull` no longer gives it). Day to day,
+  check changes with `pnpm dev` and `pnpm smoke http://localhost:3000` on the `dev` database.

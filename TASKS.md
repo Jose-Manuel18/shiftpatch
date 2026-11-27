@@ -1,77 +1,200 @@
 # Tasks
 
-Everything still pending, as of 2026-11-26. One task is one piece of work for one thread or one
-subagent. When a task is done: `pnpm verify` is green, tick it here, and say in one line what
-changed. New work that comes up goes here too.
+Everything still pending. One task is one piece of work for one thread or one subagent.
 
-Questions waiting on the recruiter live in `PENDING.md`. Rules live in `AGENTS.md`.
+Rules for this file (`AGENTS.md`, section E):
+
+- Every task has a **Depends on** line. Do not start a task until everything on that line is
+  ticked. "Nothing" means it can start now.
+- A task is done when its pull request is merged by the owner and `pnpm verify` is green. Then
+  tick it here.
+- New work that comes up is added here first, with its own **Depends on** line.
+
+Questions waiting on the recruiter live in `PENDING.md`.
+
+Do I1 and I2 first. Until they are done, the QA site shares the production database and its
+sign-in does not work.
 
 ## Decisions (owner)
 
-These block other tasks. Each names what it blocks.
-
-- [ ] **D1. How the frontend keeps the login token.** Today the backend only accepts the token in
-  the `Authorization` header. The safer option is a cookie that page scripts cannot read, which
-  needs a backend change (B7). Blocks: F1, B7.
-- [ ] **D2. Limit login attempts or not.** It stops password guessing, but a tight limit could lock
-  out the reviewers' own scripts. Blocks: B6.
-- [ ] **D3. Final scope.** Confirm what is in and out: email notifications (B8), PostHog (I4),
-  reporting beyond counts. Send the "by the deadline I'll deliver up to here" email to the
-  recruiter if it has not gone out. Blocks: B8, I4.
+- [x] **D1. How the frontend keeps the login token.** Decided 2026-11-26: the HttpOnly cookie
+  (option B, opt-in). Today the backend only accepts the token in the `Authorization` header. The
+  safer option is a cookie that page scripts cannot read, which needs a backend change (B7).
+  Depends on: nothing.
+- [x] **D2. Limit login attempts or not.** Decided 2026-11-26: yes, a generous limit: failed logins
+  only, 20 per IP and email and 100 per IP, per 15 minutes.
+  Depends on: nothing.
+- [x] **D3. Final scope.** Decided 2026-11-26. Firm: everything on the wish list except email,
+  PostHog and the export. Stretch: PostHog and email. Out on purpose: the export as asked.
 - [x] **D4. Private details in the transcripts.** Decided 2026-11-26: private details unrelated to
   this project are replaced with visible `[REDACTED: ...]` markers. Nothing else is edited.
 
-## Backend
-
-- [ ] **B1. "Who am I" route.** `GET /api/me` answers `{ id, name, role }` for the token. The
-  frontend needs it after a page reload. Done when: tested, listed in README.
-- [ ] **B2. Counts route.** Shift counts per status, for the admin dashboard and each agency's own
-  page. Computed in the database. Done when: tested with the seed (2 open, 1 filled), in README.
-- [ ] **B3. Search and sort on lists.** Server-side `q` and `sort` on shifts, credentials, audit log
-  and timesheets. The two spec lists must answer exactly as today when no parameter is given.
-- [ ] **B4. Export to a file.** CSV download of the audit log and the timesheets, with the same
-  filters and permissions as the lists. This is not the inspector export (see `ESCALATION.md`).
-- [ ] **B5. Volume test.** Load 10,000+ shifts and audit rows into the test database and check every
-  list stays paged and fast. Add indexes where a query scans the whole table. Note: the shift list
-  sorts on an expression (`length(id), id`).
-- [ ] **B6. Login attempt limit.** Needs D2. Must be generous enough for scripted logins.
-- [ ] **B7. Cookie sign-in.** Needs D1. Login also sets the cookie, routes accept header or cookie,
-  and cookie requests are protected against cross-site calls. The spec's header flow stays as is.
-- [ ] **B8. Email notifications.** Needs D3. On claim, cancel and credential review. Never send to
-  the seed addresses (`example.com`, `.example`).
-- [ ] **B9. Apply the recruiter's answers.** `PENDING.md` items 2 (who may cancel) and 3 (when the
-  badge reads "cancelled"). Update `AGENTS.md` rule 29 if it changes.
-- [ ] **B10. Close the review leftovers.** Decide and record each: a shift whose end time equals its
-  start time (today it counts as 24 hours); 403 versus 404 on another nurse's credential file;
-  audit rows for bad input, missing token and unknown ids (today: none).
-- [ ] **B11. Credential type.** License or TB test. Only if the escalation is answered that way.
-
 ## Infrastructure
 
-- [ ] **I1. A second database for local and preview.** Today production, preview deploys and local
-  machines share one database, so a local `pnpm db:seed` or `pnpm smoke` hits the live app.
-- [ ] **I2. Working preview deploys.** After I1: give previews the token secret and their own
-  database, so a branch build never migrates production.
-- [ ] **I3. Security checks in CI.** A static scan with OWASP rules and a dependency audit, both
-  green. The reviewers run both on the repo.
-- [ ] **I4. PostHog.** Needs D3. Privacy-safe setup only: no session replay, no names, emails or
+- [x] **I1. A second database for QA and local work.** Done 2026-11-26: Neon branch `dev`, given
+  to local machines through Vercel's Development environment (`vercel env pull`). `db:seed` refuses
+  production and `smoke` refuses remote addresses unless given `--production`. Pointing the QA site
+  at `dev` is I2.
+  Depends on: nothing.
+- [x] **I2. A working QA site.** Done 2026-11-26: Vercel's Preview environment (the QA site and
+  every other preview) now uses the `dev` database from I1, seeded, and its own `JWT_SECRET`. The
+  Neon integration covers Production only. QA builds migrate again (`vercel.json`); other preview
+  builds skip migrations, and a preview build refuses to migrate production (`scripts/guard.ts`).
+  Depends on: I1.
+- [x] **I3. Security checks in CI.** Done 2026-11-26: CI jobs `audit` (`pnpm audit`), `semgrep`
+  (OWASP Top 10 and more) and `secrets` (gitleaks over the git history), all green. `pnpm security`
+  runs the same locally. Actions are pinned to commits.
+  Depends on: nothing.
+- [ ] **I4. PostHog (stretch).** Privacy-safe setup only: no session replay, no names, emails or
   document data in events.
-- [ ] **I5. Content-Security-Policy header.** Once the frontend exists, so it covers the real
-  scripts and styles.
+  Depends on: F7.
+- [ ] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
+  Depends on: F7. Also I4, if PostHog is built.
+- [x] **I6. Production build in CI.** Done 2026-11-26: a `build` job runs `pnpm build` on every pull
+  request. B4 passed CI but failed on Vercel: two files imported each other, and only the production
+  build loads them in the order that crashes. This job catches that before Vercel does.
+  Depends on: nothing.
 
-## Frontend (owner's thread)
+## Backend
 
-- [ ] **F1. The screens.** All 15 test IDs exactly as named, following `AGENTS.md` rule 32. Routes
-  and parameters are in `README.md`. Needs D1. Wants B1 and B2.
+- [x] **B1. "Who am I" route.** Done 2026-11-26: `GET /api/me` answers `{ id, name, role }` from
+  the token alone, 401 for a missing, tampered or expired token, never cached. Listed in README.
+  Depends on: nothing.
+- [x] **B2. Counts route.** Done 2026-11-26: `GET /api/shifts/counts` and
+  `GET /api/agencies/:agencyId/shifts/counts` answer open, filled and cancelled (open now and
+  reopened by a cancel) from one database query. Tested with the seed (2 open, 1 filled), in README.
+  Depends on: nothing.
+- [x] **B3. Search and sort on lists.** Done 2026-11-26: `q` (case-insensitive "contains", at most
+  100 characters) and `sort` (`field` or `-field`) on both spec shift lists, credentials, audit log,
+  timesheets and cancellations. A bad `sort` or a long `q` is a 400. With no parameter the spec lists
+  answer exactly as before. Migration 0002 adds `pg_trgm` and trigram indexes. Each list's filter,
+  search, sort and scope lives in one function in `src/lib/`, for B4 to reuse.
+  Depends on: nothing.
+- [x] **B4. Export to a file.** Done 2026-11-26: `GET /api/audit-log/export` (admin) and
+  `GET /api/timesheets/export` (scoped like the list) stream every matching row as CSV with the
+  lists' own filters, `q` and `sort`, a byte-order mark, CRLF, formula escaping and one `ok` audit
+  row each. Not the inspector export (see `ESCALATION.md`).
+  Depends on: B3.
+- [x] **B5. Volume test.** Done 2026-11-26: `tests/volume.test.ts` loads 12,003 shifts, 2,000 nurses,
+  52 agencies, 10,002 credentials, 10,000 cancellations and 50,000 audit rows (`VOLUME_SCALE=10`: 120,003
+  shifts, 500,000 audit rows, never in CI), runs `EXPLAIN ANALYZE` on every query of every list, counts route
+  and export, and fails any page that reads more than `10 x (offset + limit) + 1,000` rows of a big table.
+  Migration 0004 adds 13 indexes (shifts, credentials, cancellations, audit log) and replaces 4 old ones after the plans showed
+  Seq Scans and full sorts. Paged requests: median 4 ms, slowest 20 ms at the normal size; 20 ms and 200 ms
+  at ten times. Two known gaps were left; B12 closed them.
+  Depends on: B3.
+- [x] **B12. Search and agency cancellations read the whole table.** Done 2026-11-26: `q` now finds the
+  matching ids field by field (`src/lib/search.ts`: a trigram index per text field, the foreign key's index
+  per name, combined with `UNION` inside `key = any(array(...))`), so a search that matches nothing reads 0
+  rows instead of the whole table (audit log, 500,000 rows: 600 ms to 2 ms). `cancellations` has its own
+  `agency_id` (migration 0005 adds it empty, fills it from the shift, then makes it `NOT NULL`) with indexes
+  `(agency_id, created_at, id)` and `(agency_id, reason, created_at, id)`; two trigram indexes cover
+  `cancellations.shift_id` and `credentials.nurse_id`. `GAP_Q` and `GAP_AGENCY_SCOPE` are gone from
+  `tests/volume.test.ts`: a `q` request may now read `4 x matches` extra rows, since `X-Total-Count` touches
+  every match. Every answer is unchanged.
+  Depends on: B5.
+- [x] **B13. Search inside a small scope for text that matches much of the table.** Done 2026-11-26: `search()`
+  takes the scope the list already applies and repeats it in every branch; migration 0006 adds `btree_gin` and
+  seven composite GIN indexes (scope column + trigram) for shifts (agency, nurse), a nurse's credentials and
+  an agency's or nurse's cancellations. A branch whose column is the scope column becomes a one-time filter, so a
+  scope that does not match reads no rows. `q=lpn` inside agency-a at ten times: 40,001 shifts and 121 ms before,
+  1 row and 4 ms after (`q=cna`, which matches nothing in agency-a: 0 rows, 3 ms after). `KNOWN_SCOPED_Q` is gone. Scoped cases follow the `q` rule plus one
+  bound for a small scope: reading the whole scope (up to 2,500 rows) through its own index is allowed, because the
+  planner prices it about the same as the GIN probe; above 2,500 rows the normal rule applies. Every answer is unchanged.
+  Depends on: B12.
+- [x] **B6. Login attempt limit.** Done 2026-11-26: failed logins only, 20 per IP and email and 100
+  per IP per 15 minutes; past it, 429 `Too many failed logins, try again later` with `Retry-After`,
+  checked before the password. A correct login never counts and clears its pair's count. Counters
+  live in the `login_attempts` table (migration 0003) under an HMAC key, so no raw email or address
+  is stored. Listed in README.
+  Depends on: D2.
+- [x] **B7. Cookie sign-in.** Done 2026-11-26: login sets the HttpOnly cookie
+  `__Host-shiftpatch_session` only when the request sends `X-Auth-Mode: cookie`. Routes accept the
+  header or the cookie (the header wins; a bad header is never rescued by the cookie). Cookie requests
+  that change data need a same-origin `Origin` (403 otherwise). New `POST /api/auth/logout` (204).
+  The spec's header flow is unchanged. Listed in README ("Cookie sign-in").
+  Depends on: D1 (only if the decision is "cookie").
+- [ ] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
+  the seed addresses (`example.com`, `.example`).
+  Depends on: F7.
+- [x] **B9. Apply the recruiter's answers.** Done 2026-11-26: the recruiter answered "up to your
+  judgment" for all three `PENDING.md` items, so each fallback is now the decision. Rule 29 stays.
+  `GET /api/cancellations?shiftId=` takes a comma list of up to 100 ids, for the admin badge marker.
+  Depends on: the recruiter's reply.
+- [x] **B10. Close the review leftovers.** Done 2026-11-26: (1) a shift whose end time equals its
+  start time keeps lasting 24 hours (documented in rule 20, locked in by tests); (2) a nurse gets
+  403 for any credential that is not theirs, whether it exists or not (the admin still gets 404 for
+  an unknown id); (3) 400 and 404 answers to a signed-in user now write an audit row, and requests
+  without a valid token (401), wrong methods (405) and unknown addresses still write none.
+  Depends on: nothing.
+- [x] **B11. Credential type.** License or TB test. Closed 2026-11-26, not built: it was only for
+  the case where the founder picks "store less" (option E) in `ESCALATION.md`. No reply comes during
+  the trial (rule 18), so the escalation stands as the answer and the follow-up stays in it.
+  Depends on: nothing.
+
+## Frontend
+
+The design lead is a Fable agent using the `impeccable` skill: it decides the look, layout and copy
+(F0), and the screens follow its `docs/DESIGN.md`. Every screen keeps the 15 test IDs exactly as named,
+follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search, filters and paging,
+"showing X of N", filters in the URL). Routes and parameters are in `README.md`.
+
+- [ ] **F0. Design direction.** The Fable design lead writes `docs/PRODUCT.md` and `docs/DESIGN.md`
+  (colors, type, spacing, components, states, copy), the shape of each screen (login, nurse, agency,
+  admin: sections, where each test ID sits, empty, loading and error states), and one static mockup
+  per screen. No app code.
+  Depends on: nothing.
+- [ ] **F1. App shell and sign-in.** The login form at `/` (`login-email-input`,
+  `login-password-input`, `login-submit-button`), cookie sign-in (`X-Auth-Mode: cookie`), staying
+  signed in after a reload (`GET /api/me`), logout, sending each role to its page, the
+  `notification-banner` (stays until the next action, shows the server's exact message), one shared API
+  client, and the design tokens and base components from F0.
+  Depends on: F0, B1, B7.
+- [ ] **F2. Nurse page.** Open shifts (`shift-list-item`, `shift-claim-button`: one click, never
+  disabled), my shifts with cancel (`shift-cancel-button`), credential upload with expiry date
+  (`credential-upload-input`, `credential-expiry-date-input`) and its review status, my timesheets
+  (`timesheet-table`).
+  Depends on: F1.
+- [ ] **F3. Agency page.** Post a shift (`agency-post-shift-button` opens the form,
+  `agency-post-shift-submit-button`), its own shifts with counts per status, cancel
+  (`shift-cancel-button`), its cancellations, its timesheets with CSV export.
+  Depends on: F1.
+- [ ] **F4. Admin page.** The shift table (`admin-dashboard-shift-table`, `admin-shift-status-badge`
+  with the "cancelled" marker from `PENDING.md` item 3), counts per status, credential review (approve,
+  reject, open the file), the audit log (`audit-log-table`) with filters and CSV export, all timesheets
+  with export, cancel.
+  Depends on: F1.
+- [ ] **F5. Tools for all-day screens.** A quick jump (Cmd+K) to any shift, nurse, agency or record;
+  a page with its own URL for each record; bulk actions where the backend supports them.
+  Depends on: F2, F3, F4. Also B14, if F0 calls for record pages.
+- [ ] **B14. One-record routes.** For example `GET /api/shifts/:id` (the spec's shift shape), so a
+  record page can load on its own. Outside the spec: needs the owner's OK and a `/spec-check`.
+  Depends on: F0, and only if F0 calls for record pages.
+- [ ] **F6. End-to-end tests.** A browser test (Playwright) that drives the 15 test IDs through the
+  spec's flows: each role logs in, a claim succeeds, the expired credential shows its error in the
+  banner, an agency posts a shift, a cancel reopens a shift. It runs on a local app with its own
+  Postgres, in CI too. Heavy local runs go to the Windows PC.
+  Depends on: F2, F3, F4.
+- [ ] **F7. Accessibility, phone and volume pass.** Keyboard use, contrast, phone widths, and every
+  screen checked with 10,000+ seeded rows on a local database (never the shared `dev` one). The report
+  names the volume tested.
+  Depends on: F5, F6.
 
 ## Delivery
 
 - [ ] **X1. Give the recruiter access to the repo.** It is private today.
+  Depends on: nothing. Do it when submitting.
 - [ ] **X2. Loom video.** Five minutes for the founder, no jargon: what was built, what was not, and
   why.
-- [ ] **X3. Transcripts.** Run `pnpm transcripts` one last time, read its `INDEX.md`, and search the
+  Depends on: F7, and every stretch task that will ship.
+- [ ] **X3. Last read of `README.md`, `PENDING.md` and `ESCALATION.md`** so they match what shipped.
+  Depends on: every Backend, Infrastructure and Frontend task that will ship.
+- [ ] **X4. Final live check.** With the production database address in `DATABASE_URL` (Neon
+  branch `main`; `vercel env pull` no longer gives it): `pnpm db:seed --production`,
+  `pnpm smoke <url> --production`, `pnpm db:seed --production` again, then do not touch the live
+  app (`PENDING.md` item 1).
+  Depends on: X3, and everything merged into `main`.
+- [ ] **X5. Transcripts.** Run `pnpm transcripts` one last time, read its `INDEX.md`, and search the
   folder for any private word before sending it. Tell the recruiter that private details are
   redacted and marked.
-- [ ] **X4. Final live check.** `pnpm db:seed`, `pnpm smoke <url>`, `pnpm db:seed` again, then do
-  not touch the live app (`PENDING.md` item 1).
-- [ ] **X5. Last read of `README.md`, `PENDING.md` and `ESCALATION.md`** so they match what shipped.
+  Depends on: X4. This is the last task, so the last session is included.

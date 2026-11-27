@@ -3,12 +3,25 @@ import { db } from "@/db/client";
 import { shifts } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
-import { HttpError, json, methodNotAllowed, pageQuery, readBody, readQuery, route, totalHeader } from "@/lib/http";
-import { findShift, listShifts } from "@/lib/shifts";
+import {
+  HttpError,
+  json,
+  methodNotAllowed,
+  pageQuery,
+  readBody,
+  readQuery,
+  route,
+  searchQuery,
+  sortQuery,
+  totalHeader,
+} from "@/lib/http";
+import { findShift, listShifts, SHIFT_SORT_FIELDS } from "@/lib/shifts";
 
 const Query = z.object({
   status: z.enum(["open", "filled"]).optional(),
   claimedBy: z.string().max(64).optional(),
+  ...searchQuery,
+  ...sortQuery(SHIFT_SORT_FIELDS),
   ...pageQuery,
 });
 

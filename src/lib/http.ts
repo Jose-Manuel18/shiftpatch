@@ -1,4 +1,6 @@
+import { asc, desc, type AnyColumn, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { auditRefusal } from "./audit";
 
 /** Thrown anywhere in a route to answer with that status and `{ "error": message }`. */
 export class HttpError extends Error {
@@ -27,9 +29,16 @@ export function route<Args extends unknown[]>(handler: (request: Request, ...arg
     try {
       return await handler(request, ...args);
     } catch (error) {
-      if (error instanceof HttpError) return json({ error: error.message }, error.status);
+      if (error instanceof HttpError) {
+        // 403 and 409 write their own row where they are thrown (`deny`), so only 400 and 404 are logged here.
+        if (error.status === 400 || error.status === 404) await auditRefusal(request, error.status, error.message);
+        return json({ error: error.message }, error.status);
+      }
       // Class 22 is "data exception": a value Postgres cannot store, such as a NUL byte or the year 0000.
-      if (pgErrorCode(error)?.startsWith("22")) return json({ error: "Invalid input" }, 400);
+      if (pgErrorCode(error)?.startsWith("22")) {
+        await auditRefusal(request, 400, "Invalid input");
+        return json({ error: "Invalid input" }, 400);
+      }
       console.error(error);
       return json({ error: "Internal server error" }, 500);
     }
@@ -60,3 +69,46 @@ export const pageQuery = {
 };
 
 export const totalHeader = (total: number) => ({ "X-Total-Count": String(total) });
+
+/** The longest `q` we accept. Anything longer is a 400, so a search never becomes a large query. */
+export const MAX_SEARCH_LENGTH = 100;
+
+/** `q` for our own lists: trimmed, at most 100 characters. Empty means "no search". */
+export const searchQuery = { q: z.string().trim().max(MAX_SEARCH_LENGTH, `must be at most ${MAX_SEARCH_LENGTH} characters`).optional() };
+
+/** One sorted column: `field` ascending, or `-field` descending. */
+export type Sort<Field extends string = string> = { field: Field; desc: boolean };
+
+/** `sort=field` or `sort=-field`, limited to the fields a list allows. A bad value is a 400 naming the allowed ones. */
+export const sortQuery = <const Field extends string>(fields: readonly Field[]) => ({
+  sort: z
+    .string()
+    .optional()
+    .transform((value, ctx): Sort<Field> | undefined => {
+      if (!value) return undefined;
+      const descending = value.startsWith("-");
+      const field = fields.find((allowed) => allowed === (descending ? value.slice(1) : value));
+      if (field) return { field, desc: descending };
+      ctx.addIssue({ code: "custom", message: `must be one of ${fields.join(", ")}` });
+      return z.NEVER;
+    }),
+});
+
+/** Escapes `\`, `%` and `_`, so a search for "50%" finds "50%" and not "50" followed by anything. */
+export const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
+
+/**
+ * The ORDER BY for a list. With no `sort` it is `fallback`, the list's own default order, unchanged. With one, it is the
+ * sorted field(s) in the asked direction, then the tie-breaker in the same direction, so two rows
+ * that sort the same never swap places between pages.
+ */
+export function orderFor<Field extends string>(
+  sort: Sort<Field> | undefined,
+  fields: Record<Field, (AnyColumn | SQL)[]>,
+  tieBreaker: (AnyColumn | SQL)[],
+  fallback: SQL[],
+): SQL[] {
+  if (!sort) return fallback;
+  const direction = sort.desc ? desc : asc;
+  return [...fields[sort.field], ...tieBreaker].map((column) => direction(column));
+}

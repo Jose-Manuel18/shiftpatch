@@ -19,26 +19,108 @@ vercel env pull .env.local   # or copy .env.example and fill it in
 pnpm db:migrate              # create the tables
 pnpm db:seed                 # WIPES the database and loads the spec's sample data
 pnpm dev
+pnpm smoke http://localhost:3000   # replays the spec's examples; changes data, so seed again after
 ```
+
+There are two databases, both branches of one Neon project:
+
+| Neon branch | Used by | How it gets there |
+|---|---|---|
+| `main` | Production | Vercel's Neon integration (Production environment only) |
+| `dev` | Local machines, the QA site and every other preview | Vercel's Development and Preview environments. `vercel env pull .env.local` gives it to a local machine |
+
+Each Vercel environment has its own `JWT_SECRET`, so a token from one site does not work on another.
+A local `pnpm db:seed` also resets the QA site.
+
+`pnpm db:seed` refuses the production database and `pnpm smoke` refuses any address but
+`localhost`. Both take `--production` for the live app (see `AGENTS.md`, How we work).
 
 `pnpm verify` runs the type check, lint and tests. Tests use an in-memory Postgres, so they need no
 database and never touch the real one.
 
-Every deploy runs `pnpm db:migrate` first. Nothing runs `pnpm db:seed` automatically.
+`pnpm security` runs the three security checks CI also runs (needs Docker):
+
+| Check | Tool | Fails on |
+|---|---|---|
+| Dependency audit | `pnpm audit` | any advisory in production dependencies; high or critical in dev tools |
+| Static scan | Semgrep: `p/owasp-top-ten`, `p/typescript`, `p/nextjs`, `p/secrets`, `p/jwt`, `p/github-actions` | any finding |
+| Secrets in git history | gitleaks, every commit | any finding |
+
+`pnpm-workspace.yaml` forces a fixed `esbuild` under `drizzle-kit`'s old loader, which otherwise
+pulls a version with a known advisory.
+
+Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other preview builds run
+`pnpm db:check` instead. Any preview build that points at the production database stops there
+(`scripts/guard.ts`), so no preview ever runs on live data. Nothing runs
+`pnpm db:seed` automatically.
 
 ## Where things are
 
 | Path | What |
 |---|---|
 | `src/app/api/` | One folder per route |
-| `src/lib/` | Shared helpers: errors and paging (`http`), tokens and roles (`auth`), audit rows (`audit`) |
+| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`) |
 | `src/db/schema.ts` | Tables. `drizzle/` holds the SQL migrations |
 | `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
+| `drizzle/0002_search_indexes.sql` | `pg_trgm` and the trigram indexes behind search (`q`) |
+| `drizzle/0003_login_attempts.sql` | The failed-login counters behind the login limit |
+| `drizzle/0004_list_indexes.sql` | The indexes that let every list read one page instead of the whole table (see Volume) |
+| `drizzle/0005_cancellation_agency.sql` | `cancellations.agency_id` (filled from the shift for rows that already exist) and the indexes behind search and an agency's cancellations |
+| `drizzle/0006_scoped_search_indexes.sql` | The `btree_gin` extension and the composite indexes that make a search inside an agency or a nurse read only that scope (see Volume) |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
+| `tests/volume.test.ts` | The volume test (see Volume) |
+
+## Volume
+
+`tests/volume.test.ts` loads 12,003 shifts (half filled), 2,000 nurses, 52 agencies, 10,002 credentials,
+10,000 cancellations and 50,000 audit rows on top of the seed, calls the real routes and runs
+`EXPLAIN ANALYZE` on every query they send. A page may look at no more than `10 x (offset + limit) + 1,000`
+rows of a big table, so a Seq Scan, or an index walked end to end, fails. It covers every list, the counts
+routes and both CSV exports, as each role, with every filter, `q`, every `sort` value, page 1 and deep pages. It runs in about 10 seconds and is part of `pnpm verify`.
+
+A search (`q`) is allowed to read the rows that match it, because `X-Total-Count` has to touch every match too:
+its budget is `10 x (offset + limit) + 1,000 + 4 x matches`, and its time ceiling grows by `matches / 10,000`.
+`matches` is what `q` finds alone, within the caller's scope. A search that matches little gets the plain
+budget, so a plan that walks the whole table for it fails.
+
+Times on the Mac (median of 3 runs): paged requests without `q` a median of 2 ms, slowest 23 ms; paged
+requests with `q` a median of 5 ms (a search that matches nothing: 1 to 3 ms, it read the whole table before).
+The slowest, 163 ms, is a deep page of `q=shift`, which matches 41,667 of the 50,000 audit rows. The two spec
+lists with no parameters (every shift) 80 to 92 ms. The exports (up to 10,000 rows) up to 83 ms. The ceilings are
+250 ms a page and 2 s a full list, scaled up on a slower machine (the test measures that), so a slow runner never
+fails it for being slow.
+
+`VOLUME_SCALE=10` runs ten times the data (120,003 shifts, 500,000 audit rows, 100,000 credentials and
+cancellations). It takes about 100 seconds on the Mac, needs about 2 GB of memory and is never run in CI:
+
+```sh
+VOLUME_SCALE=10 pnpm vitest run tests/volume.test.ts --reporter=verbose
+```
+
+At that size a page without `q` is a median of 8 ms (slowest 224 ms), a page with `q` a median of 13 ms (slowest
+1.6 s: a deep page of `q=shift`, which matches 416,667 audit rows), the full spec lists 774 to 780 ms, and the
+largest export (48,573 timesheet rows) 4.2 s. The default reporter hides the table of times; `--reporter=verbose` prints it.
+
+A search inside a small scope (one agency's shifts, one nurse's credentials or timesheets, an agency's
+cancellations) for text that many rows outside the scope match, such as `q=lpn` inside agency-a, used to read every match in
+the whole table (40,001 shifts at ten times, for 1 result). It no longer does
+(B13). The scope goes into every branch of the search, and seven composite `btree_gin` indexes (migration 0006:
+the scope column and the trigram of the text column in one index) answer "this scope and this text" in one probe.
+At ten times that search reads 1 row and takes 4 ms (it read 40,001 rows in 121 ms), and `q=cna`, which matches
+nothing inside agency-a, reads 0 rows in 3 ms. Scoped searches
+have no exception list. They follow the same rule as any `q`, plus one bound for a small scope: a search may read
+its whole scope, up to 2,500 rows, because walking a scope's own index range is bounded by the scope and not by the
+table (2,000 rows take 1.1 ms, against 0.77 ms through the GIN index). So the rule is
+`rows read <= max(4 x matches + 10 x (offset + limit) + 1,000, min(scopeRows, 2,500))`, with `scopeRows` counted
+with a plain `count(*)`. Above 2,500 rows in the scope Postgres chooses the GIN index by itself.
+
+`vacuum analyze` runs after the load, as autovacuum does in production. Without the `vacuum`, the rows the bulk
+inserts leave waiting in each trigram index make Postgres price every search at a full Seq Scan.
 
 ## API
 
-Every route except login needs `Authorization: Bearer <token>`. Every error is `{ "error": "<message>" }`.
+Every route except login needs `Authorization: Bearer <token>` (or the opt-in session cookie, see
+"Cookie sign-in"). Every error is `{ "error": "<message>" }`.
 
 ### Required by the spec
 
@@ -55,17 +137,120 @@ Every route except login needs `Authorization: Bearer <token>`. Every error is `
 
 | Route | Who | What |
 |---|---|---|
+| `POST /api/auth/logout` | any signed-in role | Signs a cookie session out: answers 204 with no body and expires the cookie (see "Cookie sign-in") |
+| `GET /api/me` | any role | Who the token belongs to, as `{ id, name, role }`. Never cached |
 | `POST /api/credentials` | nurse | Uploads a credential. Form fields `file` (PDF, JPG or PNG) and `expiresOn` (`YYYY-MM-DD`). Starts as `pending` |
 | `GET /api/credentials` | nurse (own), admin (all) | `{ credentials }`. Admin filters: `status`, `nurseId` |
 | `POST /api/credentials/:id/review` | admin | Body `{ decision: "approved" \| "rejected" }` |
-| `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file |
-| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome` |
+| `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 for an unknown id |
+| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token |
+| `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters, `q` and `sort` as the list |
 | `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours` |
-| `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId`, `reason` |
+| `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export") |
+| `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason` |
+| `GET /api/shifts/counts` | any role | `{ counts: { open, filled, cancelled }, total }` across every agency |
+| `GET /api/agencies/:agencyId/shifts/counts` | that agency, admin | `{ agencyId, counts: { open, filled, cancelled }, total }` |
+
+In the counts, `cancelled` means open now and reopened by a cancel. Those shifts are also counted in
+`open`, so `open + filled = total`. A shift claimed again after a cancel is no longer `cancelled`.
 
 Our lists take `limit` (1 to 100, default 50) and `offset`, and return the full count in the
 `X-Total-Count` header. The two spec shift lists take the same parameters plus `status` (and
 `claimedBy` on `GET /api/shifts`), but return every shift when no `limit` is given, as the spec asks.
 
-Status codes beyond the spec: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id,
-409 for a shift that is no longer open, overlaps one the nurse holds, or is not claimed.
+#### Cookie sign-in
+
+The spec's flow does not change: `POST /api/auth/login` answers `{ token, user }` and every route
+takes `Authorization: Bearer <token>`. A script that logs in this way gets exactly that answer and no cookie.
+
+A browser can ask for a session cookie instead, so page scripts never hold the token:
+
+- **Opt in.** Send `X-Auth-Mode: cookie` with the login. The body is the same `{ token, user }` (the
+  frontend ignores the token). The answer also sets `__Host-shiftpatch_session=<token>` with
+  `HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=43200` (12 hours, like the token). It is opt-in so a
+  test client that keeps cookies never sends one by surprise. A failed login (401) sets no cookie and
+  answers exactly as before.
+- **The header wins.** If a request has an `Authorization` header, only the header counts. A bad header
+  with a good cookie is a 401; the cookie is never a fallback. The cookie is read only when there is no
+  `Authorization` header.
+- **Cross-site protection.** `SameSite=Strict` plus an `Origin` check. When the cookie signed the
+  request in and the method is `POST`, `PUT`, `PATCH` or `DELETE`, the `Origin` header must be the site's
+  own address. A missing or foreign one is a 403 `Forbidden` (and a denied audit row), checked right after
+  "signed in" and before the role. Header requests and `GET` requests are never affected.
+- **Logout.** `POST /api/auth/logout` needs a sign-in (header or cookie), answers 204 and expires the
+  cookie. It writes an `auth.logout` audit row. A header token cannot be revoked: it stays valid for its
+  12 hours.
+- **For the frontend.** Keep no token: log in with `X-Auth-Mode: cookie`, send `fetch` with
+  `credentials: "same-origin"`, and call `GET /api/me` after a reload to restore the session. The cookie
+  is `Secure`, so use `https` or `localhost` (Chrome treats it as secure; Safari does not on plain http).
+
+#### Search and sort
+
+Every list above also takes two optional parameters. Both are checked: a bad one is a 400.
+
+- `q`: text to look for. It matches part of a word, in any case, and `%` and `_` count as plain
+  characters. Spaces around it are ignored, an empty `q` means no search, and the most is 100
+  characters. It only searches rows the caller may already see. `X-Total-Count` counts only the matches.
+- `sort`: one field, ascending as `field` or descending as `-field` (for example `sort=-date`). Rows
+  that sort the same keep a fixed order, so paging never repeats or skips a row. An empty `sort`
+  means the default order. A bad one answers `{ "error": "sort: must be one of ..." }`.
+
+| List | `q` looks in | `sort` values | Default order |
+|---|---|---|---|
+| `GET /api/shifts`, `GET /api/agencies/:agencyId/shifts` | shift id, role, agency name (not the nurse's name) | `id`, `date`, `role`, `agencyName`, `status` | Creation order |
+| `GET /api/credentials` | nurse name, nurse id, file name | `createdAt`, `expiresOn`, `nurseName`, `status` | Newest first |
+| `GET /api/audit-log` | actor name, action, target (not `detail`) | `createdAt`, `action`, `actorName` | Newest first |
+| `GET /api/timesheets` | shift id, role, nurse name, agency name | `date`, `hours`, `nurseName`, `agencyName` | Date, then start time |
+| `GET /api/cancellations` | shift id, previous nurse's name | `createdAt`, `shiftId`, `reason` | Newest first |
+
+`status` and `reason` sort alphabetically. Sorting by `date` on timesheets and shifts also orders by
+start time. Search and sort need the `pg_trgm` extension (migration 0002 creates it).
+
+Status codes beyond the spec: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id
+(a nurse asking for a credential file that is not theirs gets 403, not 404),
+409 for a shift that is no longer open, overlaps one the nurse holds, or is not claimed,
+429 `Too many failed logins, try again later` (see below).
+
+#### Login attempt limit
+
+Only **failed** logins count (wrong email, wrong password, missing field). A correct login never counts and
+clears the count for that address and email, so scripted logins with the right password are never blocked.
+Limits per 15 minute window: **20 failures per IP address and email**, and **100 failures per IP address**
+across all emails. Past a limit, `POST /api/auth/login` answers, before it looks at the password (so even the
+correct password):
+
+```
+429 { "error": "Too many failed logins, try again later" }
+Retry-After: <whole seconds left in the window>
+```
+
+It is the same answer for a known and an unknown email. The 401 for a failed login is unchanged. The address
+is `x-real-ip` (Vercel sets it), else the first `x-forwarded-for` entry. The counters are in the
+`login_attempts` table (migration 0003) under an HMAC of the address and email, never the raw values, and
+the audit log gets a `denied` row with `detail: { reason: "rate-limited" }` for each refusal.
+
+#### CSV export
+
+`GET /api/audit-log/export` and `GET /api/timesheets/export` take the same filters, `q` and `sort` as
+their lists and run the same code, so a file always matches what the list shows. `limit` and
+`offset` are ignored: the file has every matching row, with no cap, and `X-Total-Count` has the
+count. Bad input is a normal JSON error. The answer is `text/csv; charset=utf-8` with
+`Content-Disposition: attachment; filename="audit-log-YYYY-MM-DD.csv"` (or `timesheets-...`),
+`Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
+
+- Columns are the list's fields, in order. Audit log: `id,createdAt,actorId,actorName,action,outcome,target,detail`
+  (`createdAt` as ISO text, `detail` as JSON text). Timesheets:
+  `shiftId,date,startTime,endTime,hours,role,nurseId,nurseName,agencyId,agencyName`.
+- RFC 4180: fields with a comma, quote or line break are quoted, quotes are doubled, lines end in
+  CRLF, and an empty value (`null`) is an empty cell. The file starts with a UTF-8 byte-order mark,
+  so Excel shows accented names.
+- Text starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a `'` in front, so a
+  spreadsheet never runs it as a formula (OWASP "CSV injection"). Numbers (`id`, `hours`) are left alone.
+- The body streams in batches of 1,000 rows. If the database fails part way, the stream errors, so a
+  half file never looks complete. Rows written during a long export can shift between batches
+  (paging by `limit` and `offset`); keyset paging could replace that later.
+- Each export writes one `ok` audit row (`audit-log.export` or `timesheets.export`) with
+  `detail: { filters, rows }`. If the download fails or is stopped halfway, the row still records the
+  rows already sent, with `complete: false`. Refusals are logged like any other.
+- The routes need the `Authorization` header, so a browser downloads the file with `fetch` and saves
+  the blob. With the cookie (see "Cookie sign-in"), a plain download link also works for these `GET` routes.
