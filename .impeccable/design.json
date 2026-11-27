@@ -272,11 +272,19 @@
       "description": "Links in a pinned bar, each a word and its server-side count.",
       "html": "<nav class=\"ds-filters\"><a href=\"#\" aria-current=\"true\">all <span>3</span></a><a href=\"#\">open <span>2</span></a><a href=\"#\">filled <span>1</span></a></nav>",
       "css": ".ds-filters { display: inline-flex; gap: 2px; padding: 8px 12px; background: oklch(0.962 0.007 100); } .ds-filters a { display: inline-flex; align-items: baseline; gap: 6px; height: 36px; padding: 0 10px; line-height: 36px; border-radius: 6px; font-family: \"Atkinson Hyperlegible Next\", ui-sans-serif, system-ui, sans-serif; font-size: 0.9375rem; font-weight: 600; line-height: 1; line-height: 36px; color: oklch(0.215 0.012 100); text-decoration: none; } .ds-filters a span { font-family: \"Atkinson Hyperlegible Mono\", ui-monospace, monospace; font-size: 0.8125rem; font-weight: 400; color: oklch(0.46 0.014 100); } .ds-filters a:hover { background: oklch(0.935 0.009 100); } .ds-filters a[aria-current=\"true\"] { background: oklch(0.215 0.012 100); color: oklch(0.985 0.004 100); } .ds-filters a[aria-current=\"true\"] span { color: inherit; opacity: 0.8; } .ds-filters a:focus-visible { outline: 2px solid oklch(0.215 0.012 100); outline-offset: 2px; }"
+    },
+    {
+      "name": "Theme choice",
+      "kind": "custom",
+      "refersTo": "theme-choice",
+      "description": "System, Light or Dark, on every page. Three native radio buttons drawn as segments. System is the default. Kept in a `theme` cookie and rendered as `data-theme` on `<html>`.",
+      "html": "<fieldset class=\"ds-theme\"><legend>Theme</legend><span><label><input type=\"radio\" name=\"ds-theme\" value=\"system\" checked>System</label><label><input type=\"radio\" name=\"ds-theme\" value=\"light\">Light</label><label><input type=\"radio\" name=\"ds-theme\" value=\"dark\">Dark</label></span></fieldset>",
+      "css": ".ds-theme { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0; font: 600 0.8125rem/1 \"Atkinson Hyperlegible Next\", ui-sans-serif, system-ui, sans-serif; } .ds-theme legend { float: left; margin-right: 10px; padding: 0; line-height: 28px; color: oklch(0.46 0.014 100); } .ds-theme span { display: inline-flex; gap: 1px; padding: 1px; border: 1px solid oklch(0.6 0.015 100); border-radius: 6px; background: oklch(0.985 0.004 100); } .ds-theme label { position: relative; display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 4px; color: oklch(0.215 0.012 100); cursor: pointer; } .ds-theme input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .ds-theme label:hover { background: oklch(0.935 0.009 100); } .ds-theme label:has(input:checked) { background: oklch(0.215 0.012 100); color: oklch(0.985 0.004 100); } .ds-theme label:has(input:focus-visible) { outline: 2px solid oklch(0.215 0.012 100); outline-offset: 2px; }"
     }
   ],
   "narrative": {
     "northStar": "The Duty Roster",
-    "overview": "Every ward has one: a printed sheet on the wall with dates down the side, times in 24-hour figures,\nnames in the boxes, and a highlighter stroke over the gap nobody has filled yet. ShiftPatch is that\nsheet. Paper, ink, hairlines, tabular figures, and one marker. The marker goes on the open shift,\nbecause that is the thing that needs someone. Nothing else on the page is colored to be pretty.\n\nThe scene that decides the theme: a coordinator at a desk under office light at three in the\nafternoon, phone on the shoulder, reading down a column of tomorrow's shifts; and a nurse in a bright\nbreak room with a phone in one hand. Both are in daylight, reading. So the product is **light first**:\nink on paper. A nurse on a dim ward at 03:00 gets the dark theme from the phone's own setting. There\nis no theme switch.\n\nThis system rejects, by name, what PRODUCT.md rejects: the healthcare stock look, the SaaS dashboard\ntemplate, the gig-app hustle, AI-made card decoration and the cautious interface.\n\nReferences: a printed railway timetable (dense, aligned, no boxes), a ward's duty roster with\nhighlighter marks, and Linear's lists (row density, keyboard reach, no ornament).",
+    "overview": "Every ward has one: a printed sheet on the wall with dates down the side, times in 24-hour figures,\nnames in the boxes, and a highlighter stroke over the gap nobody has filled yet. ShiftPatch is that\nsheet. Paper, ink, hairlines, tabular figures, and one marker. The marker goes on the open shift,\nbecause that is the thing that needs someone. Nothing else on the page is colored to be pretty.\n\nThe scene that decides the theme: a coordinator at a desk under office light at three in the\nafternoon, phone on the shoulder, reading down a column of tomorrow's shifts; and a nurse in a bright\nbreak room with a phone in one hand. Both are in daylight, reading. So the product is **light first**:\nink on paper, and that is what the light theme is designed around. A nurse on a dim ward at 03:00\nneeds the dark one.\n\n**The person chooses the theme: System, Light or Dark.** System is the default and follows the\ndevice. Light and Dark hold whatever the device says. The choice is remembered in that browser (a\n`theme` cookie), and the server renders it as `data-theme` on `<html>`, so the first paint is right.\n\nThis system rejects, by name, what PRODUCT.md rejects: the healthcare stock look, the SaaS dashboard\ntemplate, the gig-app hustle, AI-made card decoration and the cautious interface.\n\nReferences: a printed railway timetable (dense, aligned, no boxes), a ward's duty roster with\nhighlighter marks, and Linear's lists (row density, keyboard reach, no ornament).",
     "keyCharacteristics": [
       "Flat. No cards, no shadows, no gradients. Hairlines and space do the grouping.",
       "One accent, the marker yellow, used on open shifts and almost nowhere else.",
@@ -330,7 +338,8 @@
       "Do say \"Showing X of N\" on every list, with N from `X-Total-Count`.",
       "Do keep each list's search, filter, sort and page in the URL.",
       "Do give every control a visible 2 px ink focus ring and a 44 px target on a phone.",
-      "Do use the marker for open shifts only."
+      "Do use the marker for open shifts only.",
+      "Do build every color from the tokens, so System, Light and Dark all work without a second rule."
     ],
     "donts": [
       "Don't build the healthcare stock look: white and teal or hospital blue, stethoscope and heart icons, smiling stock photos, soft pastel \"care\" gradients.",
@@ -344,7 +353,8 @@
       "Don't load a whole list into the browser to filter, sort or count it there.",
       "Don't use a dropdown that lists every nurse, agency or shift. Use a search field that asks the server.",
       "Don't add a second accent color, a gradient, gradient text, a blur or a second shadow.",
-      "Don't use the name or assets of the company running the trial."
+      "Don't use the name or assets of the company running the trial.",
+      "Don't use Tailwind's `dark:` variant or a raw color. The tokens already swap with the theme."
     ]
   }
 }
