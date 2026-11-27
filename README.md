@@ -25,6 +25,11 @@ Production runs the same code as `qa` since the release of 2026-11-27 (#47, a pu
 section E). After it deployed, the live database was reset to the spec's sample data, the spec's examples were replayed against it
 (25 checks passed), and it was reset again (`TASKS.md` X4). It holds exactly the sample data.
 
+Production builds skip Vercel's build cache (`VERCEL_FORCE_NO_BUILD_CACHE=1`, set on Production only). The first build of that release
+reused a cached stylesheet from the old scaffold, so the live pages came out unstyled while the code, the tests and the QA site were
+fine; a rebuild without the cache fixed it, and the setting keeps it from coming back. After a deploy, check the live page's look (a
+screenshot or its computed styles), not only status codes and headers.
+
 ## What is built, and what is not
 
 The founder's wish list (`docs/Founder-Brief.md`) against what the code on `qa` does. The scope of each item is decision D3 in

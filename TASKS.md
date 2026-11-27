@@ -322,7 +322,10 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   policy on `/api/shifts` and `/api/emails`, and a good admin login. Then `pnpm db:seed --production`, `pnpm smoke
   https://shiftpatch-vert.vercel.app --production` (25 checks passed), and `pnpm db:seed --production` again. Checked read-only in
   the database afterwards: 5 users, 3 shifts (shift-1 open, shift-2 filled by nurse-1, shift-3 open), 2 credentials, and an empty
-  audit log, email log and cancellations list. Nothing has touched the live app since.
+  audit log, email log and cancellations list. Nothing has touched the live app's data since.
+  Found by the owner right after: the live pages were unstyled. The release build had reused a stale stylesheet from Vercel's build
+  cache (the old scaffold's CSS). Fixed the same day: `VERCEL_FORCE_NO_BUILD_CACHE=1` on Production and a redeploy (no migration ran,
+  no seed, the data untouched); the live login page then had the app's styles, checked in a browser.
 - [ ] **X5. Transcripts.** Run `pnpm transcripts` one last time, read its `INDEX.md`, and search the
   folder for any private word before sending it. Tell the recruiter that private details are
   redacted and marked.
