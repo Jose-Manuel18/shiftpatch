@@ -4,6 +4,8 @@ import { shifts } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { deny, requireUser } from "@/lib/auth";
 import { hasValidCredential } from "@/lib/credentials";
+import { notifyShiftClaimed } from "@/lib/email/notify";
+import { sendAfterResponse, type PendingSend } from "@/lib/email/send";
 import { HttpError, json, methodNotAllowed, pgErrorCode, route } from "@/lib/http";
 import { findShift } from "@/lib/shifts";
 
@@ -24,7 +26,8 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
 
   // One statement decides the winner: it only matches while the shift is still open (rule 28).
   // The database refuses it if the shift overlaps one this nurse already holds (rule 23).
-  // The audit row commits with the claim, or not at all.
+  // The audit row and the email log rows commit with the claim, or not at all.
+  const toSend: PendingSend[] = [];
   const claimed = await db
     .transaction(async (tx) => {
       const [row] = await tx
@@ -32,7 +35,10 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
         .set({ status: "filled", claimedBy: nurse.id })
         .where(and(eq(shifts.id, id), eq(shifts.status, "open")))
         .returning({ id: shifts.id });
-      if (row) await audit({ actorId: nurse.id, action: "shift.claim", outcome: "ok", target: id }, tx);
+      if (row) {
+        await audit({ actorId: nurse.id, action: "shift.claim", outcome: "ok", target: id }, tx);
+        toSend.push(...(await notifyShiftClaimed(tx, shift, nurse.id))); // logged (B8); never fails the claim
+      }
       return row !== undefined;
     })
     .catch((error: unknown) => {
@@ -42,6 +48,7 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
       throw error;
     });
   if (!claimed) await deny(nurse, request, "Shift is no longer open", 409);
+  sendAfterResponse(toSend); // after the answer is out, and only now that the claim has committed
 
   // Built from the row read above, not read again: a later cancel must not change this answer.
   return json({ ...shift, status: "filled", claimedBy: nurse.id });

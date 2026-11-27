@@ -873,6 +873,22 @@
     font-size: 0.8125rem;
     color: var(--ink-muted);
   }
+  /* The email log: the subject opens to the whole text, as it would be sent. */
+  .tt .mail-cell {
+    min-width: 16rem;
+    max-width: 32rem;
+  }
+  .tt .mail summary {
+    cursor: pointer;
+  }
+  .tt .mail-body {
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: var(--sunken);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+  }
   input[type="checkbox"] {
     width: 1rem;
     height: 1rem;

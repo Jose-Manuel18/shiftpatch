@@ -78,8 +78,10 @@ What this version already has, as the groundwork:
 
 # Escalation 2: email notifications have no sending service
 
-Raised on 2026-11-27, to the founder. Status: escalated. This delivery builds the notifications up to
-the point of sending, keeps every one in a log, and sends nothing. It does not wait for an answer.
+Raised on 2026-11-27, to the founder. Status: escalated. This delivery builds every notification, keeps
+each one in a log the admin can read, and has a "demo inbox" mode that really sends them, but only to one
+address the owner controls. Real recipients get nothing until the company gives us its own service and
+domain. It does not wait for an answer.
 
 ## Problem
 
@@ -108,17 +110,22 @@ the company's name in a nurse's inbox.
 | B. A service's test mode | Sends only to the account owner's own inbox | Not a notification: no nurse or agency ever gets it |
 | C. A personal mailbox (SMTP) | Send from someone's own address | Mail from a private person, not the company. Easily marked as spam. Puts a personal account in the product |
 | D. Build everything up to sending, and log it | Each notification is written to a log the admin can read: who it is for, subject, text, and "held: no sending service" or "held: reserved address". Sending sits behind one small interface | Proves the notifications work end to end. Ready to switch on with a service key and a domain, with no change to the screens or routes |
+| E. D plus a demo inbox on a free Mailjet account | The owner's own free Mailjet account, with one verified sender address. Every email is sent to one inbox the owner controls, marked `[demo]`, with a first line naming who it was meant for. At most 50 a day, and only after the action has answered | Proves real sending end to end (the request, the provider's answer, the `sent` or `failed` result in the log) without writing to anyone else. It still is not a notification to a nurse. Mail sent from a personal address through a service can land in spam |
 
 ## Recommended solution
 
-Option D now. When the founder gives us a sending service account and a domain, connect it through the
-one sending interface and set its key and the "from" address in the hosting settings. Sample users keep
-`example.com` addresses, which are never sent to.
+Option D plus a demo inbox (E) now: the log is always written, and with the demo inbox settings on, the same
+emails are also sent, through the one sending interface, to one address the owner controls. That proves real
+sending end to end, but only to that address. Real recipients still need the company's own sending service
+and a domain it owns: when the founder gives us both, verify the domain on the service, set the "from"
+address on it, and remove the demo inbox setting (`README.md`, "Email notifications"). Sample users keep
+`example.com` addresses, which are never sent to directly.
 
 ## Impact / urgency
 
-- **On this delivery:** small. Every notification is built and visible in the admin's log; it just does
-  not leave the system. The in-app banner and the live lists already tell each person what happened.
+- **On this delivery:** small. Every notification is built and visible in the admin's log; none reaches a
+  nurse or an agency, only the demo inbox. The in-app banner and the live lists already tell each person what happened.
 - **Urgency:** low while the app holds sample data. It becomes high on the first day with real nurses,
   who would otherwise not hear about a cancelled shift until they open the app.
-- **Cost of waiting:** small. Connecting a service is one interface and two settings.
+- **Cost of waiting:** small. Going live is the company's service account, a verified domain, the "from"
+  address on it, and removing the demo inbox setting. No route or screen changes.

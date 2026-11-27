@@ -126,7 +126,7 @@ examples depend on them, so "fixing" them fails the automated checks.
 The spec defines none of these. `README.md` lists every route and its parameters.
 
 36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
-    who am I (`GET /api/me`), shift counts (all, and per agency), CSV export (audit log, timesheets),
+    who am I (`GET /api/me`), shift counts (all, and per agency), CSV export (audit log, timesheets), the email log (`GET /api/emails`, admin only: every notification, held or sent to a demo inbox only, see `ESCALATION.md`),
     logout (`POST /api/auth/logout`), one shift (`GET /api/shifts/:id`, the spec's shift shape, 404
     `Shift not found`), the directory (`GET /api/directory`: `ids` or `q`, answering `{ people: [{ id, name, role }] }`;
     the admin sees everyone, an agency every agency and the nurses of its own shifts, a nurse every agency and themself;
@@ -204,7 +204,7 @@ The spec defines none of these. `README.md` lists every route and its parameters
   refuses the production database (Neon branch `main`) unless you pass `--production`, and that
   needs the owner's OK.
 - `pnpm db:volume`: applies the migrations, WIPES the database, loads the spec's seed and then the volume (20 more agencies, 10,000
-  nurses, 50,000 shifts over three years, about 12,000 credentials, 5,000 cancellations, 100,000 audit rows). It refuses any database that
+  nurses, 50,000 shifts over three years, about 12,000 credentials, 5,000 cancellations, 100,000 audit rows, 50,000 emails). It refuses any database that
   is not on this machine (`localhost`, a loopback address or a Unix socket) and does not read `.env.local`, so it can never reach the
   shared `dev` database or production. `DATABASE_URL` must be set by hand. Check a running production build on it with
   `pnpm exec tsx scripts/volume-check.mts http://localhost:3000`. Heavy runs go to the Windows PC (see README, "Volume on a real Postgres").
