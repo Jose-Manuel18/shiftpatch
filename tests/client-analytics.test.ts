@@ -88,7 +88,7 @@ describe("sanitizeEvent: the last gate before anything leaves the browser", () =
     expect(clean?.event).toBe("$pageview");
     expect(clean?.properties.$pathname).toBe("/shifts/:id");
     expect(Object.keys(clean?.properties ?? {}).sort()).toEqual(
-      ["$browser", "$device_id", "$device_type", "$is_identified", "$lib", "$lib_version", "$os", "$pathname", "$process_person_profile", "$session_id", "$window_id", "distinct_id", "token"].sort(),
+      ["$browser", "$device_id", "$device_type", "$geoip_disable", "$is_identified", "$lib", "$lib_version", "$os", "$pathname", "$process_person_profile", "$session_id", "$window_id", "distinct_id", "token"].sort(),
     );
   });
 
@@ -119,6 +119,13 @@ describe("sanitizeEvent: the last gate before anything leaves the browser", () =
     }
   });
 
+  it("turns PostHog's location lookup off on every event, whatever the browser sent", () => {
+    // Events reach PostHog from our server, so a lookup would place every visitor at the server's data centre.
+    for (const raw of [rawPageView(), { event: "theme_changed", properties: { distinct_id: ANON, theme: "dark", $geoip_disable: false } }]) {
+      expect((sanitizeEvent(raw)?.properties as Record<string, unknown> | undefined)?.$geoip_disable).toBe(true);
+    }
+  });
+
   it("drops an inherited name such as constructor or toString", () => {
     expect(sanitizeEvent({ event: "constructor", properties: { distinct_id: ANON } })).toBeNull();
     expect(sanitizeEvent({ event: "toString", properties: { distinct_id: ANON } })).toBeNull();
@@ -126,8 +133,9 @@ describe("sanitizeEvent: the last gate before anything leaves the browser", () =
 
   it("keeps the properties of our events only when the value is one of the allowed words", () => {
     const keep = (event: string, properties: Record<string, unknown>) => {
-      const { distinct_id, ...rest } = sanitizeEvent({ event, properties: { distinct_id: ANON, ...properties } })?.properties ?? {};
+      const { distinct_id, $geoip_disable, ...rest } = (sanitizeEvent({ event, properties: { distinct_id: ANON, ...properties } })?.properties ?? {}) as Record<string, unknown>;
       expect(distinct_id).toBe(ANON);
+      expect($geoip_disable).toBe(true);
       return rest;
     };
     expect(keep("export_downloaded", { list: "audit_log", role: "admin" })).toEqual({ list: "audit_log", role: "admin" });
@@ -157,7 +165,7 @@ describe("sanitizeEvent: identify and groups, with only the allowed fields", () 
   it("lets $identify through when it names a pseudonym, with `role` as the only person property", () => {
     const clean = sanitizeEvent(identifyEvent()) as unknown as Record<string, unknown> & { properties: Record<string, unknown> };
     expect(clean.event).toBe("$identify");
-    expect(clean.properties).toEqual({ token: "phc_test", distinct_id: PSEUDONYM, $anon_distinct_id: ANON, $device_id: "0190-device", $set: { role: "nurse" } });
+    expect(clean.properties).toEqual({ token: "phc_test", distinct_id: PSEUDONYM, $anon_distinct_id: ANON, $device_id: "0190-device", $geoip_disable: true, $set: { role: "nurse" } });
     expect(clean.$set).toEqual({ role: "nurse" });
     expect(clean.$set_once).toBeUndefined();
     const text = JSON.stringify(clean);
@@ -185,7 +193,7 @@ describe("sanitizeEvent: identify and groups, with only the allowed fields", () 
     const group = (properties: Record<string, unknown>) =>
       sanitizeEvent({ event: "$groupidentify", properties: { distinct_id: PSEUDONYM, token: "phc_test", ...properties } });
     const clean = group({ $group_type: "agency", $group_key: AGENCY_GROUP, $group_set: { name: "Sunrise Health Staffing" }, email: "a@b.c" });
-    expect(clean?.properties).toEqual({ token: "phc_test", distinct_id: PSEUDONYM, $group_type: "agency", $group_key: AGENCY_GROUP });
+    expect(clean?.properties).toEqual({ token: "phc_test", distinct_id: PSEUDONYM, $group_type: "agency", $group_key: AGENCY_GROUP, $geoip_disable: true });
     expect(group({ $group_type: "agency", $group_key: "agency-a" })).toBeNull();
     expect(group({ $group_type: "Sunrise Health Staffing", $group_key: AGENCY_GROUP })).toBeNull();
     expect(group({ $group_type: "company", $group_key: AGENCY_GROUP })).toBeNull();
@@ -209,6 +217,7 @@ describe("safePath", () => {
     expect(safePath("/?email=maria@example.com")).toBe("/");
     expect(safePath("https://app.example/admin?q=x#y")).toBe("/admin");
     expect(safePath("https://app.example")).toBe("/");
+    expect(safePath("/privacy?from=login")).toBe("/privacy");
   });
 
   it("replaces every record id with a placeholder", () => {

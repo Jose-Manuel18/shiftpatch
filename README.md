@@ -553,7 +553,8 @@ test results, license documents or any other health data, ever.** PostHog's HIPA
 on one, so the rule is to never send health data at all, not to rely on an agreement. No query string (it holds search text), no record id (it becomes
 `:id`), no referrer. No session recording, no autocapture, no heatmaps, no dead or rage clicks, no surveys, no error capture, no feature flags.
 The visitor's IP address is not forwarded (the browser's goes through our `/ingest` route, which does not pass it on; the server's events are
-sent with GeoIP off and no client address), and the project discards IPs on its side too.
+sent with GeoIP off and no client address), and the project discards IPs on its side too. Browser events carry `$geoip_disable` as well:
+they reach PostHog from our server, so a location lookup would place every visitor at the server's data centre.
 
 **Consent, the US way, ready for Europe.**
 
