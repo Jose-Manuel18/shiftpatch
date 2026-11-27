@@ -3,6 +3,7 @@
 // Section 4 of the admin page: the audit log. Years of history is one page of 10 rows with a count; the search, the outcome
 // filter, the sort and the paging all run on the server, and "Export CSV" downloads every matching line (README, "CSV export").
 
+import { track } from "@/lib/client/analytics";
 import { useSyncExternalStore } from "react";
 import { actorText, auditExportHref, detailText, zoneLabel, type AuditEntry } from "@/lib/client/admin";
 import { formatStamp } from "@/lib/client/shift-time";
@@ -77,7 +78,7 @@ export function AuditSection() {
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} />
         <Pager state={state} total={list.total} label="audit log" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
-        <a className="btn" href={auditExportHref(state)}>
+        <a className="btn" href={auditExportHref(state)} onClick={() => track.exportDownloaded("audit_log")}>
           <DownloadIcon />
           Export CSV
         </a>

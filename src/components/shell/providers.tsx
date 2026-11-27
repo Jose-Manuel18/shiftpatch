@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { BannerProvider } from "@/components/ui/banner";
 import type { ThemeChoice } from "@/lib/theme";
+import { Analytics } from "./analytics";
 import { SessionProvider } from "./session";
 import { ThemeProvider } from "./theme-control";
 
@@ -11,7 +12,10 @@ export function Providers({ theme, children }: { theme: ThemeChoice; children: R
   return (
     <ThemeProvider initial={theme}>
       <BannerProvider>
-        <SessionProvider>{children}</SessionProvider>
+        <SessionProvider>
+          <Analytics />
+          {children}
+        </SessionProvider>
       </BannerProvider>
     </ThemeProvider>
   );

@@ -45,9 +45,16 @@ sign-in does not work.
   (OWASP Top 10 and more) and `secrets` (gitleaks over the git history), all green. `pnpm security`
   runs the same locally. Actions are pinned to commits.
   Depends on: nothing.
-- [ ] **I4. PostHog (stretch).** Privacy-safe setup only: no session replay, no names, emails or
+- [x] **I4. PostHog (stretch).** Privacy-safe setup only: no session replay, no names, emails or
   document data in events.
   Depends on: F7.
+  Done 2026-11-27: `posthog-js` starts once in the app shell, only when `NEXT_PUBLIC_POSTHOG_KEY` is set (no key: nothing is
+  loaded or sent, locally, in tests, in e2e and on other previews). Events go through our own `/ingest` route, a small proxy with
+  fixed PostHog hosts and a short list of paths that forwards no cookie or token (a plain rewrite would have sent the session
+  cookie to PostHog). No recording, autocapture, heatmaps, identify or person profiles, no stored visitor id, Do Not Track
+  respected. Page views are sent by hand with the path only (`/shifts/:id`). Eleven typed events (`src/lib/client/analytics.ts`),
+  sent after the action succeeded, plus `claim_refused` with its status; a `before_send` allowlist drops anything else. The only
+  person-ish property is the viewer's role. Sign-out resets PostHog. `/spec-check`: both items NOT IN SPEC. README "Analytics" lists it all.
 - [ ] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
   Depends on: F7. Also I4, if PostHog is built.
 - [x] **I6. Production build in CI.** Done 2026-11-26: a `build` job runs `pnpm build` on every pull

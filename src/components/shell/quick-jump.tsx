@@ -9,6 +9,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { track } from "@/lib/client/analytics";
 import { api, ApiError } from "@/lib/client/api";
 import { parsePeople } from "@/lib/client/directory";
 import {
@@ -80,6 +81,11 @@ export function QuickJumpProvider({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // Counts each time the dialog opens, whichever way (the button, Cmd+K or Ctrl+K). Nothing typed in it is ever sent.
+  useEffect(() => {
+    if (isOpen) track.quickJumpOpened();
+  }, [isOpen]);
 
   const value = useMemo(() => ({ open, setSections }), [open, setSections]);
   return (
