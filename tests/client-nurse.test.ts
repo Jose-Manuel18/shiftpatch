@@ -8,7 +8,7 @@ import {
   standingOf,
   uploadKey,
 } from "@/lib/client/nurse";
-import { formatHours, formatInstant, formatLength, shiftSpan, weekday } from "@/lib/client/shift-time";
+import { formatInstant, formatShiftLength, formatTimesheetHours, shiftSpan, weekday } from "@/lib/client/shift-time";
 
 const file = { name: "license.pdf", size: 1000, lastModified: 1 };
 
@@ -31,14 +31,24 @@ describe("how a shift line is printed", () => {
     expect(shiftSpan("07:00", "19:00").minutes).toBe(720);
     expect(shiftSpan("19:00", "07:00").minutes).toBe(720);
     expect(shiftSpan("08:00", "08:00").minutes).toBe(1440);
-    expect(formatLength(shiftSpan("07:00", "19:00").minutes)).toBe("12 h");
-    expect(formatLength(shiftSpan("08:00", "08:00").minutes)).toBe("24 h");
-    expect(formatLength(shiftSpan("07:00", "14:30").minutes)).toBe("7 h 30 min");
+    expect(formatShiftLength(shiftSpan("07:00", "19:00").minutes)).toBe("12 h");
+    expect(formatShiftLength(shiftSpan("08:00", "08:00").minutes)).toBe("24 h");
+    expect(formatShiftLength(shiftSpan("07:00", "14:30").minutes)).toBe("7 h 30 min");
   });
 
-  it("prints hours with two decimals, as the timesheet does", () => {
-    expect(formatHours(12)).toBe("12.00");
-    expect(formatHours(7.5)).toBe("7.50");
+  it("prints a timesheet's hours as the decimal number the API and the CSV carry", () => {
+    expect(formatTimesheetHours(12)).toBe("12 h");
+    expect(formatTimesheetHours(7.5)).toBe("7.5 h");
+    expect(formatTimesheetHours(24)).toBe("24 h");
+    // More decimals than two are cut: 10 minutes is 0.1666... hours.
+    expect(formatTimesheetHours(3.3333333333)).toBe("3.33 h");
+    expect(formatTimesheetHours(0.1666666667)).toBe("0.17 h");
+  });
+
+  it("prints a shift's length beside its times in hours and minutes, which is not the timesheet's decimal", () => {
+    expect(formatShiftLength(450)).toBe("7 h 30 min");
+    expect(formatTimesheetHours(7.5)).not.toBe(formatShiftLength(450));
+    expect(formatShiftLength(720)).toBe(formatTimesheetHours(12));
   });
 
   it("prints an instant in the viewer's clock, and an unreadable one as it came", () => {

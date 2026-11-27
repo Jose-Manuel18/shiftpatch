@@ -14,7 +14,7 @@ import type { BulkOutcome } from "@/lib/client/bulk-cancel";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
 import { fetchList } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
-import { formatLength, shiftSpan, weekday } from "@/lib/client/shift-time";
+import { formatShiftLength, shiftSpan, weekday } from "@/lib/client/shift-time";
 import type { Shift, ShiftCounts } from "@/lib/client/types";
 import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
@@ -217,7 +217,7 @@ export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope
                         +1
                       </span>
                     )}
-                    <span className="dur">{formatLength(minutes)}</span>
+                    <span className="dur">{formatShiftLength(minutes)}</span>
                   </td>
                   <td className="strong">{shift.role}</td>
                   {showAgency && (

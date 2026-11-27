@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { recordHref } from "@/lib/client/links";
-import { formatLength, shiftSpan, weekday } from "@/lib/client/shift-time";
+import { formatShiftLength, shiftSpan, weekday } from "@/lib/client/shift-time";
 
 /**
  * The "when" half of a shift line (DESIGN.md "The shift list"): weekday and date, then the times and the length. A shift
@@ -21,7 +21,7 @@ export function ShiftWhen({ date, startTime, endTime }: { date: string; startTim
             +1
           </span>
         )}
-        <span className="dur">{formatLength(minutes)}</span>
+        <span className="dur">{formatShiftLength(minutes)}</span>
       </span>
     </div>
   );

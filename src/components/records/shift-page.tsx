@@ -11,7 +11,7 @@ import { badgeWords } from "@/lib/client/admin";
 import { fetchList } from "@/lib/client/fetch-list";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import { auditHref, fetchShift, holderOf, shiftAction, shiftSubtitle } from "@/lib/client/records";
-import { formatLength, formatStamp, shiftSpan, weekday } from "@/lib/client/shift-time";
+import { formatShiftLength, formatStamp, shiftSpan, weekday } from "@/lib/client/shift-time";
 import type { Cancellation, Shift } from "@/lib/client/types";
 import { BarSpacer, CountText, ListBar, Pager } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
@@ -130,7 +130,7 @@ function ShiftBody({ shift }: { shift: Shift }) {
                   +1
                 </span>
               )}
-              <span className="dur">{formatLength(minutes)}</span>
+              <span className="dur">{formatShiftLength(minutes)}</span>
             </dd>
             <dt>Role</dt>
             <dd>

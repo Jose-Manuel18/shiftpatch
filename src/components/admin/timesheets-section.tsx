@@ -7,7 +7,7 @@ import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@
 import { exportHref } from "@/lib/client/export-url";
 import { fetchList } from "@/lib/client/fetch-list";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
-import { formatHours, shiftSpan } from "@/lib/client/shift-time";
+import { formatTimesheetHours, shiftSpan } from "@/lib/client/shift-time";
 import type { Timesheet } from "@/lib/client/types";
 import { BarSpacer, CountText, ListBar, Pager, SearchField } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
@@ -89,7 +89,7 @@ export function TimesheetsSection({ scope = {} }: { scope?: TimesheetsScope }) {
                     </span>
                   )}
                 </td>
-                <td className="num">{formatHours(row.hours)}</td>
+                <td className="num">{formatTimesheetHours(row.hours)}</td>
                 <td className="strong">{row.role}</td>
                 {!scope.nurseId && (
                   <td>

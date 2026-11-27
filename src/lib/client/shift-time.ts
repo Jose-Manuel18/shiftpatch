@@ -29,8 +29,8 @@ export function shiftSpan(startTime: string, endTime: string): ShiftSpan {
   return { minutes: end + 24 * 60 - start, endsNextDay: true };
 }
 
-/** "12 h", "7 h 30 min": the short length printed in a row. */
-export function formatLength(minutes: number): string {
+/** A shift's length next to its times (lists, the shift page): "12 h", "7 h 30 min". Not the timesheet's hours (`formatTimesheetHours`). */
+export function formatShiftLength(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (rest === 0) return `${hours} h`;
@@ -82,8 +82,11 @@ export const CANCEL_REASONS: readonly CancelReason[] = ["no-show", "advance"];
 /** DESIGN.md "The cancel pair", for an agency and the admin: `no-show` when the shift has started, `advance` when it has not. */
 export const defaultCancelReason = (shift: { date: string; startTime: string }, now: Date): CancelReason => (hasStarted(shift, now) ? "no-show" : "advance");
 
-/** `12.00`, as a timesheet prints hours. */
-export const formatHours = (hours: number) => hours.toFixed(2);
+/**
+ * The Hours column of a timesheet: the decimal number the API and the CSV export carry, so the screen can be compared with the
+ * file a payroll person opens. "12 h", "7.5 h", "3.33 h" (a length with more decimals is cut at two).
+ */
+export const formatTimesheetHours = (hours: number): string => `${Number(hours.toFixed(2))} h`;
 
 /** `2026-11-26 09:00` on the viewer's clock. An instant that cannot be read is printed as it came. */
 export function formatInstant(iso: string): string {

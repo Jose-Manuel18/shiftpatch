@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chunkIds, idsToAsk, parsePeople } from "@/lib/client/directory";
 import { exportHref } from "@/lib/client/export-url";
 import { emptyPostShift, fieldError, rememberPost, toPostPayload, validatePostShift } from "@/lib/client/post-shift";
-import { defaultCancelReason, describeShift, formatLength, hasStarted, isDate, isTime, shiftSpan, weekday } from "@/lib/client/shift-time";
+import { defaultCancelReason, describeShift, formatShiftLength, hasStarted, isDate, isTime, shiftSpan, weekday } from "@/lib/client/shift-time";
 
 /** A device date and time: year, month (1 to 12), day, hour, minute. */
 const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min);
@@ -19,9 +19,9 @@ describe("shift time", () => {
 
   it("keeps touching shifts and half hours exact", () => {
     expect(shiftSpan("07:00", "07:30").minutes).toBe(30);
-    expect(formatLength(720)).toBe("12 h");
-    expect(formatLength(450)).toBe("7 h 30 min");
-    expect(formatLength(30)).toBe("30 min");
+    expect(formatShiftLength(720)).toBe("12 h");
+    expect(formatShiftLength(450)).toBe("7 h 30 min");
+    expect(formatShiftLength(30)).toBe("30 min");
   });
 
   it("reads the shift back in words", () => {

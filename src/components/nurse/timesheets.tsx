@@ -5,7 +5,7 @@ import { buildUrl } from "@/lib/client/api";
 import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
-import { formatHours, shiftSpan } from "@/lib/client/shift-time";
+import { formatTimesheetHours, shiftSpan } from "@/lib/client/shift-time";
 import type { Timesheet } from "@/lib/client/types";
 import { BarSpacer, CountText, ListBar, Pager, SearchField } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
@@ -92,7 +92,7 @@ export function Timesheets() {
                       </span>
                     )}
                   </td>
-                  <td className="num">{formatHours(row.hours)}</td>
+                  <td className="num">{formatTimesheetHours(row.hours)}</td>
                   <td className="m hide-phone">
                     <ShiftId id={row.shiftId} />
                   </td>
