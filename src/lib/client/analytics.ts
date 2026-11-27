@@ -218,7 +218,7 @@ export function planAnalytics(input: {
 // ---------- The page, as a path ----------
 
 /** The role pages. Anything else that is not a record page is reported as `/other`, so a typed-in address is never sent. */
-const PLAIN_PATHS: readonly string[] = ["/", "/nurse", "/agency", "/admin"];
+const PLAIN_PATHS: readonly string[] = ["/", "/nurse", "/agency", "/admin", "/privacy"];
 const RECORD_PAGES: Readonly<Record<string, string>> = { shifts: "/shifts/:id", nurses: "/nurses/:id", agencies: "/agencies/:id" };
 
 /**
@@ -302,6 +302,9 @@ export function sanitizeEvent<T extends OutgoingEvent>(result: T | null): T | nu
   }
   const groups = groupsOf(incoming.$groups);
   if (groups) properties.$groups = groups;
+  // No location lookup. Events reach PostHog from our server (`/ingest` forwards no visitor address), so PostHog would place every
+  // visitor at the server's data centre and write that onto their person. The server's own events send the same flag (`disableGeoip`).
+  properties.$geoip_disable = true;
 
   if (isIdentify) {
     if (isVisitorId(incoming.$anon_distinct_id)) properties.$anon_distinct_id = incoming.$anon_distinct_id;
