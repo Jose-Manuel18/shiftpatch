@@ -65,7 +65,6 @@ What the code does not do, or what was not checked, so nobody has to find out:
 - **A CSV export pages by offset**, so rows written during a long export can shift between batches (see "CSV export").
 - **Vercel's preview toolbar is blocked on the QA site** by the Content-Security-Policy, on purpose (see "Security headers").
 - **PostHog's project-side settings** (IPs discarded, no recording) are set in PostHog, not in code, so the code cannot check them.
-- **`.env.example` does not list the four email settings** (see "Email notifications"); they are only in this file.
 
 ## Run it
 
@@ -471,7 +470,7 @@ controls, never to their recipients.
 
 All four settings are set in Vercel for Production and for the `qa` preview branch (read from the project's environment list on
 2026-11-27: names and scopes only, never the values), so both sites are set up to send to the demo inbox (whether a send has gone through is in the admin's email list, not here). Everywhere else (a local run, `pnpm e2e`,
-the unit tests, other previews) none is set and nothing is sent. `.env.example` does not list these four.
+the unit tests, other previews) none is set and nothing is sent. `.env.example` lists all four, empty.
 
 Mailjet is used only when the first three are all set; otherwise the log-only transport is chosen. Without `EMAIL_DEMO_INBOX` it
 sends only to real, non-reserved addresses. A demo inbox that is not an address, or is a reserved one, turns sending off.

@@ -308,8 +308,8 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   built and what is not (the wish list), known gaps, the six CI jobs, a table of pages and `/ingest`, the Windows PC note (`corepack
   pnpm`), and which Vercel environments hold the email and analytics settings. `PENDING.md` now says no question is open and that only
   the X4 reset remains. `ESCALATION.md`: a dated status line on each escalation, and the sample addresses are `example.com` and `.example`.
-  Here: D3 got a dated note, and the "pull request open" notes on B8, F1, F3 and F5 now say merged. Code problems found are in the pull
-  request, not fixed here.
+  Here: D3 got a dated note, and the "pull request open" notes on B8, F1, F3 and F5 now say merged. Two code problems it found were
+  fixed in #46: a cancel that lost a race answered 409 with no audit row (rule 33), and `.env.example` lacked the four email settings.
 - [ ] **X4. Final live check.** With the production database address in `DATABASE_URL` (Neon
   branch `main`; `vercel env pull` no longer gives it): `pnpm db:seed --production`,
   `pnpm smoke <url> --production`, `pnpm db:seed --production` again, then do not touch the live
