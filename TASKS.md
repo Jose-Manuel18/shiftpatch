@@ -312,11 +312,17 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   refused to build, it is built and sending, and what remains is a launch step (README, "What's needed to go live").
   Here: D3 got a dated note, and the "pull request open" notes on B8, F1, F3 and F5 now say merged. Two code problems it found were
   fixed in #46: a cancel that lost a race answered 409 with no audit row (rule 33), and `.env.example` lacked the four email settings.
-- [ ] **X4. Final live check.** With the production database address in `DATABASE_URL` (Neon
+- [x] **X4. Final live check.** With the production database address in `DATABASE_URL` (Neon
   branch `main`; `vercel env pull` no longer gives it): `pnpm db:seed --production`,
   `pnpm smoke <url> --production`, `pnpm db:seed --production` again, then do not touch the live
   app (`PENDING.md` item 1).
   Depends on: X3, and everything merged into `main`.
+  Done 2026-11-27 (owner's OK the same day), after the release (#47, `qa` into `main`) deployed: the production build ran its
+  migrations (0007 to 0009, "db migrate: done"), and the live site answered 200 with the CSP on `/` and `/privacy`, 401 with the API
+  policy on `/api/shifts` and `/api/emails`, and a good admin login. Then `pnpm db:seed --production`, `pnpm smoke
+  https://shiftpatch-vert.vercel.app --production` (25 checks passed), and `pnpm db:seed --production` again. Checked read-only in
+  the database afterwards: 5 users, 3 shifts (shift-1 open, shift-2 filled by nurse-1, shift-3 open), 2 credentials, and an empty
+  audit log, email log and cancellations list. Nothing has touched the live app since.
 - [ ] **X5. Transcripts.** Run `pnpm transcripts` one last time, read its `INDEX.md`, and search the
   folder for any private word before sending it. Tell the recruiter that private details are
   redacted and marked.
