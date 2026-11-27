@@ -267,6 +267,13 @@ highlighter marks, and Linear's lists (row density, keyboard reach, no ornament)
   the quick jump and the theme choice, then the name and "Sign out"), and wide tables scroll sideways
   inside their own box. Two smaller steps only tidy what is already there: under 420 px the "From" and
   "To" dates each take a row, and under 360 px the "Filters" button is its icon alone.
+- **A shift list restacks where its line stops fitting.** One line per shift needs 1024 px on the
+  nurse's lists and 1240 px on the agency's (it also carries the status, the nurse and the cancel
+  pair). Under that the rows restack as on a phone and the sort is the select in the bar, while the
+  bar itself stays the desk's bar. Before, these two pages scrolled sideways on a tablet and in a
+  narrow window.
+- **Touch, at any width.** On a touch screen (`pointer: coarse`) every target is 44 px, so a tablet
+  gets the desk's layout with a finger's targets.
 - **Stacking order:** section bar 20, section links 25, banner 30, quick jump 40.
 
 ### Motion
@@ -1064,7 +1071,7 @@ half of F7 and is not in this list.
 - **Screens:** sign in, nurse, agency, admin, a shift, a nurse and an agency record, the quick jump,
   the banner (success and refusal), the theme choice, the post form, an open "Filters", a custom date
   range, the selection bar.
-- **Widths:** 320, 375 and 414 px (phone), 768 px (tablet) and 1280 px (desk). No page scrolls
+- **Widths:** 320, 375 and 414 px (phone), 768 and 1024 px (tablet) and 1280 px (desk). No page scrolls
   sideways at any of them. Tables scroll inside their own box.
 - **Touch targets:** every control measured at the three phone widths: none under 44 by 44 px.
 - **The pinned stack on a 375 px phone**, banner showing: 239 px before (banner 44, section links 52,
@@ -1075,7 +1082,9 @@ half of F7 and is not in this list.
   tint 6.6:1 and 8.0:1; control edges 3.5:1 or better against paper and `surface` in both themes.
 - **Automated scan:** axe-core 4.10 (WCAG 2.0, 2.1 and 2.2, A and AA, plus best practices) on every
   screen above, in both themes: no violations left. It found one: a heading inside the quick jump's
-  listbox, now a plain group name.
+  listbox, now a plain group name. The browser tests found two more: on a phone the quick-jump
+  button had lost its name with its words (it now carries the name itself), and the nurse and agency
+  shift lists scrolled the page sideways from 720 to about 1200 px.
 - **Reduced motion:** every transition and animation is off, the busy ring is still, a changed row
   holds its marker for 1.2 s and switches off.
 - **Known limits.** At 320 px the top bar is three lines, not two (it scrolls away, so it costs no

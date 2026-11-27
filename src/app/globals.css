@@ -1653,6 +1653,148 @@
 }
 
 /*
+ * A shift list is one line per shift only where the line fits. The nurse's lists need 1024 px and the agency's, with its
+ * status, nurse and cancel pair, needs 1240 px. Under that the list restacks the way it does on a phone, so a tablet or a
+ * narrow window never scrolls sideways. The bar stays the desk's bar.
+ */
+@media (min-width: 720px) and (max-width: 1023px) {
+  .shifts-head {
+    display: none;
+  }
+  .shifts > li {
+    grid-template-columns: 1fr auto;
+    row-gap: 0.125rem;
+    padding: 0.75rem;
+    align-items: start;
+  }
+  .shifts .when {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.75rem;
+    grid-column: 1;
+  }
+  .shifts .what {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.75rem;
+    grid-column: 1;
+    color: var(--ink-muted);
+  }
+  .shifts .what .role {
+    color: var(--ink);
+  }
+  .shifts .act {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .shifts.act-below .act {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    justify-content: flex-start;
+    margin-top: 0.5rem;
+  }
+  .shifts .agency,
+  .shifts .nurse {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .shifts.has-pick > li {
+    grid-template-columns: auto 1fr auto;
+  }
+  .shifts.has-pick .pick {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+    min-width: 2rem;
+  }
+  .shifts.has-pick .when,
+  .shifts.has-pick .what {
+    grid-column: 2;
+  }
+  .shifts.has-pick .act {
+    grid-column: 3;
+  }
+  .shifts.has-pick.act-below .act {
+    grid-column: 2 / -1;
+  }
+  /* The column headings are gone, so the sort is the select in the bar, as on a phone. */
+  .section:has(.shifts) .toolbar .only-phone {
+    display: revert;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1239px) {
+  .shifts-head.cols-agency-shifts {
+    display: none;
+  }
+  .shifts.cols-agency-shifts > li {
+    grid-template-columns: 1fr auto;
+    row-gap: 0.125rem;
+    padding: 0.75rem;
+    align-items: start;
+  }
+  .shifts.cols-agency-shifts .when {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.75rem;
+    grid-column: 1;
+  }
+  .shifts.cols-agency-shifts .what {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.75rem;
+    grid-column: 1;
+    color: var(--ink-muted);
+  }
+  .shifts.cols-agency-shifts .what .role {
+    color: var(--ink);
+  }
+  .shifts.cols-agency-shifts .act {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .shifts.cols-agency-shifts.act-below .act {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    justify-content: flex-start;
+    margin-top: 0.5rem;
+  }
+  .shifts.cols-agency-shifts .agency,
+  .shifts.cols-agency-shifts .nurse {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .shifts.cols-agency-shifts.has-pick > li {
+    grid-template-columns: auto 1fr auto;
+  }
+  .shifts.cols-agency-shifts.has-pick .pick {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+    min-width: 2rem;
+  }
+  .shifts.cols-agency-shifts.has-pick .when,
+  .shifts.cols-agency-shifts.has-pick .what {
+    grid-column: 2;
+  }
+  .shifts.cols-agency-shifts.has-pick .act {
+    grid-column: 3;
+  }
+  .shifts.cols-agency-shifts.has-pick.act-below .act {
+    grid-column: 2 / -1;
+  }
+  /* The column headings are gone, so the sort is the select in the bar, as on a phone. */
+  .section:has(.shifts.cols-agency-shifts) .toolbar .only-phone {
+    display: revert;
+  }
+}
+
+/*
  * A tablet keeps the desk's layout, but a finger is still a finger: on a touch screen of any width every target is 44 px.
  * (Under 720 px the phone rules above already do this, whatever the pointer.)
  */

@@ -46,15 +46,18 @@ export function ListBar({ children, label, filters }: { children: ReactNode; lab
       }}
     >
       {collapsible && (
-        <button ref={toggle} type="button" className="btn bar-toggle" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+        <button
+          ref={toggle}
+          type="button"
+          className="btn bar-toggle"
+          aria-expanded={open}
+          // "Filters 2" is read as "Filters, 2 on". The name still starts with the word on the button.
+          aria-label={filters > 0 ? `Filters, ${filters} on` : undefined}
+          onClick={() => setOpen((current) => !current)}
+        >
           <FilterIcon />
           <span className="bar-toggle-word">Filters</span>
-          {filters > 0 && (
-            <span className="n">
-              {filters}
-              <span className="sr-only"> on</span>
-            </span>
-          )}
+          {filters > 0 && <span className="n">{filters}</span>}
         </button>
       )}
       {children}

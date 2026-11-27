@@ -117,10 +117,10 @@ export function QuickJumpButton() {
   const { open } = useQuickJump();
   const shortcut = useShortcutLabel();
   return (
-    <button className="jump" type="button" onClick={open} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+    <button className="jump" type="button" onClick={open} aria-label={`Search or jump to, shortcut ${shortcut}`} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
       <SearchIcon />
+      {/* On a phone the words are not drawn, so the name is on the button itself. */}
       <span className="jump-label">Search or jump to</span>
-      <span className="sr-only">, shortcut {shortcut}</span>
       <kbd aria-hidden="true">{shortcut}</kbd>
     </button>
   );

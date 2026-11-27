@@ -53,8 +53,9 @@ for (const width of [320, 375, 414]) {
   });
 }
 
-test("at a tablet width (768 px) no page scrolls sideways", async ({ page }) => {
-  await page.setViewportSize({ width: 768, height: 1024 });
+// A tablet upright and on its side. Between the two a shift list restacks instead of scrolling the page.
+for (const width of [768, 1024]) test(`at a tablet width (${width} px) no page scrolls sideways`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1024 });
   await page.goto("/");
   expect(await fitsWindow(page), "sign in").toBe(true);
   for (const { person, ready, records } of ROLE_PAGES) {
@@ -95,8 +96,8 @@ test.describe("the bar on a phone", () => {
 
     // A custom range is what made the bar 300 px tall. Set one, close the filters: the bar is compact again and names the dates.
     await dates.selectOption("custom");
-    await bar.getByLabel("From").fill("2026-10-01");
-    await bar.getByLabel("To").fill("2026-10-31");
+    await bar.getByLabel("From", { exact: true }).fill("2026-10-01");
+    await bar.getByLabel("To", { exact: true }).fill("2026-10-31");
     await expect(page).toHaveURL(/open\.from=2026-10-01/);
     await filters.click();
     await expect(dates).toBeHidden();

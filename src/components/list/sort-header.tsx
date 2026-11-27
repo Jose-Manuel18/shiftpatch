@@ -14,9 +14,8 @@ export function SortHeader({ field, label, current, onSort, numeric, as: Tag = "
   const direction = sortDirection(current, field);
   return (
     <Tag className={numeric ? "num" : undefined} data-sort={direction} {...(Tag === "th" ? { scope: "col", "aria-sort": direction } : {})}>
-      <button className="sort" type="button" onClick={() => onSort(nextSort(current, field))}>
+      <button className="sort" type="button" aria-label={Tag === "span" && direction ? `${label}, ${SORT_WORDS[direction]}` : undefined} onClick={() => onSort(nextSort(current, field))}>
         {label}
-        {Tag === "span" && direction && <span className="sr-only">, {SORT_WORDS[direction]}</span>}
         <SortIcon />
       </button>
     </Tag>
