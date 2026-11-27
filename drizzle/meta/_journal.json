@@ -50,6 +50,13 @@
       "when": 1795735936458,
       "tag": "0006_scoped_search_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795751289436,
+      "tag": "0007_directory_indexes",
+      "breakpoints": true
     }
   ]
 }
