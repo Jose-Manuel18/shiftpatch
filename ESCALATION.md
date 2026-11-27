@@ -1,15 +1,11 @@
-# Escalations
-
-Two escalations, newest last. Each says what we can't build as asked, why, and to whom. No reply comes
-during the trial, so nothing waits for one.
-
-1. One-click export of license documents and TB test results (2026-11-26).
-2. Email notifications: no sending service was provided (2026-11-27).
-
-# Escalation 1: one-click export of license documents and TB test results
+# Escalation: one-click export of license documents and TB test results
 
 Raised on 2026-11-26, to the founder. Status: escalated. This delivery ships without the export and
 does not wait for an answer.
+
+Status, 2026-11-27 (final read): unchanged. No answer came and the export is still not built. The only exports that shipped are
+the audit-log and timesheets CSV files (`README.md`, "CSV export"), which hold no license documents and no TB results. The groundwork
+described under "Recommended solution" is as built.
 
 ## Problem
 
@@ -42,8 +38,10 @@ it. It also treats two very different kinds of data as one:
 "One click, everything" removes the three protections this data needs: a limit on whose records
 come out, a reason for taking them out, and a record that it happened.
 
-I have not taken legal advice. Whether a specific law applies to these records is a question for
-someone qualified. The risk above does not depend on the answer.
+Rules that likely apply, for counsel to confirm: HIPAA, since the customers are hospitals; the rule
+that an employer keeps an employee's medical records confidential and apart from other files (the
+ADA); and Florida's own privacy and data-breach law. I have not taken legal advice, and which of these
+binds which party is a question for someone qualified. The risk above does not depend on the answer.
 
 ## Alternative solutions considered
 
@@ -75,57 +73,3 @@ What this version already has, as the groundwork:
   nurses upload real documents. The decision should be made before that day.
 - **Cost of waiting:** small now. If option A shipped and had to be undone after launch, the
   exported files could not be recalled.
-
-# Escalation 2: email notifications have no sending service
-
-Raised on 2026-11-27, to the founder. Status: escalated. This delivery builds every notification, keeps
-each one in a log the admin can read, and has a "demo inbox" mode that really sends them, but only to one
-address the owner controls. Real recipients get nothing until the company gives us its own service and
-domain. It does not wait for an answer.
-
-## Problem
-
-The wish list asks for "Email notifications". Sending real email needs two things the trial packet does
-not give us:
-
-1. **A sending service** (for example Resend, Postmark or Amazon SES) with an account in the
-   company's name.
-2. **A sending domain the company owns**, with its DNS records set, so the mail is trusted and does not
-   land in spam. Services refuse to send to other people without one.
-
-Also, every sample user in the spec has an `example.com` address. Those addresses are reserved and can
-never receive mail, so even with a service, the sample data would get nothing.
-
-## Root cause
-
-The spec defines no email at all (checked with `/spec-check`: NOT IN SPEC), and the packet names no
-service, account or domain to send from. Email is not something we can borrow: whatever we send from is
-the company's name in a nurse's inbox.
-
-## Alternative solutions considered
-
-| Option | What it is | Why not, or why |
-|---|---|---|
-| A. Buy a domain and open a service account ourselves | A new domain on a personal card, verified on a service | It would send in the company's name from an account the company does not own, and we would hold its keys after the trial |
-| B. A service's test mode | Sends only to the account owner's own inbox | Not a notification: no nurse or agency ever gets it |
-| C. A personal mailbox (SMTP) | Send from someone's own address | Mail from a private person, not the company. Easily marked as spam. Puts a personal account in the product |
-| D. Build everything up to sending, and log it | Each notification is written to a log the admin can read: who it is for, subject, text, and "held: no sending service" or "held: reserved address". Sending sits behind one small interface | Proves the notifications work end to end. Ready to switch on with a service key and a domain, with no change to the screens or routes |
-| E. D plus a demo inbox on a free Mailjet account | The owner's own free Mailjet account, with one verified sender address. Every email is sent to one inbox the owner controls, marked `[demo]`, with a first line naming who it was meant for. At most 50 a day, and only after the action has answered | Proves real sending end to end (the request, the provider's answer, the `sent` or `failed` result in the log) without writing to anyone else. It still is not a notification to a nurse. Mail sent from a personal address through a service can land in spam |
-
-## Recommended solution
-
-Option D plus a demo inbox (E) now: the log is always written, and with the demo inbox settings on, the same
-emails are also sent, through the one sending interface, to one address the owner controls. That proves real
-sending end to end, but only to that address. Real recipients still need the company's own sending service
-and a domain it owns: when the founder gives us both, verify the domain on the service, set the "from"
-address on it, and remove the demo inbox setting (`README.md`, "Email notifications"). Sample users keep
-`example.com` addresses, which are never sent to directly.
-
-## Impact / urgency
-
-- **On this delivery:** small. Every notification is built and visible in the admin's log; none reaches a
-  nurse or an agency, only the demo inbox. The in-app banner and the live lists already tell each person what happened.
-- **Urgency:** low while the app holds sample data. It becomes high on the first day with real nurses,
-  who would otherwise not hear about a cancelled shift until they open the app.
-- **Cost of waiting:** small. Going live is the company's service account, a verified domain, the "from"
-  address on it, and removing the demo inbox setting. No route or screen changes.

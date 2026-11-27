@@ -10,7 +10,7 @@ Rules for this file (`AGENTS.md`, section E):
   tick it here.
 - New work that comes up is added here first, with its own **Depends on** line.
 
-Questions waiting on the recruiter live in `PENDING.md`.
+Questions we sent the recruiter, and what we decided, live in `PENDING.md` (none is open).
 
 Do I1 and I2 first. Until they are done, the QA site shares the production database and its
 sign-in does not work.
@@ -26,6 +26,9 @@ sign-in does not work.
   Depends on: nothing.
 - [x] **D3. Final scope.** Decided 2026-11-26. Firm: everything on the wish list except email,
   PostHog and the export. Stretch: PostHog and email. Out on purpose: the export as asked.
+  Note 2026-11-27 (X3, a fact, not a change of the decision): both stretch items shipped. PostHog is I4 and I7. Email is B8: logged for
+  the admin and sent through Mailjet to a demo inbox; real recipients need the company's own sending account and domain (README,
+  "What's needed to go live"). The export was not built (`ESCALATION.md`).
 - [x] **D4. Private details in the transcripts.** Decided 2026-11-26: private details unrelated to
   this project are replaced with visible `[REDACTED: ...]` markers. Nothing else is edited.
 
@@ -146,9 +149,9 @@ sign-in does not work.
 - [x] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
   the seed addresses (`example.com`, `.example`).
   Depends on: F7.
-  Done 2026-11-27 (pull request open; the owner merges): every notification is built and written to a log the admin
-  reads, and sent only to a demo inbox. There is no sending service of the company's own (`ESCALATION.md`, "Escalation
-  2"; owner decisions 2026-11-27). A claim writes an email to the nurse and one to the agency; a cancel to the nurse and
+  Done 2026-11-27 (pull request #40, merged): every notification is built and written to a log the admin
+  reads, and sent only to a demo inbox. Real recipients need the company's own sending account and domain (README, "What's needed to go live";
+  owner decisions 2026-11-27: first escalated, then withdrawn the same day once Mailjet was sending). A claim writes an email to the nurse and one to the agency; a cancel to the nurse and
   the agency, except whoever cancelled, with the reason; a credential review to the nurse. Written only after the action
   succeeded, in its transaction, inside a savepoint, so a notification never fails the action or changes its answer.
   Table `email_log` (migration 0008). Without settings nothing is sent: `held` with `no-sending-service`, or
@@ -196,7 +199,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   decisions"): a theme choice (System, Light, Dark), the date window, who sees which name, a credential
   form that also uploads by itself, and `advance` as the nurse's preset cancel reason.
   Depends on: nothing.
-- [x] **F1. App shell and sign-in.** Built 2026-11-27 (pull request open; the owner merges). The login form at `/` (`login-email-input`,
+- [x] **F1. App shell and sign-in.** Built 2026-11-27 (pull request #26, merged). The login form at `/` (`login-email-input`,
   `login-password-input`, `login-submit-button`), cookie sign-in (`X-Auth-Mode: cookie`), staying
   signed in after a reload (`GET /api/me`), logout, sending each role to its page, the
   `notification-banner` (stays until the next action, shows the server's exact message), one shared API
@@ -213,7 +216,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   (`timesheet-table`). The credential form also uploads by itself once both inputs are set, and the
   cancel reason is preset to `advance`. Shape: `docs/DESIGN.md` section 7, "Nurse".
   Depends on: F1.
-- [x] **F3. Agency page.** Built 2026-11-27 (pull request open; the owner merges). Post a shift
+- [x] **F3. Agency page.** Built 2026-11-27 (pull request #28, merged). Post a shift
   (`agency-post-shift-button` opens the form in place, `agency-post-shift-submit-button`), its own shifts
   (`shift-list-item`) with counts per status and "N reopened by a cancel", the cancel pair
   (`shift-cancel-button`, reason preset to `no-show` once the shift has started and `advance` before), its
@@ -235,7 +238,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   (admin); nurse names in place of ids; selecting filled shifts to cancel several with one reason. No
   bulk approve of credentials: each one means somebody read the document.
   Shape: `docs/DESIGN.md` section 7, "Record pages".
-  Built 2026-11-27 (pull request open; the owner merges): the quick jump (Cmd+K or Ctrl+K, and a button in the top
+  Built 2026-11-27 (pull request #33, merged): the quick jump (Cmd+K or Ctrl+K, and a button in the top
   bar; shifts for every role, people for the admin, the sections of the page, all searched by the server); the
   three record pages; shift, nurse and agency ids linked where the viewer may open them; bulk cancel on the agency
   and admin shift lists (one `POST /api/shifts/:id/cancel` per shift, four at a time, one banner with each refusal's
@@ -292,8 +295,23 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
 - [ ] **X2. Loom video.** Five minutes for the founder, no jargon: what was built, what was not, and
   why.
   Depends on: F7, and every stretch task that will ship.
-- [ ] **X3. Last read of `README.md`, `PENDING.md` and `ESCALATION.md`** so they match what shipped.
+- [x] **X3. Last read of `README.md`, `PENDING.md` and `ESCALATION.md`** so they match what shipped.
   Depends on: every Backend, Infrastructure and Frontend task that will ship.
+  Done 2026-11-27: every route, parameter, status code, header, env var, command, path and number in `README.md` was checked against the
+  code on `qa`; the volume test was run again at the standard size and at ten times, `pnpm e2e` ran on the Windows PC (64 passed), and
+  the Vercel environment list was read for names and scopes. Corrected in `README.md`: the volume numbers (new run, now with the 20,000
+  emails and the 3.3 GB measured at ten times) and the claim that both volume runs pass (at ten times one test fails by 19 rows, now
+  stated); the F7 section (it predates B8 and I7, and its check does not call `/api/emails` or `/api/me/analytics`); the `/privacy` page
+  path in the page-view list; which file holds `planAnalytics`, `POSTHOG_CONFIG` and the browser's event list; `/ingest` caching (a script
+  file is cached); the `reserved-address` row (with a demo inbox a reserved address is sent to the inbox); the timesheet route's admin
+  filters; the status codes (405, 404 `Not found`, a 409 for an already reviewed credential). Added to `README.md`: where it runs, what is
+  built and what is not (the wish list), known gaps, the six CI jobs, a table of pages and `/ingest`, the Windows PC note (`corepack
+  pnpm`), and which Vercel environments hold the email and analytics settings. `PENDING.md` now says no question is open and that only
+  the X4 reset remains. `ESCALATION.md`: a dated status line, and the line naming the rules that likely apply (HIPAA, the ADA's rule on employee medical
+  records, Florida law; for counsel to confirm). The email escalation was removed by the owner the same day: email is not something we
+  refused to build, it is built and sending, and what remains is a launch step (README, "What's needed to go live").
+  Here: D3 got a dated note, and the "pull request open" notes on B8, F1, F3 and F5 now say merged. Two code problems it found were
+  fixed in #46: a cancel that lost a race answered 409 with no audit row (rule 33), and `.env.example` lacked the four email settings.
 - [ ] **X4. Final live check.** With the production database address in `DATABASE_URL` (Neon
   branch `main`; `vercel env pull` no longer gives it): `pnpm db:seed --production`,
   `pnpm smoke <url> --production`, `pnpm db:seed --production` again, then do not touch the live
