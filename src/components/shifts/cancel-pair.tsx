@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/client/api";
+import { track } from "@/lib/client/analytics";
 import { CANCEL_REASONS, defaultCancelReason } from "@/lib/client/shift-time";
 import type { CancelReason } from "@/lib/client/types";
 import { useAction } from "@/components/ui/banner";
@@ -30,7 +31,11 @@ export function CancelPair({ shiftId, date, startTime, now, preset, onDone }: Pr
   const reason = chosen ?? preset ?? (now ? defaultCancelReason({ date, startTime }, now) : "advance");
 
   async function cancel() {
-    const result = await run(() => api.post(`/api/shifts/${shiftId}/cancel`, { reason }), "Shift cancelled");
+    const result = await run(async () => {
+      const done = await api.post(`/api/shifts/${shiftId}/cancel`, { reason });
+      track.shiftCancelled(reason);
+      return done;
+    }, "Shift cancelled");
     onDone(shiftId, result !== undefined);
   }
 

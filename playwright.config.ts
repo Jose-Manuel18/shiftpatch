@@ -43,6 +43,8 @@ export default defineConfig({
         DATABASE_URL_UNPOOLED: dbUrl,
         JWT_SECRET: "e2e-secret-e2e-secret-e2e-secret-1234",
         NEXT_TELEMETRY_DISABLED: "1",
+        // No analytics key, so the suite never loads PostHog or sends anything, even if `.env.local` has a key (it must not).
+        NEXT_PUBLIC_POSTHOG_KEY: "",
       },
     },
   ],

@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, type FormEvent } from "react";
+import { track } from "@/lib/client/analytics";
 import { api, ApiError } from "@/lib/client/api";
 import { homeFor, parseUser } from "@/lib/client/session";
 import { Banner, useAction } from "@/components/ui/banner";
@@ -43,6 +44,7 @@ export function LoginForm() {
       }
       return;
     }
+    track.signedIn(user.role);
     session.signedIn(user);
     // No banner: the page is the confirmation, and a leftover line must never be read as the result of a claim.
     router.push(homeFor(user.role));
