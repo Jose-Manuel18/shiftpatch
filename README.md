@@ -61,7 +61,7 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | Path | What |
 |---|---|
 | `src/app/api/` | One folder per route |
-| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`); `directory` holds who may see whom |
+| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), the date window (`date-window`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`); `directory` holds who may see whom |
 | `src/app/(app)/` | The signed-in pages (`/nurse`, `/agency`, `/admin`). `/` (sign-in) is outside it on purpose |
 | `src/components/` | `ui/` (button, field, tag, banner), `shell/` (session, top bar, theme choice, sign-in form, names from the directory), `list/` (the pinned bar, search, paging, list states, the date window, URL and refresh hooks every list shares), `shifts/` (the shift line's cells and the cancel pair), `agency/` (the agency page's sections and the post form) |
 | `src/lib/client/` | Browser-side logic with no React in it: the API client, session and role routing, list state in the URL, list loading rules. `src/lib/theme.ts` is the theme choice |
@@ -127,6 +127,20 @@ table (2,000 rows take 1.1 ms, against 0.77 ms through the GIN index). So the ru
 `rows read <= max(4 x matches + 10 x (offset + limit) + 1,000, min(scopeRows, 2,500))`, with `scopeRows` counted
 with a plain `count(*)`. Above 2,500 rows in the scope Postgres chooses the GIN index by itself.
 
+A date window (B15, `from` and `to`) is a plain range on `shifts.date`, served by the date indexes, so it needed no new
+migration. The volume test has about 60 window requests on both shift lists, timesheets, the counts and the timesheet
+export: a day, a week, a month, one side only and an empty window, alone and with `status`, `claimedBy`, `nurseId`,
+`agencyId`, `q`, every `sort` value and deep pages, as each role. A window may read the rows it matches (the count
+behind `X-Total-Count` touches them anyway), so its budget is `10 x (offset + limit) + 1,000 + 4 x matches`; a window that
+matches little gets the plain budget. At ten times the volume that caught a real problem: for the default order Postgres
+walked the `length(id), id` index and threw away every row outside the window, so a window with no shifts in it read all
+10,002 shifts of agency-a. `listShifts` now counts a window first and, when it holds 1,000 shifts or fewer, sorts it from
+its date index (`length(id) + 0` stops the order index from matching), so such a page reads only the shifts in the window.
+A bigger window is left to Postgres, which walks the id index when the window holds a big share of the table.
+Both runs pass: at the standard volume and at ten times (120,003 shifts), where a window page is a median of 16 ms
+and the slowest without `q` is 317 ms (a week of timesheets sorted by `hours`, which cannot use an index and reads the
+20,000 timesheets of that week).
+
 `vacuum analyze` runs after the load, as autovacuum does in production. Without the `vacuum`, the rows the bulk
 inserts leave waiting in each trigram index make Postgres price every search at a full Seq Scan.
 
@@ -140,11 +154,11 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | Route | Who | What |
 |---|---|---|
 | `POST /api/auth/login` | anyone | Returns `{ token, user }` |
-| `GET /api/shifts` | any role | Every shift, as `{ shifts }` |
+| `GET /api/shifts` | any role | Every shift, as `{ shifts }`. Optional `from` and `to` (see "Date window") |
 | `POST /api/shifts` | agency | Posts an open shift for the agency in the token |
 | `POST /api/shifts/:id/claim` | nurse | Claims an open shift |
 | `POST /api/shifts/:id/cancel` | holder nurse, owning agency, admin | Reopens a claimed shift. Body `{ reason: "no-show" \| "advance" }` |
-| `GET /api/agencies/:agencyId/shifts` | that agency, admin | That agency's shifts, as `{ agencyId, shifts }` |
+| `GET /api/agencies/:agencyId/shifts` | that agency, admin | That agency's shifts, as `{ agencyId, shifts }`. Optional `from` and `to` |
 
 ### Added by us
 
@@ -158,13 +172,13 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 for an unknown id |
 | `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token |
 | `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters, `q` and `sort` as the list |
-| `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours` |
-| `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export") |
+| `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours`. Optional `from` and `to` |
+| `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export"). Same `from` and `to` |
 | `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason` |
 | `GET /api/shifts/:id` | any role | One shift in the spec's shape (the same object the lists return), so a shift page can load on its own. 404 `Shift not found`. Never cached |
 | `GET /api/directory` | any role, scoped | `{ people: [{ id, name, role }] }` (`role` is `nurse`, `agency` or `admin`), sorted by name then id, total in `X-Total-Count`. Give **either** `ids` (a comma list of up to 100, which turns the ids the shapes carry into names) **or** `q` (part of a name, any case, at most 100 characters); neither, or both, is a 400. Optional: `role`, `limit` (1 to 100; default 50 with `q`, 100 with `ids`), `offset`. Never cached. Who sees whom: the admin sees everyone; an agency sees every agency and the nurses who hold one of its shifts or held one and cancelled; a nurse sees every agency and themself. A person the caller may not see is left out, like an unknown id: no 403, no hint they exist |
-| `GET /api/shifts/counts` | any role | `{ counts: { open, filled, cancelled }, total }` across every agency |
-| `GET /api/agencies/:agencyId/shifts/counts` | that agency, admin | `{ agencyId, counts: { open, filled, cancelled }, total }` |
+| `GET /api/shifts/counts` | any role | `{ counts: { open, filled, cancelled }, total }` across every agency. Optional `from` and `to` |
+| `GET /api/agencies/:agencyId/shifts/counts` | that agency, admin | `{ agencyId, counts: { open, filled, cancelled }, total }`. Optional `from` and `to` |
 
 In the counts, `cancelled` means open now and reopened by a cancel. Those shifts are also counted in
 `open`, so `open + filled = total`. A shift claimed again after a cancel is no longer `cancelled`.
@@ -198,6 +212,23 @@ A browser can ask for a session cookie instead, so page scripts never hold the t
 - **For the frontend.** Keep no token: log in with `X-Auth-Mode: cookie`, send `fetch` with
   `credentials: "same-origin"`, and call `GET /api/me` after a reload to restore the session. The cookie
   is `Secure`, so use `https` or `localhost` (Chrome treats it as secure; Safari does not on plain http).
+
+#### Date window
+
+`GET /api/shifts`, `GET /api/agencies/:agencyId/shifts`, `GET /api/timesheets`, `GET /api/timesheets/export` and the
+two shift counts routes take two optional parameters, so a screen can show "today", "this week" or a pay period (B15):
+
+- `from` and `to`: a day as `YYYY-MM-DD`, both included, either one may be given alone. They filter on the shift's
+  `date`, the day it starts: a night shift that ends the next morning belongs to the day it starts.
+- An empty or missing value means no limit on that side, and with neither the answer is exactly what it was
+  before (the two spec lists included). Nothing opens on a window by default, because the seed shifts are dated
+  October 2026.
+- A bad one is a 400 `{ "error": "from: must be a date like 2026-11-26" }`: not `YYYY-MM-DD`, not a real day
+  (`2026-02-30`), or `from` after `to` (`from: must not be after to`). The window is checked after sign-in, role and
+  ownership (401, 403), like every other parameter.
+- It works with `status`, `claimedBy`, `nurseId`, `agencyId`, `q`, `sort`, `limit` and `offset`, and `X-Total-Count`
+  counts the window. Timesheets still hold only shifts dated today or earlier, so the window narrows inside that.
+  The counts routes count the same window, so a screen's counts match its list. The CSV export audit row records the window.
 
 #### Search and sort
 
@@ -246,7 +277,7 @@ the audit log gets a `denied` row with `detail: { reason: "rate-limited" }` for 
 
 #### CSV export
 
-`GET /api/audit-log/export` and `GET /api/timesheets/export` take the same filters, `q` and `sort` as
+`GET /api/audit-log/export` and `GET /api/timesheets/export` take the same filters, `q`, `sort` (and, for timesheets, `from` and `to`) as
 their lists and run the same code, so a file always matches what the list shows. `limit` and
 `offset` are ignored: the file has every matching row, with no cap, and `X-Total-Count` has the
 count. Bad input is a normal JSON error. The answer is `text/csv; charset=utf-8` with
