@@ -5,7 +5,7 @@
  * The component CSS is lifted from docs/design/mockups/states.html.
  *
  * Theme (owner decision, 2026-11-26): Light, Dark or System. System is "no data-theme on <html>", and the media query
- * decides. Light and dark pin the palette with data-theme, which a script in <head> sets before the first paint.
+ * decides. Light and dark pin the palette with data-theme, which the server renders from the `theme` cookie (no script in <head>).
  */
 
 :root {
