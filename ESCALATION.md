@@ -11,6 +11,10 @@ during the trial, so nothing waits for one.
 Raised on 2026-11-26, to the founder. Status: escalated. This delivery ships without the export and
 does not wait for an answer.
 
+Status, 2026-11-27 (final read): unchanged. No answer came and the export is still not built. The only exports that shipped are
+the audit-log and timesheets CSV files (`README.md`, "CSV export"), which hold no license documents and no TB results. The groundwork
+described under "Recommended solution" is as built.
+
 ## Problem
 
 The wish list asks for a "one-click export of nurses' license documents and TB test results, so we
@@ -83,6 +87,12 @@ each one in a log the admin can read, and has a "demo inbox" mode that really se
 address the owner controls. Real recipients get nothing until the company gives us its own service and
 domain. It does not wait for an answer.
 
+Status, 2026-11-27 (final read): shipped as described. Every claim, cancel and credential review writes its emails to the log
+(`GET /api/emails`, the admin's "Emails" section). The sending settings (`MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `EMAIL_FROM`,
+`EMAIL_DEMO_INBOX`) are set in Vercel for Production and for the `qa` preview branch only, so those two sites are set up to send to
+the demo inbox; everywhere else the log is all there is. The statuses and reasons a log row can carry, and the 50 a day cap, are in
+`README.md`, "Email notifications". No answer came, and real recipients still get nothing.
+
 ## Problem
 
 The wish list asks for "Email notifications". Sending real email needs two things the trial packet does
@@ -93,8 +103,8 @@ not give us:
 2. **A sending domain the company owns**, with its DNS records set, so the mail is trusted and does not
    land in spam. Services refuse to send to other people without one.
 
-Also, every sample user in the spec has an `example.com` address. Those addresses are reserved and can
-never receive mail, so even with a service, the sample data would get nothing.
+Also, every sample user in the spec has an address that can never receive mail: `example.com` for the nurses and the admin, and
+`.example` for the two agencies. Those names are reserved, so even with a service, the sample data would get nothing.
 
 ## Root cause
 
@@ -119,7 +129,7 @@ emails are also sent, through the one sending interface, to one address the owne
 sending end to end, but only to that address. Real recipients still need the company's own sending service
 and a domain it owns: when the founder gives us both, verify the domain on the service, set the "from"
 address on it, and remove the demo inbox setting (`README.md`, "Email notifications"). Sample users keep
-`example.com` addresses, which are never sent to directly.
+their reserved addresses (`example.com`, `.example`), which are never sent to directly.
 
 ## Impact / urgency
 

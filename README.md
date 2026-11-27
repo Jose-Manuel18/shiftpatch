@@ -4,14 +4,68 @@ A nurse shift marketplace. Agencies post open nursing shifts, nurses claim them,
 watches everything live. Built as a trial project.
 
 - Project rules: [AGENTS.md](AGENTS.md)
-- The spec we were given: [docs/ShiftPatch-Technical-Spec.md](docs/ShiftPatch-Technical-Spec.md)
-- Open questions: [PENDING.md](PENDING.md)
+- The spec we were given: [docs/ShiftPatch-Technical-Spec.md](docs/ShiftPatch-Technical-Spec.md), and the founder's brief and wish list: [docs/Founder-Brief.md](docs/Founder-Brief.md)
+- What is built and what is not: "What is built, and what is not" below
+- The questions we sent the recruiter, and what we decided: [PENDING.md](PENDING.md) (none is open)
+- What we could not build as asked: [ESCALATION.md](ESCALATION.md) (two escalations)
+- Every task and its status: [TASKS.md](TASKS.md)
 - Frontend design: [docs/PRODUCT.md](docs/PRODUCT.md) (who it is for), [docs/DESIGN.md](docs/DESIGN.md) (how it looks, and the
   shape of each screen), static mockups in [docs/design/mockups/](docs/design/mockups/)
 
 ## Stack
 
-TypeScript, Next.js (App Router), Neon Postgres with Drizzle, deployed on Vercel.
+TypeScript, Next.js (App Router), Neon Postgres with Drizzle, deployed on Vercel. CI is GitHub Actions.
+
+## Where it runs
+
+- Production, branch `main`: https://shiftpatch-vert.vercel.app
+- QA, branch `qa`: https://shiftpatch-git-qa-josemanuel18s-projects.vercel.app (a Vercel preview, visible only when signed in to Vercel)
+
+This README describes the code on `qa`. Production gets the same code when the owner merges `qa` into `main` (a pull request,
+`AGENTS.md` section E); the final live check is task X4 in `TASKS.md`.
+
+## What is built, and what is not
+
+The founder's wish list (`docs/Founder-Brief.md`) against what the code on `qa` does. The scope of each item is decision D3 in
+`TASKS.md`.
+
+| Wish | State |
+|---|---|
+| Three roles with real permissions: agency, nurse, admin | Built. Every route checks signed in, role, then ownership, in that order (`AGENTS.md` rule 25). An agency reads and changes only its own shifts |
+| Authentication | Built. A JWT that lasts 12 hours, in the `Authorization` header as the spec asks, or an opt-in HttpOnly cookie. Passwords are scrypt hashes. Failed logins are limited |
+| Credential upload with expiry dates | Built. PDF, JPG or PNG up to 4 MB, private, stored in the database, pending until the admin approves |
+| Shift matching that blocks lapsed credentials | Built. A claim needs an approved credential that is still valid on the shift's date. The database also refuses two overlapping shifts for one nurse |
+| Cancellation and no-show handling | Built. The holder nurse, the owning agency and the admin can cancel, with the reason `no-show` or `advance`. The shift reopens and the cancellation is recorded |
+| Email notifications | Built and logged, not delivered to real people. Every notification is written to a log the admin reads. With the demo-inbox settings it is also sent, through Mailjet, to one inbox the owner controls. Real recipients need the company's own sending service and domain (`ESCALATION.md`, escalation 2) |
+| Timesheets | Built. One row per filled shift dated today or earlier, with its hours, and a CSV export |
+| Admin dashboard with reporting | Built. Shift counts per status, every list with search, filters, sort and paging, the credential review, the cancellations, the timesheets and the audit log, with CSV export for the last two |
+| Audit log | Built. A row for every change and every refused attempt |
+| One-click export of license documents and TB results | **Not built, on purpose** (`ESCALATION.md`, escalation 1). One file of every nurse's identity and health records leaves the system with no limit on whose records or why. The groundwork is built: private files, admin review, one document at a time, every download in the audit log |
+| PostHog analytics | Built for production: pseudonyms only, business events from the server, a `/privacy` page, a per-person off switch. No health data, ever (see Analytics) |
+| Deployed to a real URL | Built (see "Where it runs") |
+
+Also built, beyond the wish list: the quick jump (Cmd+K or Ctrl+K), record pages for a shift, a nurse and an agency, a date window on
+the lists, selecting several shifts to cancel with one reason, a light, dark or system theme, and an enforced Content-Security-Policy.
+
+Left out on purpose:
+
+- **Bulk approval of credentials.** Each approval means somebody read the document (`TASKS.md`, F5).
+- **A credential type (license or TB test).** It was only for the "store less" option of escalation 1. No answer came during the trial, so the escalation stands as it is (`TASKS.md`, B11).
+
+## Known gaps
+
+What the code does not do, or what was not checked, so nobody has to find out:
+
+- **The ten-times volume run has one failing test** (see "Volume"): one search inside a 2,000-shift agency reads 19 rows over its budget.
+  The standard run, the one `pnpm verify` and CI run, passes.
+- **The real-Postgres volume pass (F7) predates the email log and PostHog** (see "Volume on a real Postgres"). The sign-in page's
+  accessibility scan and the admin's nurse and agency record pages at 375 px were not checked (`TASKS.md`, F7).
+- **A header token cannot be revoked.** It stays valid for its 12 hours. Logout expires the cookie only (see "Cookie sign-in").
+- **Old password hashes stay until the next seed** (see "Passwords"). They verify, but a little faster than a new hash.
+- **A CSV export pages by offset**, so rows written during a long export can shift between batches (see "CSV export").
+- **Vercel's preview toolbar is blocked on the QA site** by the Content-Security-Policy, on purpose (see "Security headers").
+- **PostHog's project-side settings** (IPs discarded, no recording) are set in PostHog, not in code, so the code cannot check them.
+- **`.env.example` does not list the four email settings** (see "Email notifications"); they are only in this file.
 
 ## Run it
 
@@ -40,8 +94,9 @@ real Postgres"). It does not read `.env.local` and refuses any other database, s
 `pnpm db:seed` refuses the production database and `pnpm smoke` refuses any address but
 `localhost`. Both take `--production` for the live app (see `AGENTS.md`, How we work).
 
-`pnpm verify` runs the type check, lint and tests. Tests use an in-memory Postgres, so they need no
-database and never touch the real one.
+`pnpm verify` runs the type check, lint and tests (it also switches on the push guard in `.githooks/`, see `AGENTS.md` rule 53).
+Tests use an in-memory Postgres, so they need no database and never touch the real one. `pnpm build` makes the production build
+(`pnpm start` serves it); CI runs it too, because a circular import between files in `src/lib/` passes the tests and still breaks it.
 
 `pnpm e2e` runs the browser suite: Playwright drives the real app in Chromium through the spec's flows,
 using only the 15 test IDs (plus visible text where there is no ID). It needs no setup beyond the browser
@@ -71,6 +126,22 @@ A failed run leaves `playwright-report/` and `test-results/` (traces); CI upload
 `pnpm-workspace.yaml` forces a fixed `esbuild` under `drizzle-kit`'s old loader, which otherwise
 pulls a version with a known advisory.
 
+### CI
+
+`.github/workflows/ci.yml` runs on every pull request and on every push to `main` and `qa`. Six jobs, each its own check:
+
+| Job | Runs | Needs |
+|---|---|---|
+| `verify` | `pnpm verify`: type check, lint, the unit and volume tests | nothing |
+| `build` | `pnpm build`, the production build | nothing |
+| `e2e` | `pnpm e2e` after `playwright install --with-deps chromium`. On a failure it uploads `playwright-report/` and `test-results/` as the `playwright-report` artifact (14 days) | nothing: its own Postgres |
+| `audit` | `scripts/security.sh audit` | nothing |
+| `semgrep` | `scripts/security.sh semgrep` | Semgrep's Docker image |
+| `secrets` | `scripts/security.sh secrets`: gitleaks over the whole history | gitleaks' Docker image |
+
+Every action is pinned to a commit. The owner merges one pull request at a time, only when these checks pass on top of the latest
+`qa`. GitHub cannot enforce that on a free private repository, so it rests on `AGENTS.md` rule 55.
+
 Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other preview builds run
 `pnpm db:check` instead. Any preview build that points at the production database stops there
 (`scripts/guard.ts`), so no preview ever runs on live data. Nothing runs
@@ -81,11 +152,11 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | Path | What |
 |---|---|
 | `src/app/api/` | One folder per route |
-| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), the date window (`date-window`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`), the notifications and their sending (`email/`, see "Email notifications"). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`, `emails`); `directory` holds who may see whom |
+| `src/lib/` | Shared helpers: errors, paging and sort (`http`), the date window (`date-window`), search (`search`), tokens, the cookie and roles (`auth`), passwords (`password`), the failed-login counters (`login-limit`), audit rows (`audit`), CSV files (`csv`), the notifications and their sending (`email/`, see "Email notifications"). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`, `emails`); `directory` holds who may see whom |
 | `src/app/(app)/` | The signed-in pages (`/nurse`, `/agency`, `/admin`). `/` (sign-in) is outside it on purpose |
-| `src/components/` | `ui/` (button, field, tag, banner), `shell/` (session, top bar, theme choice, sign-in form, names from the directory, the quick jump), `list/` (the pinned bar, search, paging, list states, the date window, URL and refresh hooks every list shares, and the one page sync: refresh, changed-row marker, "Updated"), `shifts/` (the shift line's cells, the cancel pair, claim, selecting shifts and the bulk cancel bar), `nurse/`, `agency/` and `admin/` (the sections of each role page; the admin's shift, credential and timesheet sections also serve the record pages), `records/` (`/shifts/[id]`, `/nurses/[id]`, `/agencies/[id]`) |
+| `src/components/` | `ui/` (button, field, tag, banner, icons, wordmark), `shell/` (session, top bar, theme choice, sign-in form, names from the directory, the quick jump, and the analytics start and the privacy switch), `list/` (the pinned bar, search, paging, list states, the date window, URL and refresh hooks every list shares, and the one page sync: refresh, changed-row marker, "Updated"), `shifts/` (the shift line's cells, the cancel pair, claim, selecting shifts and the bulk cancel bar), `nurse/`, `agency/` and `admin/` (the sections of each role page; the admin's shift, credential and timesheet sections also serve the record pages), `records/` (`/shifts/[id]`, `/nurses/[id]`, `/agencies/[id]`) |
 | `src/lib/client/` | Browser-side logic with no React in it: the API client, session and role routing, list state in the URL, list loading rules. `src/lib/theme.ts` is the theme choice |
-| `src/lib/analytics/`, `src/app/privacy/` | PostHog (see Analytics): the pseudonyms, the events the server sends, who may be measured and the person's switch, and the `/privacy` page |
+| `src/lib/analytics/`, `src/app/privacy/`, `src/app/ingest/`, `src/lib/ingest.ts` | PostHog (see Analytics): the pseudonyms, the events the server sends, who may be measured and the person's switch, the `/privacy` page, and the `/ingest` proxy with its rules |
 | `src/proxy.ts`, `src/lib/csp.ts` | The Content-Security-Policy on every answer: the proxy sets it, `csp.ts` builds it (see Security headers) |
 | `src/db/schema.ts` | Tables. `drizzle/` holds the SQL migrations |
 | `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
@@ -97,7 +168,7 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | `drizzle/0007_directory_indexes.sql` | The two indexes behind the directory's "does this nurse hold, or did they cancel, a shift of this agency?" (`shifts (claimed_by, agency_id)`, replacing the plain `claimed_by` index, and `cancellations (previous_nurse_id, agency_id)`) |
 | `drizzle/0008_email_log.sql` | The `email_log` table (every notification, held) and its indexes: the newest-first list under each filter, the recipient's foreign key, and trigram indexes on the subject and the address |
 | `drizzle/0009_analytics_opt_out.sql` | `users.analytics_opt_out`, the "Don't measure my use" switch. A nullable column with no default and no index: read and written with the user's row by primary key |
-| `e2e/` | The browser suite (`pnpm e2e`): one file per role plus `flows.e2e.ts` for flows that cross roles. `db-server.mts` is its own Postgres, `support/` holds the shared fixtures |
+| `e2e/` | The browser suite (`pnpm e2e`): one file per role (`nurse`, `agency`, `admin`), `login`, `flows.e2e.ts` for flows that cross roles, `phone` (phone widths and accessibility), `csp`, `privacy` and the two analytics files. `db-server.mts` is its own Postgres, `keyed-server.mts` the second app server, `support/` the shared fixtures |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
 | `tests/volume.test.ts` | The volume test (see Volume) |
 | `scripts/volume.ts`, `scripts/volume-seed.mts`, `scripts/volume-check.mts` | `pnpm db:volume` (the volume loader, local databases only) and the screen and route check that runs against it (see "Volume on a real Postgres") |
@@ -106,47 +177,53 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 ## Volume
 
 `tests/volume.test.ts` loads 12,003 shifts (half filled), 2,000 nurses, 52 agencies, 10,002 credentials,
-10,000 cancellations and 50,000 audit rows on top of the seed, calls the real routes and runs
+10,000 cancellations, 50,000 audit rows and 20,000 emails on top of the seed, calls the real routes and runs
 `EXPLAIN ANALYZE` on every query they send. A page may look at no more than `10 x (offset + limit) + 1,000`
 rows of a big table, so a Seq Scan, or an index walked end to end, fails. It covers every list, the counts
-routes and both CSV exports, as each role, with every filter, `q`, every `sort` value, page 1 and deep pages. It runs in about 10 seconds and is part of `pnpm verify`.
+routes and both CSV exports, as each role, with every filter, `q`, every `sort` value, page 1 and deep pages. It also covers the
+email log (`GET /api/emails`, B8) and the analytics switch (`GET` and `PUT /api/me/analytics`, I7). It runs in about 13 seconds and is part of `pnpm verify`.
 
 A search (`q`) is allowed to read the rows that match it, because `X-Total-Count` has to touch every match too:
 its budget is `10 x (offset + limit) + 1,000 + 4 x matches`, and its time ceiling grows by `matches / 10,000`.
 `matches` is what `q` finds alone, within the caller's scope. A search that matches little gets the plain
 budget, so a plan that walks the whole table for it fails.
 
-Times on the Mac (median of 3 runs): paged requests without `q` a median of 2 ms, slowest 23 ms; paged
-requests with `q` a median of 5 ms (a search that matches nothing: 1 to 3 ms, it read the whole table before).
-The slowest, 163 ms, is a deep page of `q=shift`, which matches 41,667 of the 50,000 audit rows. The two spec
-lists with no parameters (every shift) 80 to 92 ms. The exports (up to 10,000 rows) up to 83 ms. The ceilings are
-250 ms a page and 2 s a full list, scaled up on a slower machine (the test measures that), so a slow runner never
-fails it for being slow.
+Times on the Mac, one run on 2026-11-27 (402 requests): paged requests a median of 2 ms, slowest 115 ms. The slowest is a
+deep page of `q=shift` on the audit log, which matches 41,667 of the 50,000 rows; the next slowest is 34 ms. The two spec lists
+with no parameters (every shift) 76 to 89 ms. The CSV exports (up to 10,002 rows) up to 82 ms. A search that matches nothing reads
+no rows. The ceilings are 250 ms a page and 2 s a full list, scaled up on a slower machine (the test measures that), so a slow
+runner never fails it for being slow. The pass or fail is the plan (how many rows were read), not the clock.
 
-`VOLUME_SCALE=10` runs ten times the data (120,003 shifts, 500,000 audit rows, 100,000 credentials and
-cancellations). It takes about 100 seconds on the Mac, needs about 2 GB of memory and is never run in CI:
+`VOLUME_SCALE=10` runs ten times the data (120,003 shifts, 20,000 nurses, 100,000 credentials and cancellations, 500,000 audit
+rows, 200,000 emails). It takes about 90 seconds on the Mac, peaks at about 3.3 GB of memory (measured) and is never run in CI:
 
 ```sh
 VOLUME_SCALE=10 pnpm vitest run tests/volume.test.ts --reporter=verbose
 ```
 
-At that size a page without `q` is a median of 8 ms (slowest 224 ms), a page with `q` a median of 13 ms (slowest
-1.6 s: a deep page of `q=shift`, which matches 416,667 audit rows), the full spec lists 774 to 780 ms, and the
-largest export (48,573 timesheet rows) 4.2 s. The default reporter hides the table of times; `--reporter=verbose` prints it.
+At that size (same run date, 402 requests) paged requests are a median of 4 ms and the slowest is 1.1 s (a deep page of
+`q=shift` on the audit log, which matches 416,667 of 500,000 rows and reads 1.4 million). The full spec lists take 752 to 765 ms, the
+audit export (100,002 rows) 1.1 s and the timesheet export (48,573 rows) 0.7 s. The default reporter hides the table of times;
+`--reporter=verbose` prints it.
+
+**One known failure at ten times.** One of the eleven tests fails at `VOLUME_SCALE=10`: the agency shifts test, for
+`q=shift-77` inside `vol-agency-7` as the admin. That agency has 2,000 shifts. The plan reads them through the agency's own index (2,000 rows) and 19 more through the trigram
+index, 2,019 rows against a budget of 2,000. The answer is correct and fast (a few milliseconds); the budget is what is 19 rows too
+tight, or the plan is. It passes at the standard size, which is the one CI runs. It is listed under "Known gaps" at the end of this file.
 
 The directory (`GET /api/directory`, B14) is in the volume test with 10,000 more nurses on top of the volume (12,000 at the
 default size, 30,000 at ten times), counting `users` as a big table for its requests only. A name search finds the people
 by the trigram index on `users.name`, then checks each one's visibility with one index-only probe on `shifts (claimed_by,
 agency_id)` or `cancellations (previous_nurse_id, agency_id)` (migration 0007). So a search costs about as many probes as
 people match the name, however many shifts the agency or the nurse has, and a request by `ids` costs at most 100. At ten times
-the slowest request was 43 ms (`q=Volume` as agency-a, 20,048 name matches); `GET /api/shifts/:id` reads one row.
+the slowest request was 40 ms (`q=Volume` as agency-a, 20,048 name matches); `GET /api/shifts/:id` reads one row.
 
 A search inside a small scope (one agency's shifts, one nurse's credentials or timesheets, an agency's
 cancellations) for text that many rows outside the scope match, such as `q=lpn` inside agency-a, used to read every match in
 the whole table (40,001 shifts at ten times, for 1 result). It no longer does
 (B13). The scope goes into every branch of the search, and seven composite `btree_gin` indexes (migration 0006:
 the scope column and the trigram of the text column in one index) answer "this scope and this text" in one probe.
-At ten times that search reads 1 row and takes 4 ms (it read 40,001 rows in 121 ms), and `q=cna`, which matches
+At ten times that search reads 2 rows and takes 3 ms (it read 40,001 rows in 121 ms), and `q=cna`, which matches
 nothing inside agency-a, reads 0 rows in 3 ms. Scoped searches
 have no exception list. They follow the same rule as any `q`, plus one bound for a small scope: a search may read
 its whole scope, up to 2,500 rows, because walking a scope's own index range is bounded by the scope and not by the
@@ -164,9 +241,8 @@ walked the `length(id), id` index and threw away every row outside the window, s
 10,002 shifts of agency-a. `listShifts` now counts a window first and, when it holds 1,000 shifts or fewer, sorts it from
 its date index (`length(id) + 0` stops the order index from matching), so such a page reads only the shifts in the window.
 A bigger window is left to Postgres, which walks the id index when the window holds a big share of the table.
-Both runs pass: at the standard volume and at ten times (120,003 shifts), where a window page is a median of 16 ms
-and the slowest without `q` is 317 ms (a week of timesheets sorted by `hours`, which cannot use an index and reads the
-20,000 timesheets of that week).
+The window requests pass at the standard volume and at ten times (120,003 shifts). The slowest of them at ten times is a week of
+timesheets sorted by `hours`, which cannot use an index and reads the 20,000 timesheets of that week (15 ms in the run above).
 
 `vacuum analyze` runs after the load, as autovacuum does in production. Without the `vacuum`, the rows the bulk
 inserts leave waiting in each trigram index make Postgres price every search at a full Seq Scan.
@@ -176,16 +252,21 @@ inserts leave waiting in each trigram index make Postgres price every search at 
 The volume test above runs on PGlite (in memory), which is right for checking plans but not for timings. F7 repeats it on a real
 Postgres 17 with a bigger load, through the production build and a real browser:
 
+Heavy runs (this one, `pnpm e2e`, a big build) go to the owner's Windows PC (`AGENTS.md`). `pnpm` is not on that PC's PATH, so run it
+through Corepack: `corepack pnpm install`, `corepack pnpm e2e`, and so on (`packageManager` in `package.json` pins pnpm 11.4.0). Copy the
+project into a scratch folder that has a `.git` (the `prepare` script runs `git config`), and delete the folder when done. `corepack pnpm
+e2e` was run there on 2026-11-27: all 64 browser tests passed, in about 5 minutes.
+
 ```sh
-DATABASE_URL=postgres://postgres@127.0.0.1:5432/volume pnpm db:volume      # migrates, wipes, loads the seed and the volume (about a minute)
+DATABASE_URL=postgres://postgres@127.0.0.1:5432/volume pnpm db:volume      # migrates, wipes, loads the seed and the volume (about a minute when F7 ran it)
 pnpm build && DATABASE_URL=... JWT_SECRET=... pnpm start --port 3200
 pnpm exec tsx scripts/volume-check.mts http://127.0.0.1:3200                # routes, screens and the quick jump; fails on any problem
 ```
 
 `pnpm db:volume` (`scripts/volume.ts`, set-based SQL, repeatable) adds to the seed: 20 agencies, 10,000 nurses, 50,000 shifts dated
 over three years (2024-06 to 2027-05, past and future; 28,500 filled, 21,500 open, of which 4,000 were reopened by a cancel, with night
-shifts, 24-hour shifts and touching shifts), 12,037 credentials in every review state, 5,000 cancellations, 100,000 audit rows and,
-from the filled shifts dated today or earlier, 24,385 timesheet lines. `agency-a` and `agency-b` own 10% of the shifts each and
+shifts, 24-hour shifts and touching shifts), 12,037 credentials in every review state, 5,000 cancellations, 100,000 audit rows, 50,000
+emails (B8: held, sent and failed, of every kind) and, from the filled shifts dated today or earlier, 24,385 timesheet lines. `agency-a` and `agency-b` own 10% of the shifts each and
 `nurse-1` holds 361 (a heavy nurse). Every volume user signs in with the sample password (`vol-nurse-5` is `nurse5@volume.example`,
 `vol-agency-3` is `agency3@volume.example`). It refuses a database that is not on this machine.
 
@@ -195,6 +276,11 @@ screen in headless Chromium and waits for each list to say "Showing X of N". It 
 returns more than 100 rows (the two spec lists with no `limit` and the CSV files are the only exceptions), any page that asks for
 `limit` over 100, an N that no request's `X-Total-Count` backs, or more than 100 rows on screen. The numbers it measured are in the
 pull request that added it (F7).
+
+The F7 pass and its numbers were taken before the email log (B8) and PostHog (I7) were merged. `scripts/volume-check.mts` does not
+call `GET /api/emails` or `GET /api/me/analytics`, does not open the admin page's "Emails" section or `/privacy`, and expects five lists
+on the admin page, which now has six. Those routes are covered at 20,000 and 200,000 emails by `tests/volume.test.ts` (query plans, on
+PGlite), and the loader now adds the 50,000 emails, but nobody has timed them on a real Postgres through the browser.
 
 What it found, and fixed: a deep page, a search that matches much of the table, and every batch of a CSV export joined every row it
 skipped to its names (the export pages by offset), and the counts routes ran one index lookup per open shift. The audit log, the
@@ -235,7 +321,7 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token |
 | `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters, `q` and `sort` as the list |
 | `GET /api/emails` | admin | `{ emails, mode }`, newest first: every notification the app built, with what became of it (see "Email notifications"). Filters: `kind` (`shift-claimed`, `shift-cancelled`, `credential-reviewed`), `status` (`held`, `sent`, `failed`). Each row: `id, createdAt, recipientId, recipientName, recipientAddress, kind, subject, body, shiftId, credentialId, status, reason`. Default `limit` 50 |
-| `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours`. Optional `from` and `to` |
+| `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift dated today or earlier, with `hours`. A nurse sees their own, an agency its own; the admin sees all and may filter by `nurseId` and `agencyId`. Optional `from` and `to` |
 | `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export"). Same `from` and `to` |
 | `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason` |
 | `GET /api/shifts/:id` | any role | One shift in the spec's shape (the same object the lists return), so a shift page can load on its own. 404 `Shift not found`. Never cached |
@@ -249,6 +335,19 @@ In the counts, `cancelled` means open now and reopened by a cancel. Those shifts
 Our lists take `limit` (1 to 100, default 50) and `offset`, and return the full count in the
 `X-Total-Count` header. The two spec shift lists take the same parameters plus `status` (and
 `claimedBy` on `GET /api/shifts`), but return every shift when no `limit` is given, as the spec asks.
+
+### Pages and other addresses
+
+These are not API routes. Each page asks the API above for its data, with the cookie or the token.
+
+| Address | Who | What |
+|---|---|---|
+| `/` | anyone | The sign-in form. It shows even when signed in |
+| `/nurse`, `/agency`, `/admin` | that role | The role's page: every list, count and action for that role, with the 15 test IDs |
+| `/shifts/[id]` | any signed-in role | One shift |
+| `/nurses/[id]`, `/agencies/[id]` | admin | One nurse, one agency |
+| `/privacy` | anyone | What analytics measures, what it never does, and the "Don't measure my use" switch (see Analytics). Needs no sign-in |
+| `/ingest/*` | anyone (no sign-in, no audit row) | The browser's PostHog traffic, forwarded by our own route (see Analytics, "The `/ingest` proxy"). Only `POST /ingest/e`, `/ingest/i/v0/e`, `/ingest/batch` and `GET /ingest/static/<file>`; anything else is a 404 `{ "error": "Not found" }` |
 
 #### Cookie sign-in
 
@@ -318,7 +417,8 @@ start time. Search and sort need the `pg_trgm` extension (migration 0002 creates
 
 Status codes beyond the spec: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id
 (a nurse asking for a credential file that is not theirs gets 403, not 404),
-409 for a shift that is no longer open, overlaps one the nurse holds, or is not claimed,
+405 `Method not allowed` (a method a route does not handle), 404 `Not found` for any other address under `/api`,
+409 for a shift that is no longer open, overlaps one the nurse holds, is not claimed, or a credential that was already reviewed,
 429 `Too many failed logins, try again later` (see below).
 
 #### Email notifications
@@ -348,7 +448,7 @@ controls, never to their recipients.
   | status | reason | Meaning |
   |---|---|---|
   | `held` | `no-sending-service` | No service is configured (the default) |
-  | `held` | `reserved-address` | The address can never receive mail: `example.com`, `example.net`, `example.org` and their subdomains, and anything under `.example`, `.test`, `.invalid` or `.localhost`. The spec's sample users all have one. It is never sent to directly, whatever service is on |
+  | `held` | `reserved-address` | The address can never receive mail: `example.com`, `example.net`, `example.org` and their subdomains, and anything under `.example`, `.test`, `.invalid` or `.localhost`. The spec's sample users all have one. It is never sent to directly, whatever service is on. With a service on and a demo inbox set, its email is sent to the demo inbox like every other (`sent`, `demo-inbox`); with no demo inbox, or no service, it stays held |
   | `held` | `daily-cap` | Today's limit of 50 sends (UTC day, counted from this table: `sent`, `failed` and waiting rows) is used up |
   | `held` | `sending` | Written, waiting for its send after the response. A row left like this means the server stopped before the result was written |
   | `sent` | `demo-inbox` or none | The provider accepted it (`Messages[0].Status` is `success`). `demo-inbox`: it went to the demo inbox instead of the recipient |
@@ -369,9 +469,13 @@ controls, never to their recipients.
 | `EMAIL_FROM` | The verified sender address |
 | `EMAIL_DEMO_INBOX` | One address that receives every email instead of its recipient. Subject starts `[demo]`, the body starts with a line naming who it was meant for (name and address). Reserved sample addresses are redirected too. Leave it out to send to real recipients |
 
+All four settings are set in Vercel for Production and for the `qa` preview branch (read from the project's environment list on
+2026-11-27: names and scopes only, never the values), so both sites are set up to send to the demo inbox (whether a send has gone through is in the admin's email list, not here). Everywhere else (a local run, `pnpm e2e`,
+the unit tests, other previews) none is set and nothing is sent. `.env.example` does not list these four.
+
 Mailjet is used only when the first three are all set; otherwise the log-only transport is chosen. Without `EMAIL_DEMO_INBOX` it
 sends only to real, non-reserved addresses. A demo inbox that is not an address, or is a reserved one, turns sending off.
-Mailjet's free plan allows 200 a day and 6,000 a month; the code stops at 50 a day. The transport is
+Mailjet's free plan, as it is published, allows 200 a day and 6,000 a month; the code stops at 50 a day. The transport is
 `src/lib/email/transport.ts` (`mailjetTransport`, Send API v3.1 with `fetch`, Basic auth, no SDK); who gets what and the cap are
 in `src/lib/email/delivery.ts`.
 
@@ -533,7 +637,7 @@ went out; the browser has no copy of it, so nothing counts twice.
 
 | Event | Sent from | Properties | When |
 |---|---|---|---|
-| `$pageview` | browser | none (the path, as `$pathname`) | A page opens. `/`, `/nurse`, `/agency`, `/admin`, or `/shifts/:id`, `/nurses/:id`, `/agencies/:id`; anything else is `/other` |
+| `$pageview` | browser | none (the path, as `$pathname`) | A page opens. `/`, `/nurse`, `/agency`, `/admin`, `/privacy`, or `/shifts/:id`, `/nurses/:id`, `/agencies/:id`; anything else is `/other` |
 | `quick_jump_opened` | browser | none | The quick jump (Cmd+K) opens |
 | `theme_changed` | browser | `theme` (`system`, `light` or `dark`) | The theme choice changes |
 | `export_downloaded` | browser | `list` (`timesheets` or `audit_log`) | "Export CSV" is clicked (the browser then downloads the file) |
@@ -577,15 +681,16 @@ they reach PostHog from our server, so a location lookup would place every visit
 `tests/analytics.test.ts` and `tests/client-analytics.test.ts`):
 
 1. `track` (browser) and `reportAfterResponse` (server) are the only ways to send an event: one typed function or event name each, with fixed
-   words or a number as the only properties (`src/lib/analytics/schema.ts` is the one list). A call site cannot pass free text, a name or an id.
+   words or a number as the only properties (the server's list is `SERVER_SCHEMA` in `src/lib/analytics/schema.ts`, the browser's is `SCHEMA` in
+   `src/lib/client/analytics.ts`, both built from the same checks). A call site cannot pass free text, a name or an id.
 2. The server rebuilds each event's properties from that list and drops anything else. The browser's `before_send` (`sanitizeEvent`) runs on
    everything PostHog is about to send: it drops every event that is not on the list (so `$autocapture`, `$pageleave`, `$exception` and the rest never
    leave, and neither does a business event a browser might try to send), rebuilds the properties from an allowlist, rebuilds `$pathname` with
    `safePath`, and allows only `$identify` for a 32-hex pseudonym with `$set: { role }`, `$groupidentify` for the `agency` group by a pseudonym,
    and `$groups: { agency: pseudonym }`. An event whose `distinct_id` is not a random visitor id or a pseudonym is dropped. `$set_once`, `$unset`, any other person
    property, `$current_url`, `$referrer`, `$referring_domain`, `$initial_*`, the title, the time zone and the screen size are gone.
-3. The PostHog settings switch off everything that reads the page (`POSTHOG_CONFIG`).
-4. The decision whether anything runs at all (`planAnalytics`, `src/lib/analytics/signals.ts`): a signal, then the switch, then the default.
+3. The PostHog settings switch off everything that reads the page (`POSTHOG_CONFIG` in `src/lib/client/analytics.ts`).
+4. The decision whether anything runs at all (`planAnalytics` in `src/lib/client/analytics.ts`, and the rules in `src/lib/analytics/signals.ts`): a signal, then the switch, then the default.
 
 **Server events never slow down, fail or change an answer.** They are sent with `posthog-node` from `after()` (`next/server`), so the answer is out first
 and the function stays alive until the event is flushed (`shutdown`), which is what Vercel needs. Each runs in a `try`, with a short timeout and no
@@ -593,8 +698,9 @@ retries, and logs only the kind of error. A report is made only once the change 
 talks to `https://us.i.posthog.com` directly, with the same project key, GeoIP off and no client address. `tests/analytics.test.ts` runs the real
 library with `fetch` stubbed: failing, a 500 and a 429 leave every answer as it was.
 
-The PostHog project has the same locks on its side, as a second line: client IPs are discarded, and session recording, autocapture,
-heatmaps, dead clicks and surveys are off. The settings in the code are still required.
+The PostHog project was set up with the same locks on its side, as a second line (client IPs discarded; session recording, autocapture,
+heatmaps, dead clicks and surveys off). Those are project settings in PostHog, not code, so nothing here can check them; the settings
+in the code are what the app relies on.
 
 **The `/ingest` proxy.** The browser sends events to our own address, `/ingest`, so a Content-Security-Policy can stay at
 `connect-src 'self'` and blockers that match PostHog's host do not drop them. `ui_host` is `https://us.posthog.com`. It is a route
@@ -608,7 +714,8 @@ the `Authorization` header would reach PostHog. The route builds its own request
 - Only `Content-Type` and `User-Agent` go upstream, and only the query keys the library sets (`compression`, `ip`, `_`, `ver`,
   `retry_count`). No cookie, no `Authorization`, no referrer (it holds the page's query string), no visitor address.
 - Nothing comes back but the status, the content type and, for a script, its caching. No cookie from PostHog.
-- It needs no sign-in (the sign-in page reports too), writes no audit row, and is never cached.
+- It needs no sign-in (the sign-in page reports too) and writes no audit row. A capture answer is never cached (`no-store`); a script
+  file keeps PostHog's own caching.
 - `skipTrailingSlashRedirect` is on in `next.config.ts`, because PostHog's paths end in a slash.
 
 **How it is tested.** `pnpm e2e` runs two app servers from one build. The first has no key and checks that a whole session sends nothing to
