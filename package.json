@@ -16,6 +16,7 @@
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/db.mts seed",
     "db:check": "tsx --env-file-if-exists=.env.local scripts/db.mts check",
     "smoke": "tsx scripts/smoke.mts",
+    "e2e": "tsx scripts/e2e.mts",
     "security": "scripts/security.sh",
     "transcripts": "tsx scripts/transcripts.mts"
   },
@@ -30,6 +31,8 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.0",
+    "@electric-sql/pglite-socket": "0.3.0",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24",
     "@types/pg": "^8.23.1",

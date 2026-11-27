@@ -208,7 +208,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   lists, timesheets, the timesheet export and both shift counts routes, so a screen's counts match its list; a
   bad date or `from` after `to` is a 400; no parameters answer as before. `/spec-check`: all NOT IN SPEC.
   See README "Date window".
-- [ ] **F6. End-to-end tests.** A browser test (Playwright) that drives the 15 test IDs through the
+- [x] **F6. End-to-end tests.** A browser test (Playwright) that drives the 15 test IDs through the
   spec's flows: each role logs in, a claim succeeds, the expired credential shows its error in the
   banner, an agency posts a shift, a cancel reopens a shift. It runs on a local app with its own
   Postgres, in CI too. Heavy local runs go to the Windows PC.

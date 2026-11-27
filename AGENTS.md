@@ -181,6 +181,11 @@ The spec defines none of these. `README.md` lists every route and its parameters
 - `pnpm verify`: type check, lint and tests. Run it before saying anything is done.
 - `pnpm build`: the production build. CI runs it as its own job. Run it too when a change moves imports
   between files in `src/lib/`: a circular import passes the tests but breaks the build.
+- `pnpm e2e`: the browser suite (Playwright, Chromium) in `e2e/`. It drives the production build through the
+  spec's flows using the 15 test IDs. It starts its own throwaway Postgres (PGlite behind a local socket) and
+  loads the seed data before every test, so it never touches `dev`, QA or production, and it is not part of
+  `pnpm verify`. CI runs it as the `e2e` job. First time on a machine: `pnpm exec playwright install chromium`.
+  Run it before saying a change to a role page is done. Heavy local runs go to the Windows PC.
 - `pnpm security`: dependency audit, Semgrep static scan (OWASP Top 10 and more) and gitleaks over
   the git history. Needs Docker. CI runs the same three as separate jobs. A false positive gets a
   narrow `nosemgrep` comment with its reason, never a blanket ignore.
