@@ -70,6 +70,19 @@ sign-in does not work.
   request. B4 passed CI but failed on Vercel: two files imported each other, and only the production
   build loads them in the order that crashes. This job catches that before Vercel does.
   Depends on: nothing.
+- [x] **I7. PostHog for production.** Owner decision 2026-11-27: move analytics from "demo-safe" to what a real production
+  health app ships. Pseudonymous identify (HMAC of the user id, `ANALYTICS_ID_SECRET`), the `agency` group, business events sent
+  from the server after the response, a `/privacy` page, a per-user "Don't measure my use" switch (`GET`/`PUT /api/me/analytics`),
+  GPC and DNT always win, an opt-in mode for Europe (`ANALYTICS_REQUIRE_CONSENT`). Health data never goes into an event.
+  Depends on: I4, I5.
+  Done 2026-11-27: `ANALYTICS_ID_SECRET` makes the pseudonym (`src/lib/analytics/pseudonym.ts`); with none, nobody is identified. The browser
+  `identify`s by it (role only) and joins the `agency` group; the visitor id now persists (`localStorage+cookie`) and the opt-out removes it. The
+  seven business events (`signed_in`, `shift_claimed`, `claim_refused`, `shift_cancelled`, `shift_posted`, `credential_uploaded`,
+  `credential_reviewed`) are sent by the server with `posthog-node` after the answer (`after()`), and their browser copies are gone. `/privacy`, the
+  "Don't measure my use" switch (`users.analytics_opt_out`, migration 0009, `GET`/`PUT /api/me/analytics`), `Sec-GPC`/DNT on both sides and
+  `ANALYTICS_REQUIRE_CONSENT`. The `before_send` allowlist now also passes `$identify`, `$groupidentify` and `$groups`, with only the allowed fields.
+  New unit tests, a volume probe for the new column, and a second e2e server with analytics on (PostHog replaced by a file) for
+  `e2e/analytics-keyed.e2e.ts`. `/spec-check`: all eight items NOT IN SPEC. AGENTS.md rule 56 rewritten. README "Analytics" lists every event.
 
 ## Backend
 

@@ -41,6 +41,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="page" id="content" tabIndex={-1}>
         {children}
       </main>
+      <footer className="app-foot">
+        <Link href="/privacy">Privacy</Link>
+      </footer>
     </QuickJumpProvider>
   );
 }

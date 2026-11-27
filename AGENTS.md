@@ -126,7 +126,7 @@ examples depend on them, so "fixing" them fails the automated checks.
 The spec defines none of these. `README.md` lists every route and its parameters.
 
 36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
-    who am I (`GET /api/me`), shift counts (all, and per agency), CSV export (audit log, timesheets), the email log (`GET /api/emails`, admin only: every notification, held or sent to a demo inbox only, see `ESCALATION.md`),
+    who am I (`GET /api/me`), the person's own analytics switch (`GET` and `PUT /api/me/analytics`, rule 56), shift counts (all, and per agency), CSV export (audit log, timesheets), the email log (`GET /api/emails`, admin only: every notification, held or sent to a demo inbox only, see `ESCALATION.md`),
     logout (`POST /api/auth/logout`), one shift (`GET /api/shifts/:id`, the spec's shift shape, 404
     `Shift not found`), the directory (`GET /api/directory`: `ids` or `q`, answering `{ people: [{ id, name, role }] }`;
     the admin sees everyone, an agency every agency and the nurses of its own shifts, a nurse every agency and themself;
@@ -155,9 +155,18 @@ The spec defines none of these. `README.md` lists every route and its parameters
     needs the policy changed in `src/lib/csp.ts` first (README, "Security headers"). Deploys run migrations. Nothing seeds automatically.
 54. A nurse gets 403 for any credential that is not theirs, whether it exists or not (owner approved
     2026-11-26). The admin gets 404 for an unknown id.
-56. Analytics (task I4): PostHog, only when `NEXT_PUBLIC_POSTHOG_KEY` is set, with no recording, autocapture, identify or
-    stored visitor id, and no names, emails, ids, search text or file names in any event. The browser sends through our own
-    `/ingest` route (outside `/api`, no sign-in, no audit row, fixed PostHog hosts, no cookie or token forwarded). README, "Analytics".
+56. Analytics (tasks I4 and I7; owner approved the production setup 2026-11-27): PostHog, only when `NEXT_PUBLIC_POSTHOG_KEY` is
+    set. A signed-in person may be identified to PostHog only by a pseudonym the server computes (HMAC-SHA256 of the user id with
+    `ANALYTICS_ID_SECRET`, hex, 32 characters; with no secret nobody is identified), with `role` as the only person property, and an agency's
+    people and shifts by the `agency` group (another pseudonym, never a name). Nothing else about a person or a record may ever be sent:
+    no names, emails, real ids, search text, free text or file names, and **never health data** (TB results, license documents): PostHog's
+    HIPAA agreement is only on paid plans, so the rule is to send none. No recording, autocapture, heatmaps or surveys, and the IP is not
+    forwarded. The business events are sent from the server only, after the change is saved and after the answer (`after()`), and must never
+    slow down, fail or change an answer; the browser sends page views and UI events only, so nothing counts twice. The browser sends through
+    our own `/ingest` route (outside `/api`, no sign-in, no audit row, fixed PostHog hosts, no cookie or token forwarded). Consent: `/privacy`
+    says what is measured; each person has a "Don't measure my use" switch (`users.analytics_opt_out`, `GET` and `PUT /api/me/analytics`,
+    any role, their own, under rules 25, 26 and 33); opted out means nothing is sent for them by the browser or the server; `Sec-GPC` or
+    DNT (header or browser) always wins; `ANALYTICS_REQUIRE_CONSENT` (default off) makes it opt-in. README, "Analytics".
 
 ## E. Branches, pull requests and tasks (owner's rules, 2026-11-26)
 

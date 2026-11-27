@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { cancellations, shifts } from "@/db/schema";
+import { reportAfterResponse } from "@/lib/analytics/server";
 import { audit } from "@/lib/audit";
 import { deny, requireUser } from "@/lib/auth";
 import { notifyShiftCancelled } from "@/lib/email/notify";
@@ -50,6 +51,7 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
     toSend.push(...(await notifyShiftCancelled(tx, shift, reason, previousNurseId, user.id))); // logged (B8); never fails the cancel
   });
   sendAfterResponse(toSend); // after the answer is out, and only now that the cancel has committed
+  reportAfterResponse(request, user, { name: "shift_cancelled", reason, agencyId: shift.agencyId });
 
   return json({ ...shift, status: "open", claimedBy: null, cancellation: { reason, previousNurseId } });
 });

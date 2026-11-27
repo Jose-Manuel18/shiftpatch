@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next } from "next/font/google";
 import { Providers } from "@/components/shell/providers";
+import { consentRequired, posthogKey } from "@/lib/analytics/signals";
 import { parseTheme, THEME_COOKIE, themeAttribute } from "@/lib/theme";
 import "./globals.css";
 
@@ -30,7 +31,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${atkinson.variable} ${atkinsonMono.variable}`} data-theme={themeAttribute(theme)}>
       <body>
-        <Providers theme={theme}>{children}</Providers>
+        <Providers theme={theme} posthogKey={posthogKey()} requireConsent={consentRequired()}>{children}</Providers>
       </body>
     </html>
   );

@@ -6,7 +6,6 @@
 // banner says what happened, with the server's exact words for each refusal.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { track } from "@/lib/client/analytics";
 import { api } from "@/lib/client/api";
 import { bulkDefaultReason, cancelText, checkState, runBulkCancel, shiftWord, summarize, toggleAll, toggleId, type BulkOutcome } from "@/lib/client/bulk-cancel";
 import { CANCEL_REASONS } from "@/lib/client/shift-time";
@@ -102,8 +101,6 @@ export function BulkBar({ shifts, now, onDone, onClear, children }: BarProps) {
         cancel: (id, why) => api.post(`/api/shifts/${id}/cancel`, { reason: why }),
       });
       const summary = summarize(outcome);
-      const cancelled = outcome.results.filter((result) => result.ok).length;
-      if (cancelled > 0) track.shiftsBulkCancelled(cancelled);
       // A 401 sends the person to sign-in with the server's own words. Nothing else to say here.
       if (outcome.results.some((result) => !result.ok && result.status === 401)) return;
       if (summary.kind === "ok") banner.success(summary.message);

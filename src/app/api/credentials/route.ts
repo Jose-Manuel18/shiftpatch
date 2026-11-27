@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { credentials, credentialStatus } from "@/db/schema";
+import { reportAfterResponse } from "@/lib/analytics/server";
 import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { CREDENTIAL_SORT_FIELDS, listCredentials, MAX_FILE_BYTES, selectCredentials } from "@/lib/credentials";
@@ -67,6 +68,7 @@ export const POST = route(async (request: Request) => {
     const [credential] = await selectCredentials(tx).where(eq(credentials.id, row.id));
     return credential;
   });
+  reportAfterResponse(request, user, { name: "credential_uploaded" }); // no file name, no type, no date: only that it happened
   return json(created, 201);
 });
 

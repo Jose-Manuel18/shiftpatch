@@ -685,6 +685,7 @@ mockups play that part.
 | `/shifts/[id]` | any role | One shift (task F5) |
 | `/nurses/[id]` | admin | One nurse (task F5) |
 | `/agencies/[id]` | admin | One agency (task F5) |
+| `/privacy` | anyone | What is measured, what never is, and the "Don't measure my use" switch (task I7). Public: it needs no sign-in |
 
 Someone who is not signed in is sent to `/`. Someone who opens another role's page is sent to their
 own. A nurse who opens their own `/nurses/[id]`, or an agency its own `/agencies/[id]`, is sent to
@@ -846,7 +847,8 @@ One narrow column, 23rem wide, centered, starting a sixth of the way down the wi
 3. The form, headed "Sign in": the banner when there is one, Email, Password, the button.
 4. A foot line: "Nurses, agencies and the admin all sign in here. Times are 24-hour, local to the
    facility."
-5. The theme choice, with its "Theme" label showing, on its own line under the foot line. It comes
+5. A "Privacy" link on its own line under the foot line (task I7), in the label size. It opens `/privacy`.
+6. The theme choice, with its "Theme" label showing, on its own line under the link. It comes
    after the form in the tab order, so Email is still the first field a keyboard reaches.
 
 | Test ID | Element |
@@ -1047,6 +1049,25 @@ updated.
   sideways. Each bar is compact, with its status filter behind "Filters". Five section links do not
   fit one row, so the row scrolls sideways. This screen is for a desk, and it stays usable, not
   comfortable, on a phone.
+
+### Privacy (`/privacy`, task I7)
+
+A public text page, outside the app shell (it has no top bar, so it also opens from the sign-in page). One column, 42rem wide, centered:
+the wordmark, the heading "Privacy", one lede sentence, then five sections in this order, each an `h2` with plain sentences or a short list:
+"What is measured", "How you are named", "What is never measured", "Why", "How to turn it off". The switch sits inside the last one.
+The foot, under a rule, has one link: "Back to your page" for someone signed in, "Back to sign in" for a stranger. Copy follows "Copy voice":
+short sentences, "sign in", no em dashes.
+
+- **The switch** is one native checkbox, labeled "Don't measure my use", 44 px tall to tap, checked when the person is opted out. It saves the
+  moment it changes (`PUT /api/me/analytics`) and the banner (the page's own, in the switch's block) says "Your use is not measured" or
+  "Your use is measured". The checkbox keeps its place while the request runs; a second change while busy is ignored, like every action.
+- **States:** a stranger sees "Sign in to change this setting. It is kept on your account." and no checkbox. While the session or the setting is
+  being read it says "Checking your session" or "Checking your setting". If the setting cannot be read, one line says so and to reload.
+  When the browser sends Global Privacy Control or Do Not Track, a line says nothing is sent from it whatever the switch says. When the
+  deployment requires consent, a line says measuring is off until the person allows it and that turning the switch off allows it.
+- **The app's foot** (every signed-in page): one "Privacy" link under the page, left aligned with the page, in the label size and faded ink.
+  It is not in the top bar, which is full on a phone.
+- No test ID is added to any existing element. The 15 test IDs are untouched.
 
 ### Record pages (task F5)
 

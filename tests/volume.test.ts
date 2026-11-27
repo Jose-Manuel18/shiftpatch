@@ -8,6 +8,7 @@ import { GET as cancellationList } from "@/app/api/cancellations/route";
 import { GET as credentialList } from "@/app/api/credentials/route";
 import { GET as directoryList } from "@/app/api/directory/route";
 import { GET as emailList } from "@/app/api/emails/route";
+import { GET as myAnalytics, PUT as setMyAnalytics } from "@/app/api/me/analytics/route";
 import { GET as shiftById } from "@/app/api/shifts/[id]/route";
 import { GET as shiftCounts } from "@/app/api/shifts/counts/route";
 import { GET as shiftList } from "@/app/api/shifts/route";
@@ -742,8 +743,18 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
     expect(await check(requests)).toEqual([]);
   });
 
-  it("one-record routes (B14): GET /api/shifts/:id and GET /api/directory", async () => {
+  it("one-record routes (B14): GET /api/shifts/:id and GET /api/directory, and the analytics switch (I7)", async () => {
     const requests: Probe[] = [];
+    // I7: a person's "Don't measure my use" switch is one column of their own users row, read and written by primary key. With
+    // 12,000 users in the table (the roster below makes it so), a plan that reads more than the row fails, as it would with a Seq Scan.
+    for (const as of ["nurse-1", "agency-a", "admin-1"] as const) {
+      requests.push({ name: `analytics switch (GET) as ${as}`, ...get(myAnalytics, "/api/me/analytics", as), countUsers: true });
+    }
+    requests.push({
+      name: "analytics switch (PUT) as nurse-1",
+      path: "/api/me/analytics",
+      run: () => call(setMyAnalytics as never, "PUT", "/api/me/analytics", { as: "nurse-1", body: { optOut: true } }),
+    });
     for (const [as, id] of [["nurse-1", "shift-777"], ["agency-a", "shift-3"], ["admin-1", `shift-${SHIFTS}`]] as const) {
       requests.push({ name: `shift by id (${id}) as ${as}`, ...get(shiftById, `/api/shifts/${id}`, as, { id }) });
     }

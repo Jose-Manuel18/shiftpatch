@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigserial,
+  boolean,
   check,
   customType,
   date,
@@ -35,6 +36,11 @@ export const users = pgTable(
     name: text().notNull(),
     role: userRole().notNull(),
     passwordHash: text("password_hash").notNull(),
+    /**
+     * "Don't measure my use" (I7). `true`: opted out. `false`: opted in. `null`: never chose, so the deployment's default decides
+     * (`ANALYTICS_REQUIRE_CONSENT`). Never indexed: it is only ever read by user id, with the row.
+     */
+    analyticsOptOut: boolean("analytics_opt_out"),
   },
   // Trigram indexes (migration 0002) let the search lists (`q`) find part of a name without reading every row.
   (t) => [index("users_name_trgm_idx").using("gin", t.name.op("gin_trgm_ops"))],

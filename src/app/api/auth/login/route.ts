@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { users } from "@/db/schema";
+import { reportAfterResponse } from "@/lib/analytics/server";
 import { audit } from "@/lib/audit";
 import { sessionCookie, signToken, wantsCookie } from "@/lib/auth";
 import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
@@ -43,6 +44,7 @@ export const POST = route(async (request) => {
   const session = { id: user.id, name: user.name, role: user.role };
   await audit({ actorId: user.id, action: "auth.login", outcome: "ok" });
   const token = await signToken(session);
+  reportAfterResponse(request, session, { name: "signed_in" }); // after the answer, if the person is measured (README, "Analytics")
   // The cookie is opt-in (B7): a script that logs in the spec's way gets exactly the spec's answer and no cookie.
   return json({ token, user: session }, 200, wantsCookie(request) ? { "Set-Cookie": sessionCookie(token) } : undefined);
 });
