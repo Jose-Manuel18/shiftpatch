@@ -355,3 +355,66 @@ count. Bad input is a normal JSON error. The answer is `text/csv; charset=utf-8`
   rows already sent, with `complete: false`. Refusals are logged like any other.
 - The routes need the `Authorization` header, so a browser downloads the file with `fetch` and saves
   the blob. With the cookie (see "Cookie sign-in"), a plain download link also works for these `GET` routes.
+
+## Analytics
+
+PostHog (US cloud, project "ShiftPatch"), set up for the founder's wish list and built to be privacy-safe first (task I4). It is
+off unless `NEXT_PUBLIC_POSTHOG_KEY` is set. It is set in Vercel for Production and for the `qa` preview branch only, so a local
+run, the e2e suite, the unit tests and every other preview load nothing and send nothing. The key is public by design (it is in
+the page), but it is never put in git or in tests: use `NEXT_PUBLIC_POSTHOG_KEY=phc_test` to see the wiring locally.
+
+**What is tracked.** Page views (path only), and these events, each sent after the action succeeded (a refusal sends only its HTTP
+status). Every event also carries `role` (`nurse`, `agency` or `admin`) when someone is signed in, and nothing else about them.
+
+| Event | Properties | When |
+|---|---|---|
+| `$pageview` | none (the path, as `$pathname`) | A page opens. `/`, `/nurse`, `/agency`, `/admin`, or `/shifts/:id`, `/nurses/:id`, `/agencies/:id`; anything else is `/other` |
+| `signed_in` | `role` | The sign-in form succeeds |
+| `shift_claimed` | none | A claim succeeds |
+| `claim_refused` | `status` (400 to 599) | The server refuses a claim |
+| `shift_cancelled` | `reason` (`no-show` or `advance`) | A cancel succeeds. `role` is the actor's |
+| `shifts_bulk_cancelled` | `count` | A bulk cancel finishes, with at least one cancelled |
+| `shift_posted` | none | An agency posts a shift |
+| `credential_uploaded` | none | A nurse uploads a credential |
+| `credential_reviewed` | `result` (`approved` or `rejected`) | The admin reviews a credential |
+| `export_downloaded` | `list` (`timesheets` or `audit_log`) | "Export CSV" is clicked (the browser then downloads the file) |
+| `quick_jump_opened` | none | The quick jump (Cmd+K) opens |
+| `theme_changed` | `theme` (`system`, `light` or `dark`) | The theme choice changes |
+
+**What is never tracked.** No names, emails, ids of people or records, search text, file names, dates or document data. No query
+string (it holds search text), no record id (it becomes `:id`), no referrer. No session recording, no autocapture, no heatmaps,
+no dead or rage clicks, no surveys, no error capture, no feature flags. `identify`, `alias` and `group` are never called, so
+there are no person profiles. Do Not Track is respected. Nothing is stored in the browser (`persistence: "memory"`: no cookie, no
+local storage), so a reload is a new anonymous visitor, and signing out or signing in as someone else calls `reset()`.
+
+**How it is kept that way**, in three layers, each enough on its own (`src/lib/client/analytics.ts`, tested in
+`tests/client-analytics.test.ts`):
+
+1. `track` is the only way to send an event: one typed function per event above, with fixed words or a number as its only
+   properties. A call site cannot pass free text, a name or an id.
+2. `before_send` (`sanitizeEvent`) runs on everything PostHog is about to send. It drops every event that is not on the list
+   (so `$autocapture`, `$identify`, `$pageleave`, `$exception` and the rest never leave), rebuilds the properties from an allowlist,
+   checks each value again, rebuilds `$pathname` with `safePath`, and removes `$set`, `$set_once` and `$unset`. `$current_url`,
+   `$referrer`, `$referring_domain`, `$initial_*`, the title, the time zone and the screen size are gone.
+3. The PostHog settings switch off everything that reads the page or the person (`POSTHOG_CONFIG`).
+
+The PostHog project has the same locks on its side, as a second line: client IPs are discarded, and session recording, autocapture,
+heatmaps, dead clicks and surveys are off. The settings in the code are still required.
+
+**The `/ingest` proxy.** The browser sends events to our own address, `/ingest`, so a Content-Security-Policy can stay at
+`connect-src 'self'` and blockers that match PostHog's host do not drop them. `ui_host` is `https://us.posthog.com`. It is a route
+(`src/app/ingest/[[...path]]/route.ts`, rules in `src/lib/ingest.ts`), not the `rewrites` PostHog's guide shows, because a rewrite
+forwards every request header: the session cookie (`__Host-shiftpatch_session`, which the browser does send to our own address) and
+the `Authorization` header would reach PostHog. The route builds its own request instead:
+
+- Fixed hosts (`us.i.posthog.com`, `us-assets.i.posthog.com`), so the caller cannot choose where it goes, and no redirect is followed.
+- Only `POST /ingest/e`, `/ingest/i/v0/e` and `/ingest/batch` (events, up to 512 KB) and `GET /ingest/static/<file>` (one file name).
+  Anything else is a 404 `{ "error": "Not found" }`, another method a 405, a larger body a 413, and PostHog being down a 502.
+- Only `Content-Type` and `User-Agent` go upstream, and only the query keys the library sets (`compression`, `ip`, `_`, `ver`,
+  `retry_count`). No cookie, no `Authorization`, no referrer (it holds the page's query string), no visitor address.
+- Nothing comes back but the status, the content type and, for a script, its caching. No cookie from PostHog.
+- It needs no sign-in (the sign-in page reports too), writes no audit row, and is never cached.
+- `skipTrailingSlashRedirect` is on in `next.config.ts`, because PostHog's paths end in a slash.
+
+`pnpm e2e` builds without a key and checks that a whole session sends nothing to `/ingest` or outside the app
+(`e2e/analytics.e2e.ts`). The proxy's rules are in `tests/ingest.test.ts`.
