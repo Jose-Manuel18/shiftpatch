@@ -5,10 +5,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { currentSection } from "@/lib/client/section-spy";
+import { useJumpSections } from "./quick-jump";
 
-export type SectionLink = { id: string; label: string };
+/** `search` is the prefix of the list in the section that has a search field, so the quick jump can offer "searched for". */
+export type SectionLink = { id: string; label: string; search?: string };
 
 export function SectionLinks({ sections }: { sections: readonly SectionLink[] }) {
+  useJumpSections(sections);
   const [nav, setNav] = useState<HTMLElement | null>(null);
   const [current, setCurrent] = useState<string | undefined>(sections[0]?.id);
   /** The link the person just pressed. It only matters at the bottom of a short page, and ends with the first scroll away from it. */

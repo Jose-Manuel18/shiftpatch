@@ -11,6 +11,8 @@ export type ListData<Row> = {
   refreshing: boolean;
   /** The server's message when the last request failed. */
   error?: string;
+  /** The HTTP status of that failure (a record page tells "not found" from "the server is down"). 0 when no answer came. */
+  errorStatus?: number;
   /** Whether any request has ever succeeded. A failure before that shows the failed state, after it a note over the old rows. */
   hasLoaded: boolean;
   /** When the rows were last fetched, as a time stamp. */
@@ -22,17 +24,17 @@ export const initialListData = <Row>(): ListData<Row> => ({ phase: "loading", ro
 export type ListEvent<Row> =
   | { type: "request" }
   | { type: "success"; rows: Row[]; total: number; at: number }
-  | { type: "failure"; message: string };
+  | { type: "failure"; message: string; status?: number };
 
 export function listReducer<Row>(state: ListData<Row>, event: ListEvent<Row>): ListData<Row> {
   switch (event.type) {
     case "request":
       // Before anything has loaded, a retry goes back to the skeleton. After, the rows stay and dim.
-      return state.hasLoaded ? { ...state, refreshing: true } : { ...state, phase: "loading", refreshing: false, error: undefined };
+      return state.hasLoaded ? { ...state, refreshing: true } : { ...state, phase: "loading", refreshing: false, error: undefined, errorStatus: undefined };
     case "success":
       return { phase: "ready", rows: event.rows, total: event.total, refreshing: false, hasLoaded: true, updatedAt: event.at };
     case "failure":
-      return { ...state, phase: "failed", refreshing: false, error: event.message };
+      return { ...state, phase: "failed", refreshing: false, error: event.message, errorStatus: event.status };
   }
 }
 

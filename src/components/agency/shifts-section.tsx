@@ -4,11 +4,12 @@
 // cancel pair on filled rows, and the names of the nurses who hold or held them (DESIGN.md "Agency"). Everything the
 // person sees comes from the server one page at a time: the list, its counts and the directory.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
 import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
+import type { BulkOutcome } from "@/lib/client/bulk-cancel";
 import { emptyPostShift, type PostShiftValues } from "@/lib/client/post-shift";
 import type { Shift, ShiftCounts } from "@/lib/client/types";
 import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from "@/components/list/list-bar";
@@ -16,13 +17,14 @@ import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { DateWindowControl, WindowCount, useDateWindow } from "@/components/list/date-window";
 import { SortHeader } from "@/components/list/sort-header";
 import { SortSelect } from "@/components/list/sort-select";
-import { useChanged } from "@/components/list/use-changed";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { useNow } from "@/components/list/use-now";
 import { Section } from "@/components/list/section";
-import { PersonName, useNames } from "@/components/shell/names";
+import { usePageSync, useMarked, useReportUpdated } from "@/components/list/sync";
+import { PersonName, usePeople } from "@/components/shell/names";
 import { CancelPair } from "@/components/shifts/cancel-pair";
+import { BulkBar, SelectAllBox, SelectBox, rowClass, useSelection } from "@/components/shifts/selection";
 import { ShiftId, ShiftWhen } from "@/components/shifts/shift-cells";
 import { Button } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
@@ -46,26 +48,19 @@ const SORTS = sortOptions([
 /** A shift and whether a cancel reopened it (one `GET /api/cancellations?shiftId=` call for the open rows on the page). */
 type ShiftRow = Shift & { reopened: boolean };
 
-type Props = {
-  agencyId: string;
-  /** Goes up when something elsewhere on the page changed this list (a cancel, a post). */
-  tick: number;
-  /** Ask every list on the page to load again. */
-  refreshAll: () => void;
-  onLoaded: (at: number) => void;
-};
-
-export function ShiftsSection({ agencyId, tick, refreshAll, onLoaded }: Props) {
+export function ShiftsSection({ agencyId }: { agencyId: string }) {
+  const { tick, refreshAll, mark } = usePageSync();
   const url = useListUrl(SHIFTS);
   const { state } = url;
   const dates = useDateWindow("shifts", "shifts");
   const now = useNow();
-  const { changed, mark } = useChanged();
   const [formOpen, setFormOpen] = useState(false);
   const [remembered, setRemembered] = useState<PostShiftValues>(emptyPostShift);
 
   const apiQuery = { ...toApiQuery(state, SHIFTS), ...windowQuery(dates.window, localToday()) };
   const queryKey = JSON.stringify([apiQuery, tick]);
+  // The selection is this page of this query. While rows are ticked the list does not refresh under them.
+  const selection = useSelection(JSON.stringify(apiQuery));
 
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -90,7 +85,7 @@ export function ShiftsSection({ agencyId, tick, refreshAll, onLoaded }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [agencyId, queryKey],
   );
-  const list = useListData<ShiftRow>({ load, queryKey });
+  const list = useListData<ShiftRow>({ load, queryKey, paused: selection.selected.size > 0 });
   useClampPage(list, state, url.go);
 
   const windowQueryKey = JSON.stringify([dates.window, tick]);
@@ -105,12 +100,12 @@ export function ShiftsSection({ agencyId, tick, refreshAll, onLoaded }: Props) {
   const counts = useListData<{ counts: ShiftCounts; total: number }>({ load: loadCounts, queryKey: windowQueryKey });
   const summary = counts.rows[0];
 
-  const { updatedAt } = list;
-  useEffect(() => {
-    if (updatedAt !== undefined) onLoaded(updatedAt);
-  }, [updatedAt, onLoaded]);
+  useReportUpdated(list.updatedAt);
 
-  const nameOf = useNames(list.rows.map((row) => row.claimedBy));
+  const people = usePeople(list.rows.map((row) => row.claimedBy));
+  const marked = useMarked(list.rows.map((row) => row.id));
+  const filledIds = list.rows.filter((row) => row.status === "filled").map((row) => row.id);
+  const picked = list.rows.filter((row) => row.status === "filled" && selection.selected.has(row.id));
   const range = resolveWindow(dates.window, localToday());
   const empty = list.rows.length === 0;
 
@@ -137,8 +132,26 @@ export function ShiftsSection({ agencyId, tick, refreshAll, onLoaded }: Props) {
     refreshAll();
   }
 
+  function bulkDone(outcome: BulkOutcome) {
+    mark(...outcome.results.filter((result) => result.ok).map((result) => result.id));
+    selection.clear();
+    refreshAll();
+  }
+
+  const postButton = (
+    <Button variant="primary" id="post-shift-button" aria-expanded={formOpen} aria-controls="post-shift" onClick={openForm} data-testid="agency-post-shift-button">
+      <PlusIcon />
+      Post a shift
+    </Button>
+  );
+
   return (
     <Section id="shifts" title="Shifts" hint="Every shift this agency posted. Any nurse on the roster can claim an open one.">
+      {picked.length > 0 ? (
+        <BulkBar shifts={picked} now={now} onDone={bulkDone} onClear={selection.clear}>
+          {postButton}
+        </BulkBar>
+      ) : (
       <ListBar label="Shifts">
         <StatusFilter
           label="Filter shifts by status"
@@ -161,16 +174,18 @@ export function ShiftsSection({ agencyId, tick, refreshAll, onLoaded }: Props) {
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
         <Pager state={state} total={list.total} href={(page) => url.href({ page })} onRows={(rows) => url.go({ rows })} label="shifts" />
-        <Button variant="primary" id="post-shift-button" aria-expanded={formOpen} aria-controls="post-shift" onClick={openForm} data-testid="agency-post-shift-button">
-          <PlusIcon />
-          Post a shift
-        </Button>
+        {postButton}
       </ListBar>
+
+      )}
 
       {formOpen && <PostShiftForm initial={remembered} onClose={closeForm} onPosted={posted} />}
 
       {!empty && (
         <div className="shifts-head cols-agency-shifts">
+          <span className="pick">
+            <SelectAllBox pageIds={filledIds} selection={selection} label="Select every filled shift on this page" />
+          </span>
           <SortHeader as="span" field="date" label="Date" current={state.sort} onSort={(sort) => url.go({ sort })} />
           <span>Time</span>
           <SortHeader as="span" field="role" label="Role" current={state.sort} onSort={(sort) => url.go({ sort })} />
@@ -201,9 +216,10 @@ export function ShiftsSection({ agencyId, tick, refreshAll, onLoaded }: Props) {
           ),
         }}
       >
-        <ul className="shifts act-below cols-agency-shifts" aria-labelledby="shifts-h">
+        <ul className="shifts act-below cols-agency-shifts has-pick" aria-labelledby="shifts-h">
           {list.rows.map((shift) => (
-            <li key={shift.id} data-testid="shift-list-item" className={changed.has(shift.id) ? "is-new" : undefined}>
+            <li key={shift.id} data-testid="shift-list-item" className={rowClass(marked.has(shift.id), selection.selected.has(shift.id))}>
+              <span className="pick">{shift.status === "filled" && <SelectBox shiftId={shift.id} selection={selection} />}</span>
               <ShiftWhen date={shift.date} startTime={shift.startTime} endTime={shift.endTime} />
               <div className="what">
                 <span className="role">{shift.role}</span>
@@ -212,7 +228,7 @@ export function ShiftsSection({ agencyId, tick, refreshAll, onLoaded }: Props) {
                 </span>
                 {shift.claimedBy ? (
                   <span className="nurse">
-                    <PersonName id={shift.claimedBy} nameOf={nameOf} />
+                    <PersonName id={shift.claimedBy} people={people} kind="nurse" />
                   </span>
                 ) : (
                   <span className="nurse muted">Nobody yet</span>

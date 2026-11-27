@@ -1,50 +1,31 @@
 "use client";
 
 // The admin's page (DESIGN.md section 7, "Admin"): five sections on one page, nothing behind a tab or a menu, so every test
-// ID is in the page from the first paint (AGENTS.md rule 32). They share one thing: after an action every list asks again.
+// ID is in the page from the first paint (AGENTS.md rule 32). They share the page's sync: after an action every list asks again.
 
 import { Suspense } from "react";
-import { localTime } from "@/lib/client/shift-time";
+import { PageSyncProvider } from "@/components/list/sync";
+import { Updated } from "@/components/list/updated";
 import { RolePage } from "@/components/shell/role-page";
 import { SectionLinks } from "@/components/shell/section-links";
 import { AuditSection } from "./audit-section";
 import { CancellationsSection } from "./cancellations-section";
 import { CredentialsSection } from "./credentials-section";
 import { ShiftsSection } from "./shifts-section";
-import { AdminSyncProvider, useAdminSync } from "./sync";
 import { TimesheetsSection } from "./timesheets-section";
 
 const SECTIONS = [
-  { id: "shifts", label: "Shifts" },
-  { id: "credentials", label: "Credentials" },
-  { id: "cancellations", label: "Cancellations" },
-  { id: "audit-log", label: "Audit log" },
-  { id: "timesheets", label: "Timesheets" },
+  { id: "shifts", label: "Shifts", search: "shifts" },
+  { id: "credentials", label: "Credentials", search: "credentials" },
+  { id: "cancellations", label: "Cancellations", search: "cancellations" },
+  { id: "audit-log", label: "Audit log", search: "audit" },
+  { id: "timesheets", label: "Timesheets", search: "times" },
 ] as const;
-
-/** "Updated 14:07:19. Lists refresh every 15 seconds." The time is the viewer's clock. */
-function Updated() {
-  const { updated } = useAdminSync();
-  return (
-    <span>
-      {updated !== undefined && (
-        <>
-          Updated <span className="mono">{localTime(new Date(updated))}</span>.{" "}
-        </>
-      )}
-      Lists refresh every 15 seconds.
-    </span>
-  );
-}
 
 export function AdminPage() {
   return (
-    <AdminSyncProvider>
-      <RolePage
-        role="admin"
-        facts={<Updated />}
-        nav={<SectionLinks sections={SECTIONS} />}
-      >
+    <PageSyncProvider>
+      <RolePage role="admin" facts={<Updated />} nav={<SectionLinks sections={SECTIONS} />}>
         <Suspense fallback={null}>
           <ShiftsSection />
           <CredentialsSection />
@@ -53,6 +34,6 @@ export function AdminPage() {
           <TimesheetsSection />
         </Suspense>
       </RolePage>
-    </AdminSyncProvider>
+    </PageSyncProvider>
   );
 }

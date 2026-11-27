@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { recordHref } from "@/lib/client/links";
 import { formatLength, shiftSpan, weekday } from "@/lib/client/shift-time";
 
 /**
@@ -25,10 +27,11 @@ export function ShiftWhen({ date, startTime, endTime }: { date: string; startTim
   );
 }
 
-/**
- * A shift's id in the mono cut. It becomes a link to the shift's own page with the record pages (task F5), and this is the
- * one place to change when it does.
- */
+/** A shift's id in the mono cut, a link to the shift's own page. Every role may open a shift. */
 export function ShiftId({ id }: { id: string }) {
-  return <span className="id">{id}</span>;
+  return (
+    <Link className="id" href={recordHref("shift", id)}>
+      {id}
+    </Link>
+  );
 }

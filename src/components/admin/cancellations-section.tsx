@@ -3,8 +3,7 @@
 // Section 3 of the admin page: every cancellation, newest first, with who held the shift and who cancelled it. Names come
 // from the directory, one request per page (DESIGN.md "Names").
 
-import { useEffect } from "react";
-import { formatStamp } from "@/lib/client/admin";
+import { formatStamp } from "@/lib/client/shift-time";
 import { fetchList } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import type { Cancellation } from "@/lib/client/types";
@@ -14,11 +13,11 @@ import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
-import { PersonName, useNames } from "@/components/shell/names";
+import { usePageSync, useReportUpdated } from "@/components/list/sync";
+import { PersonName, usePeople } from "@/components/shell/names";
 import { ShiftId } from "@/components/shifts/shift-cells";
 import { Tag } from "@/components/ui/tag";
 import { TableFrame } from "./table-frame";
-import { useAdminSync } from "./sync";
 import { useFilterCounts } from "./use-filter-counts";
 
 const REASONS = ["no-show", "advance"] as const;
@@ -34,7 +33,7 @@ export const CANCELLATIONS_LIST: ListConfig = {
 
 export function CancellationsSection() {
   const { state, href, go } = useListUrl(CANCELLATIONS_LIST);
-  const { tick, loaded } = useAdminSync();
+  const { tick } = usePageSync();
 
   const query = toApiQuery(state, CANCELLATIONS_LIST);
   const list = useListData<Cancellation>({
@@ -44,12 +43,9 @@ export function CancellationsSection() {
   useClampPage(list, state, go);
   const counts = useFilterCounts({ path: "/api/cancellations", param: "reason", values: REASONS, q: state.q, tick });
 
-  const { updatedAt } = list;
-  useEffect(() => {
-    if (updatedAt !== undefined) loaded(updatedAt);
-  }, [updatedAt, loaded]);
+  useReportUpdated(list.updatedAt);
 
-  const nameOf = useNames(list.rows.flatMap((row) => [row.previousNurseId, row.cancelledBy]));
+  const people = usePeople(list.rows.flatMap((row) => [row.previousNurseId, row.cancelledBy]));
 
   return (
     <Section id="cancellations" title="Cancellations" hint="Each time a filled shift was cancelled, and why. Times are on this device's clock.">
@@ -89,10 +85,10 @@ export function CancellationsSection() {
                   <Tag>{row.reason}</Tag>
                 </td>
                 <td>
-                  <PersonName id={row.previousNurseId} nameOf={nameOf} />
+                  <PersonName id={row.previousNurseId} people={people} kind="nurse" />
                 </td>
                 <td>
-                  <PersonName id={row.cancelledBy} nameOf={nameOf} />
+                  <PersonName id={row.cancelledBy} people={people} />
                 </td>
               </tr>
             ))}

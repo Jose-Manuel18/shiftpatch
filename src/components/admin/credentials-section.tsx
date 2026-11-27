@@ -4,23 +4,25 @@
 // opened and read, then approved or rejected one at a time: there is no bulk approve, because approving means somebody
 // looked at the document (AGENTS.md rule 30).
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { api } from "@/lib/client/api";
-import { canReview, formatStamp, REVIEW_MESSAGES, type Credential, type ReviewDecision } from "@/lib/client/admin";
+import { canReview, REVIEW_MESSAGES, type ReviewDecision } from "@/lib/client/admin";
+import { formatStamp } from "@/lib/client/shift-time";
+import type { Credential } from "@/lib/client/types";
 import { fetchList } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
-import { useChanged } from "@/components/list/use-changed";
+import { useMarked, usePageSync, useReportUpdated } from "@/components/list/sync";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { useAction } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
+import { RecordLink } from "@/components/shifts/record-link";
 import { TableFrame } from "./table-frame";
-import { useAdminSync } from "./sync";
 import { useFilterCounts } from "./use-filter-counts";
 
 const STATUSES = ["pending", "approved", "rejected"] as const;
@@ -34,23 +36,26 @@ export const CREDENTIALS_LIST: ListConfig = {
   defaultRows: 10,
 };
 
-export function CredentialsSection() {
-  const { state, href, go } = useListUrl(CREDENTIALS_LIST);
-  const { tick, refreshAll, loaded } = useAdminSync();
-  const { changed, mark } = useChanged();
+/** On a nurse's own record page the list is that nurse's credentials, every status: the inbox default is the admin page's. */
+const NURSE_CREDENTIALS_LIST: ListConfig = { ...CREDENTIALS_LIST, defaultFilter: undefined };
 
-  const query = toApiQuery(state, CREDENTIALS_LIST);
+/** The credentials to review (the admin page), or one nurse's credentials (`nurseId`, on the nurse's record page). */
+export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
+  const config = nurseId ? NURSE_CREDENTIALS_LIST : CREDENTIALS_LIST;
+  const { state, href, go } = useListUrl(config);
+  const { tick, refreshAll, mark } = usePageSync();
+
+  const scope: Record<string, string> = nurseId ? { nurseId } : {};
+  const query = { ...toApiQuery(state, config), ...scope };
   const list = useListData<Credential>({
     queryKey: JSON.stringify([query, tick]),
     load: (signal) => fetchList<Credential>("/api/credentials", "credentials", query, signal),
   });
   useClampPage(list, state, go);
-  const counts = useFilterCounts({ path: "/api/credentials", param: "status", values: STATUSES, q: state.q, tick });
+  const counts = useFilterCounts({ path: "/api/credentials", param: "status", values: STATUSES, q: state.q, tick, extra: scope });
+  const marked = useMarked(list.rows.map((credential) => credential.id));
 
-  const { updatedAt } = list;
-  useEffect(() => {
-    if (updatedAt !== undefined) loaded(updatedAt);
-  }, [updatedAt, loaded]);
+  useReportUpdated(list.updatedAt);
 
   function reviewed(id: string, ok: boolean) {
     if (ok) mark(id);
@@ -66,7 +71,7 @@ export function CredentialsSection() {
           href={(filter) => href({ filter })}
           items={[...STATUSES.map((status) => ({ value: status, label: status, count: counts?.[status] })), { value: ALL, label: "all", count: counts?.[ALL] }]}
         />
-        <SearchField name="credentials.q" label="Search credentials" placeholder="Search nurse or file name" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
+        <SearchField name="credentials.q" label="Search credentials" placeholder={nurseId ? "Search file name" : "Search nurse or file name"} value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} />
         <Pager state={state} total={list.total} label="credentials" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
@@ -75,7 +80,7 @@ export function CredentialsSection() {
         <table className="tt">
           <thead>
             <tr>
-              <SortHeader field="nurseName" label="Nurse" current={state.sort} onSort={(sort) => go({ sort })} />
+              {nurseId ? <th scope="col">Credential</th> : <SortHeader field="nurseName" label="Nurse" current={state.sort} onSort={(sort) => go({ sort })} />}
               <th scope="col">File</th>
               <SortHeader field="expiresOn" label="Expires" current={state.sort} onSort={(sort) => go({ sort })} />
               <SortHeader field="createdAt" label="Uploaded" current={state.sort} onSort={(sort) => go({ sort })} />
@@ -87,12 +92,20 @@ export function CredentialsSection() {
           </thead>
           <tbody>
             {list.rows.map((credential) => (
-              <tr key={credential.id} className={changed.has(credential.id) ? "is-new" : undefined}>
+              <tr key={credential.id} className={marked.has(credential.id) ? "is-new" : undefined}>
                 <td>
-                  {credential.nurseName}
-                  <span className="sub mono">
-                    {credential.nurseId} · {credential.id}
-                  </span>
+                  {nurseId ? (
+                    <span className="mono">{credential.id}</span>
+                  ) : (
+                    <>
+                      <RecordLink kind="nurse" id={credential.nurseId}>
+                        {credential.nurseName}
+                      </RecordLink>
+                      <span className="sub mono">
+                        {credential.nurseId} · {credential.id}
+                      </span>
+                    </>
+                  )}
                 </td>
                 <td>
                   {/* The file route is private. A plain link sends the session cookie, so it opens for the admin and for nobody else. */}
@@ -123,9 +136,9 @@ export function CredentialsSection() {
         noun={state.filter === ALL ? "credentials" : `${state.filter} credentials`}
         q={state.q}
         searchHint="Search finds a nurse's name or id, or a file name."
-        filtered={state.filter !== ALL && state.filter !== "pending"}
+        filtered={state.filter !== ALL && (nurseId !== undefined || state.filter !== "pending")}
         empty={
-          state.filter === "pending"
+          state.filter === "pending" && !nurseId
             ? { title: "Nothing to review.", text: "A new upload from a nurse shows here." }
             : { title: "No credentials yet.", text: "A nurse's upload shows here, then waits for review." }
         }

@@ -1,6 +1,6 @@
 "use client";
 
-// The frame of every signed-in page: skip link, top bar (wordmark, name and role, theme, sign out), the pinned banner,
+// The frame of every signed-in page: skip link, top bar (wordmark, quick jump, theme, name and role, sign out), the pinned banner,
 // and the role guard (DESIGN.md "Addresses"). The top bar scrolls away. Only the banner and each section's bar pin.
 
 import Link from "next/link";
@@ -12,6 +12,7 @@ import { Banner, useAction } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { Wordmark } from "@/components/ui/wordmark";
+import { QuickJumpButton, QuickJumpProvider } from "./quick-jump";
 import { useSession } from "./session";
 import { ThemeControl } from "./theme-control";
 
@@ -31,7 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (guard.kind !== "allow" || !session.user) return <p className="page muted" role="status">Checking your session</p>;
 
   return (
-    <>
+    <QuickJumpProvider>
       <a className="skip-link" href="#content">
         Skip to content
       </a>
@@ -40,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="page" id="content" tabIndex={-1}>
         {children}
       </main>
-    </>
+    </QuickJumpProvider>
   );
 }
 
@@ -60,6 +61,7 @@ function TopBar({ name, role }: { name: string; role: string }) {
   return (
     <header className="topbar">
       <Wordmark />
+      <QuickJumpButton />
       <ThemeControl />
       <div className="who">
         <span>{name}</span>

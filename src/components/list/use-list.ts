@@ -4,6 +4,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { ApiError } from "@/lib/client/api";
 import { initialListData, listReducer, REFRESH_MS, shouldRefresh, type ListData } from "@/lib/client/list-data";
 import { listHref, parseListState, type ListConfig, type ListState } from "@/lib/client/list-state";
 
@@ -76,7 +77,7 @@ export function useListData<Row>({ load, queryKey, paused = false, refreshMs = R
     } catch (error) {
       if (mine !== sequence.current || (error instanceof DOMException && error.name === "AbortError")) return;
       if (error instanceof Error && "status" in error && error.status === 401) return;
-      dispatch({ type: "failure", message: error instanceof Error ? error.message : "Unknown error" });
+      dispatch({ type: "failure", message: error instanceof Error ? error.message : "Unknown error", status: error instanceof ApiError ? error.status : undefined });
     } finally {
       if (controller.current === abort && mine === sequence.current) controller.current = null;
     }

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
-import type { Shift } from "@/lib/client/nurse";
+import type { Shift } from "@/lib/client/types";
 import { BarSpacer, CountText, ListBar, Pager } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { DateWindowControl, WindowCount, useDateWindow } from "@/components/list/date-window";
@@ -12,9 +12,10 @@ import { Section } from "@/components/list/section";
 import { SortSelect } from "@/components/list/sort-select";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { useClampPage } from "@/components/list/use-clamp-page";
+import { usePageSync, useMarked } from "@/components/list/sync";
 import { useSession } from "@/components/shell/session";
-import { CancelPair, ShiftLine, ShiftsHead } from "./shift-line";
-import { useMarkedRow, useNurseSync } from "./sync";
+import { NurseCancelPair } from "@/components/shifts/page-actions";
+import { ShiftLine, ShiftsHead } from "./shift-line";
 
 export const MINE_LIST: ListConfig = { prefix: "mine", sorts: ["date", "role", "agencyName"], defaultSort: "-date", defaultRows: 10 };
 
@@ -32,7 +33,7 @@ export function MyShifts() {
   const { user } = useSession();
   const { state, href, go } = useListUrl(MINE_LIST);
   const dates = useDateWindow("mine", "shifts");
-  const { tick } = useNurseSync();
+  const { tick } = usePageSync();
 
   const me = user?.id ?? "";
   const query = useMemo(() => toApiQuery(state, MINE_LIST), [state]);
@@ -42,7 +43,7 @@ export function MyShifts() {
     load: (signal) => fetchList<Shift>("/api/shifts", "shifts", { ...query, claimedBy: me, ...windowQuery(dates.window, localToday()) }, signal),
   });
   useClampPage(list, state, go);
-  const marked = useMarkedRow(list.rows.map((shift) => shift.id));
+  const marked = useMarked(list.rows.map((shift) => shift.id));
 
   const range = resolveWindow(dates.window, localToday());
   const showAll = () => dates.go({ dates: "", from: "", to: "" });
@@ -71,8 +72,8 @@ export function MyShifts() {
       >
         <ul className="shifts act-below" aria-labelledby="my-shifts-h">
           {list.rows.map((shift) => (
-            <ShiftLine key={shift.id} shift={shift} marked={shift.id === marked}>
-              <CancelPair shift={shift} />
+            <ShiftLine key={shift.id} shift={shift} marked={marked.has(shift.id)}>
+              <NurseCancelPair shift={shift} />
             </ShiftLine>
           ))}
         </ul>

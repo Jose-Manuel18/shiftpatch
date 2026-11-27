@@ -3,26 +3,25 @@
 // Section 5 of the admin page: every timesheet, one line per filled shift up to today, latest first. The server filters by
 // search and dates, sorts and pages; the CSV export carries the same search, sort and dates and holds every matching line.
 
-import { useEffect } from "react";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
 import { exportHref } from "@/lib/client/export-url";
 import { fetchList } from "@/lib/client/fetch-list";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
-import { formatHours } from "@/lib/client/nurse";
-import { shiftSpan } from "@/lib/client/shift-time";
+import { formatHours, shiftSpan } from "@/lib/client/shift-time";
 import type { Timesheet } from "@/lib/client/types";
 import { BarSpacer, CountText, ListBar, Pager, SearchField } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { DateWindowControl, WindowCount, useDateWindow } from "@/components/list/date-window";
 import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
+import { usePageSync, useReportUpdated } from "@/components/list/sync";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { useNow } from "@/components/list/use-now";
+import { RecordLink } from "@/components/shifts/record-link";
 import { ShiftId } from "@/components/shifts/shift-cells";
 import { DownloadIcon } from "@/components/ui/icons";
 import { TableFrame } from "./table-frame";
-import { useAdminSync } from "./sync";
 
 export const TIMES_LIST: ListConfig = {
   prefix: "times",
@@ -31,23 +30,23 @@ export const TIMES_LIST: ListConfig = {
   defaultRows: 10,
 };
 
-export function TimesheetsSection() {
+/** Every timesheet (the admin page), or one nurse's or one agency's (a record page). Only the admin may ask for a nurse or an agency (README). */
+export type TimesheetsScope = { nurseId?: string; agencyId?: string };
+
+export function TimesheetsSection({ scope = {} }: { scope?: TimesheetsScope }) {
   const { state, href, go } = useListUrl(TIMES_LIST);
   const dates = useDateWindow("times", "timesheets");
-  const { tick, loaded } = useAdminSync();
+  const { tick } = usePageSync();
   const now = useNow();
 
-  const query = toApiQuery(state, TIMES_LIST);
+  const query = { ...toApiQuery(state, TIMES_LIST), ...scope };
   const list = useListData<Timesheet>({
     queryKey: JSON.stringify([query, dates.window, tick]),
     load: (signal) => fetchList<Timesheet>("/api/timesheets", "timesheets", { ...query, ...windowQuery(dates.window, localToday()) }, signal),
   });
   useClampPage(list, state, go);
 
-  const { updatedAt } = list;
-  useEffect(() => {
-    if (updatedAt !== undefined) loaded(updatedAt);
-  }, [updatedAt, loaded]);
+  useReportUpdated(list.updatedAt);
 
   const range = resolveWindow(dates.window, localToday(now));
   const showAll = () => dates.go({ dates: "", from: "", to: "" });
@@ -60,7 +59,7 @@ export function TimesheetsSection() {
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
         <Pager state={state} total={list.total} label="timesheets" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
-        <a className="btn" href={exportHref("/api/timesheets/export", { q: state.q, sort: state.sort, ...range })}>
+        <a className="btn" href={exportHref("/api/timesheets/export", { q: state.q, sort: state.sort, ...range, ...scope })}>
           <DownloadIcon />
           Export CSV
         </a>
@@ -73,8 +72,8 @@ export function TimesheetsSection() {
               <th scope="col">Time</th>
               <SortHeader field="hours" label="Hours" current={state.sort} onSort={(sort) => go({ sort })} numeric />
               <th scope="col">Role</th>
-              <SortHeader field="nurseName" label="Nurse" current={state.sort} onSort={(sort) => go({ sort })} />
-              <SortHeader field="agencyName" label="Agency" current={state.sort} onSort={(sort) => go({ sort })} />
+              {!scope.nurseId && <SortHeader field="nurseName" label="Nurse" current={state.sort} onSort={(sort) => go({ sort })} />}
+              {!scope.agencyId && <SortHeader field="agencyName" label="Agency" current={state.sort} onSort={(sort) => go({ sort })} />}
               <th scope="col">Shift</th>
             </tr>
           </thead>
@@ -92,8 +91,20 @@ export function TimesheetsSection() {
                 </td>
                 <td className="num">{formatHours(row.hours)}</td>
                 <td className="strong">{row.role}</td>
-                <td>{row.nurseName}</td>
-                <td>{row.agencyName}</td>
+                {!scope.nurseId && (
+                  <td>
+                    <RecordLink kind="nurse" id={row.nurseId}>
+                      {row.nurseName}
+                    </RecordLink>
+                  </td>
+                )}
+                {!scope.agencyId && (
+                  <td>
+                    <RecordLink kind="agency" id={row.agencyId}>
+                      {row.agencyName}
+                    </RecordLink>
+                  </td>
+                )}
                 <td className="m">
                   <ShiftId id={row.shiftId} />
                 </td>

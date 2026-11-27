@@ -15,12 +15,12 @@ import {
   AUTO_UPLOAD_MS,
   UPLOAD_HINT,
   fileProblem,
-  formatInstant,
   shouldAutoUpload,
   uploadKey,
   uploadingHint,
-  type Credential,
 } from "@/lib/client/nurse";
+import { formatInstant } from "@/lib/client/shift-time";
+import type { Credential } from "@/lib/client/types";
 import { useAction, useBanner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
@@ -29,7 +29,7 @@ import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { Section } from "@/components/list/section";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { useClampPage } from "@/components/list/use-clamp-page";
-import { useMarkedRow, useNurseSync } from "./sync";
+import { useMarked, usePageSync } from "@/components/list/sync";
 
 export const CREDS_LIST: ListConfig = { prefix: "creds", defaultRows: 10 };
 
@@ -37,19 +37,19 @@ const FILE_FIELD_ERROR_ID = "credential-file-note";
 
 export function CredentialSection() {
   const { state, href, go } = useListUrl(CREDS_LIST);
-  const { tick, markChanged, refreshAll } = useNurseSync();
+  const { tick, mark, refreshAll } = usePageSync();
 
   const query = useMemo(() => toApiQuery(state, CREDS_LIST), [state]);
   const queryKey = JSON.stringify([query, tick]);
   const list = useListData<Credential>({ queryKey, load: (signal) => fetchList<Credential>("/api/credentials", "credentials", query, signal) });
   useClampPage(list, state, go);
-  const marked = useMarkedRow(list.rows.map((credential) => credential.id));
+  const marked = useMarked(list.rows.map((credential) => credential.id));
 
   return (
     <Section id="credential" title="Credential" hint="An admin reviews each upload. A new upload replaces one still waiting for review.">
       <CredentialForm
         onUploaded={(credential) => {
-          markChanged(credential.id);
+          mark(credential.id);
           // The new upload is the newest row, so the list goes back to its first page to show it.
           if (state.page > 1) go({ page: 1 }, { replace: true });
           refreshAll();
@@ -86,7 +86,7 @@ export function CredentialSection() {
             </thead>
             <tbody>
               {list.rows.map((credential) => (
-                <CredentialRow key={credential.id} credential={credential} marked={credential.id === marked} />
+                <CredentialRow key={credential.id} credential={credential} marked={marked.has(credential.id)} />
               ))}
             </tbody>
           </table>

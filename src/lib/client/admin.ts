@@ -3,20 +3,7 @@
 
 import { buildUrl, type Query } from "./api";
 import { ALL, type ListState } from "./list-state";
-
-export type CredentialStatus = "pending" | "approved" | "rejected";
-
-/** One row of `GET /api/credentials` (the admin sees every nurse's). The file bytes never come in JSON. */
-export type Credential = {
-  id: string;
-  nurseId: string;
-  nurseName: string;
-  expiresOn: string;
-  status: CredentialStatus;
-  fileName: string | null;
-  hasFile: boolean;
-  createdAt: string;
-};
+import type { Credential } from "./types";
 
 /** One row of `GET /api/audit-log`. `actorId` and `actorName` are null for a failed sign-in with no account. */
 export type AuditEntry = {
@@ -97,13 +84,6 @@ export async function countByValue(values: readonly string[], count: (value: str
 }
 
 const two = (value: number) => String(value).padStart(2, "0");
-
-/** `2026-11-26 14:07:12` on the viewer's clock. Anything that is not a date is printed as it came. */
-export function formatStamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
-}
 
 /** The viewer's zone as the audit log's hint names it: `UTC−04:00`, `UTC+05:30`. `offsetMinutes` is `-date.getTimezoneOffset()`. */
 export function zoneLabel(offsetMinutes: number): string {

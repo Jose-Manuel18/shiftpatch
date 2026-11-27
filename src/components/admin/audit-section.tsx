@@ -3,21 +3,22 @@
 // Section 4 of the admin page: the audit log. Years of history is one page of 10 rows with a count; the search, the outcome
 // filter, the sort and the paging all run on the server, and "Export CSV" downloads every matching line (README, "CSV export").
 
-import { useEffect, useSyncExternalStore } from "react";
-import { actorText, auditExportHref, detailText, formatStamp, zoneLabel, type AuditEntry } from "@/lib/client/admin";
+import { useSyncExternalStore } from "react";
+import { actorText, auditExportHref, detailText, zoneLabel, type AuditEntry } from "@/lib/client/admin";
+import { formatStamp } from "@/lib/client/shift-time";
 import { fetchList } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
+import { usePageSync, useReportUpdated } from "@/components/list/sync";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { ShiftId } from "@/components/shifts/shift-cells";
 import { DownloadIcon } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/tag";
 import { TableFrame } from "./table-frame";
-import { useAdminSync } from "./sync";
 import { useFilterCounts } from "./use-filter-counts";
 
 const OUTCOMES = ["ok", "denied"] as const;
@@ -46,7 +47,7 @@ function useZone(): string | undefined {
 
 export function AuditSection() {
   const { state, href, go } = useListUrl(AUDIT_LIST);
-  const { tick, loaded } = useAdminSync();
+  const { tick } = usePageSync();
   const zone = useZone();
 
   const query = toApiQuery(state, AUDIT_LIST);
@@ -57,10 +58,7 @@ export function AuditSection() {
   useClampPage(list, state, go);
   const counts = useFilterCounts({ path: "/api/audit-log", param: "outcome", values: OUTCOMES, q: state.q, tick });
 
-  const { updatedAt } = list;
-  useEffect(() => {
-    if (updatedAt !== undefined) loaded(updatedAt);
-  }, [updatedAt, loaded]);
+  useReportUpdated(list.updatedAt);
 
   return (
     <Section
