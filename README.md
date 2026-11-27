@@ -116,6 +116,20 @@ table (2,000 rows take 1.1 ms, against 0.77 ms through the GIN index). So the ru
 `rows read <= max(4 x matches + 10 x (offset + limit) + 1,000, min(scopeRows, 2,500))`, with `scopeRows` counted
 with a plain `count(*)`. Above 2,500 rows in the scope Postgres chooses the GIN index by itself.
 
+A date window (B15, `from` and `to`) is a plain range on `shifts.date`, served by the date indexes, so it needed no new
+migration. The volume test has about 60 window requests on both shift lists, timesheets, the counts and the timesheet
+export: a day, a week, a month, one side only and an empty window, alone and with `status`, `claimedBy`, `nurseId`,
+`agencyId`, `q`, every `sort` value and deep pages, as each role. A window may read the rows it matches (the count
+behind `X-Total-Count` touches them anyway), so its budget is `10 x (offset + limit) + 1,000 + 4 x matches`; a window that
+matches little gets the plain budget. At ten times the volume that caught a real problem: for the default order Postgres
+walked the `length(id), id` index and threw away every row outside the window, so a window with no shifts in it read all
+10,002 shifts of agency-a. `listShifts` now counts a window first and, when it holds 1,000 shifts or fewer, sorts it from
+its date index (`length(id) + 0` stops the order index from matching), so such a page reads only the shifts in the window.
+A bigger window is left to Postgres, which walks the id index when the window holds a big share of the table.
+Both runs pass: at the standard volume and at ten times (120,003 shifts), where a window page is a median of 16 ms
+and the slowest without `q` is 317 ms (a week of timesheets sorted by `hours`, which cannot use an index and reads the
+20,000 timesheets of that week).
+
 `vacuum analyze` runs after the load, as autovacuum does in production. Without the `vacuum`, the rows the bulk
 inserts leave waiting in each trigram index make Postgres price every search at a full Seq Scan.
 

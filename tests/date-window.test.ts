@@ -125,8 +125,36 @@ describe("B15 date window: GET /api/shifts", () => {
     expect(await shifts(query)).toMatchObject({ status: 400, body: { error } });
   });
 
-  it("answers 401 first, even with a bad window", async () => {
+  it("answers 401 first, even with a bad window, and writes an audit row for a signed-in 400", async () => {
     expect(await shifts("?from=nope", null)).toMatchObject({ status: 401, body: { error: "Not signed in" } });
+    expect(await db.select().from(auditLog)).toEqual([]);
+    await shifts("?from=nope");
+    expect(await db.select().from(auditLog)).toMatchObject([{ actorId: "admin-1", outcome: "denied", action: "GET /api/shifts" }]);
+  });
+});
+
+describe("B15 date window: creation order", () => {
+  // A window of up to 1,000 shifts is sorted from its date index, a bigger one may walk the id index (src/lib/shifts.ts).
+  // Both must give the same order: shorter id first, then alphabetical, so shift-9 comes before shift-10.
+  const fill = (count: number, date: string) =>
+    db.execute(`insert into shifts (agency_id, role, date, start_time, end_time) select 'agency-b', 'RN', date '${date}', '07:00', '19:00' from generate_series(1, ${count})`);
+
+  it("lists a small window in numeric id order", async () => {
+    await fill(12, "2027-01-05");
+    const { body, headers } = await shifts("?from=2027-01-05&to=2027-01-05");
+    expect(headers.get("X-Total-Count")).toBe("12");
+    expect(ids(body, "shifts")).toEqual(Array.from({ length: 12 }, (_, i) => `shift-${i + 4}`));
+    expect(ids((await shifts("?from=2027-01-05&sort=-id&limit=3")).body, "shifts")).toEqual(["shift-15", "shift-14", "shift-13"]);
+    expect(ids((await agency("agency-b", "?from=2027-01-05&limit=2&offset=5", "agency-b")).body, "shifts")).toEqual(["shift-9", "shift-10"]);
+  });
+
+  it("lists a window of more than 1,000 shifts in the same order, page by page", async () => {
+    await fill(1_100, "2027-01-05");
+    const last = await shifts("?from=2027-01-05&limit=6&offset=1095");
+    expect(last.headers.get("X-Total-Count")).toBe("1100");
+    expect(ids(last.body, "shifts")).toEqual(["shift-1099", "shift-1100", "shift-1101", "shift-1102", "shift-1103"]);
+    expect(ids((await shifts("?from=2027-01-05&limit=3&offset=5")).body, "shifts")).toEqual(["shift-9", "shift-10", "shift-11"]);
+    expect(ids((await shifts("?from=2027-01-05&limit=2&offset=994")).body, "shifts")).toEqual(["shift-998", "shift-999"]);
   });
 });
 

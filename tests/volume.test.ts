@@ -61,7 +61,11 @@ import { recorder } from "./recorder";
  *       Above 2,500 rows the planner chooses the GIN index by itself and only the normal budget applies.
  *   (g) A date window (B15, `from` and `to`) is a plain range on `shifts.date`, served by the date indexes. The page and the
  *       ordering are checked as for any list: a window gets the plain budget, and the plan must not walk the table to find it.
- *       Each window request below is a plan check, so a window that stopped using an index would fail here.
+ *       A window may read the rows it matches, up to `4 x matches` more than the plain budget, because `X-Total-Count` has to
+ *       touch every one of them anyway and, for a big window, walking the id index and discarding the rows outside the window
+ *       (about `50 / share` rows) is what Postgres chooses. A window that matches little gets the plain budget, so a plan
+ *       that walks an agency's whole list (10,002 rows at ten times) for a window with no shifts in it fails. `listShifts`
+ *       counts the window first and sorts a window of up to 1,000 shifts from its date index, to keep it so.
  *   The CSV exports (B4) page through the same list functions, 1,000 rows at a time, so each of their batch queries
  *   gets the same check with its own limit and offset. An export is allowed to take longer (`export`): it
  *   sends every matching row, by design.
@@ -306,13 +310,17 @@ async function check(requests: Probe[]): Promise<string[]> {
       matches = Number((onlyQ ?? response).headers.get("X-Total-Count") ?? 0);
     }
 
+    // (g) A window request may read the rows its window matches (the count touches them anyway).
+    const windowed = Boolean(url.searchParams.get("from") || url.searchParams.get("to"));
+    const windowMatches = windowed ? Number(response.headers.get("X-Total-Count") ?? 0) : 0;
+
     for (const { sql: text, params } of queries) {
       if (!/^select\b/i.test(text.trim())) continue; // EXPLAIN ANALYZE runs the query, so never an insert
       if (isCount(text)) continue; // (b): a count must touch every matching row
       // (f) Reading a small scope in full through its own index is bounded and cheap (about 1 ms for 2,000 rows). Above
       // SMALL_SCOPE rows the planner picks the composite GIN index by itself, and only the normal budget applies.
       const scopeBound = searched && request.scopeRows !== undefined ? Math.min(request.scopeRows, SMALL_SCOPE) : 0;
-      const budget = Math.max(queryBudget(text, params, matches), scopeBound);
+      const budget = Math.max(queryBudget(text, params, matches + windowMatches), scopeBound);
       const plan = await explain(text, params);
       const over = [...rowsLooked(plan)].filter(([, rows]) => rows > budget);
       read = Math.max(read, ...[...rowsLooked(plan).values()]);
