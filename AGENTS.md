@@ -21,6 +21,8 @@ unedited as part of the trial.
   answered yet, and the fallback we build meanwhile. Read it before touching
   cancel, the admin status badge, or seed data handling. The project is not done
   while it has open items.
+- `docs/DESIGN.md` is the source for every screen's look, layout, copy and test ID placement. Every
+  frontend task follows it. `docs/PRODUCT.md` says who the screens are for.
 
 ## Stack
 

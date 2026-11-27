@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Maria Lopez · ShiftPatch</title>
-<!-- Static mockup for ShiftPatch (TASKS.md F0). No scripts. Tokens and rules: docs/DESIGN.md. -->
+<!-- Static mockup for ShiftPatch (TASKS.md F0, with the owner's answers of 2026-11-26). No scripts. Tokens and rules: docs/DESIGN.md. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=swap" rel="stylesheet">
@@ -84,6 +84,17 @@ svg { flex: none; }
 .topbar .jump kbd { margin-left: auto; font: 600 0.75rem var(--font-mono); color: var(--ink-muted); }
 .who { display: flex; align-items: center; gap: 0.5rem; font-size: var(--text-data); font-weight: 600; }
 
+/* ---------- Theme choice: System, Light or Dark. Three native radios drawn as segments. ---------- */
+.theme { display: flex; align-items: center; gap: 0.625rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.theme-label { color: var(--ink-muted); font-size: var(--text-label); font-weight: 600; }
+.theme .segs { display: inline-flex; gap: 1px; padding: 1px; border: 1px solid var(--rule-strong); border-radius: var(--radius-control); background: var(--paper); }
+.theme label { position: relative; display: inline-flex; align-items: center; height: 1.5rem; padding: 0 0.5rem; border-radius: 4px; font-size: var(--text-label); font-weight: 600; line-height: 1; cursor: pointer; transition: background-color 120ms var(--ease-out); }
+.theme input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.theme label:hover { background: var(--sunken); }
+.theme label:has(input:checked) { background: var(--ink); color: var(--paper); }
+.theme label:has(input:focus-visible), .theme label.is-focus { outline: 2px solid var(--ink); outline-offset: 2px; }
+.topbar .theme-label { display: none; }
+
 /* ---------- Banner: the result of the last action. Pinned, plain background. ---------- */
 .pin { position: sticky; top: 0; z-index: 30; }
 .banner { display: flex; align-items: flex-start; gap: 0.625rem; padding: 0.625rem var(--gutter); font-weight: 600; font-size: var(--text-body); }
@@ -110,6 +121,9 @@ svg { flex: none; }
 /* ---------- Toolbar: filters, search, count, paging and the main button. Pinned above its list. ---------- */
 .toolbar { position: sticky; top: var(--pinned-top); z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.5rem 0.75rem; background: var(--surface); }
 .toolbar .grow { flex: 1 1 0; }
+.toolbar .select { width: auto; }
+.toolbar .range { display: inline-flex; align-items: center; gap: 0.5rem; font-size: var(--text-label); font-weight: 600; }
+.toolbar .range .input { width: 9.5rem; font-size: var(--text-data); }
 .filters { display: flex; gap: 0.125rem; }
 .filters a { display: inline-flex; align-items: baseline; gap: 0.375rem; height: 2.25rem; padding: 0 0.625rem; line-height: 2.25rem; border-radius: var(--radius-control); font-size: var(--text-data); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .filters a .n { font: 400 0.8125rem var(--font-mono); color: var(--ink-muted); }
@@ -227,8 +241,12 @@ input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var
 @media (max-width: 719px) {
   :root { --gutter: 1rem; }
   .topbar .jump { display: none; }
-  .topbar .who { margin-left: auto; min-width: 0; }
-  .topbar .who > span:first-child { max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Two lines: the wordmark and the theme choice, then the name and "Sign out". */
+  .topbar { flex-wrap: wrap; row-gap: 0.25rem; }
+  .topbar .theme { margin-left: auto; }
+  .topbar .who { flex: 1 1 50%; min-width: 50%; }
+  .topbar .who > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .theme label { height: 2.5rem; padding-inline: 0.625rem; }
   .page { padding-top: 1.5rem; }
   .section { margin-top: 3rem; }
   .toolbar { margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
@@ -275,6 +293,7 @@ input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var
 <header class="topbar">
   <a class="wordmark" href="/">Shift<span>Patch</span></a>
   <button class="jump" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.2 10.2 3.3 3.3"/></svg>Search or jump to<kbd>⌘K</kbd></button>
+  <fieldset class="theme"><legend class="sr-only">Theme</legend><span class="segs"><label><input type="radio" name="theme" value="system" checked>System</label><label><input type="radio" name="theme" value="light">Light</label><label><input type="radio" name="theme" value="dark">Dark</label></span></fieldset>
   <div class="who"><span>Maria Lopez</span><span class="tag">nurse</span></div>
   <button class="btn btn-quiet" type="button">Sign out</button>
 </header>
@@ -299,6 +318,9 @@ input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var
     </div>
     <div class="toolbar">
       <label class="search"><span class="sr-only">Search open shifts</span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.2 10.2 3.3 3.3"/></svg><input class="input" type="search" name="open.q" placeholder="Search role, agency or shift id"></label>
+      <label><span class="sr-only">Dates for open shifts</span>
+        <select class="select" name="open.dates"><option value="" selected>All dates</option><option value="today">Today</option><option value="week">This week</option><option value="custom">Custom range</option></select>
+      </label>
       <label class="only-phone"><span class="sr-only">Sort open shifts</span>
         <select class="select" name="open.sort"><option value="date" selected>Soonest first</option><option value="-date">Latest first</option><option value="role">Role</option><option value="agencyName">Agency</option></select>
       </label>
@@ -335,6 +357,9 @@ input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var
       <p>Cancelling opens the shift again for other nurses.</p>
     </div>
     <div class="toolbar">
+      <label><span class="sr-only">Dates for my shifts</span>
+        <select class="select" name="mine.dates"><option value="" selected>All dates</option><option value="today">Today</option><option value="week">This week</option><option value="custom">Custom range</option></select>
+      </label>
       <label class="only-phone"><span class="sr-only">Sort my shifts</span>
         <select class="select" name="mine.sort"><option value="-date" selected>Latest first</option><option value="date">Soonest first</option></select>
       </label>
@@ -361,7 +386,7 @@ input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var
           <a class="id" href="shift.html">shift-2</a>
         </div>
         <div class="act">
-          <label><span class="sr-only">Reason for cancelling shift-2</span><select class="select" name="reason"><option selected>no-show</option><option>advance</option></select></label>
+          <label><span class="sr-only">Reason for cancelling shift-2</span><select class="select" name="reason"><option>no-show</option><option selected>advance</option></select></label>
           <button class="btn btn-danger" type="button" data-testid="shift-cancel-button">Cancel shift</button>
         </div>
       </li>
@@ -376,7 +401,7 @@ input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var
           <a class="id" href="shift.html">shift-1</a>
         </div>
         <div class="act">
-          <label><span class="sr-only">Reason for cancelling shift-1</span><select class="select" name="reason"><option selected>no-show</option><option>advance</option></select></label>
+          <label><span class="sr-only">Reason for cancelling shift-1</span><select class="select" name="reason"><option>no-show</option><option selected>advance</option></select></label>
           <button class="btn btn-danger" type="button" data-testid="shift-cancel-button">Cancel shift</button>
         </div>
       </li>
@@ -400,7 +425,7 @@ input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var
         </label>
         <button class="btn btn-primary" type="submit">Upload credential</button>
       </div>
-      <p class="field-hint" id="file-hint" style="margin-top: 0.5rem">PDF, JPG or PNG, 4 MB at most.</p>
+      <p class="field-hint" id="file-hint" style="margin-top: 0.5rem">PDF, JPG or PNG, 4 MB at most. It uploads as soon as a file and an expiry date are both set.</p>
     </form>
     <div class="scroll-x">
       <table class="tt tt-fit">
@@ -425,6 +450,9 @@ input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var
     </div>
     <div class="toolbar">
       <label class="search"><span class="sr-only">Search timesheets</span><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.2 10.2 3.3 3.3"/></svg><input class="input" type="search" name="times.q" placeholder="Search role, agency or shift id"></label>
+      <label><span class="sr-only">Dates for timesheets</span>
+        <select class="select" name="times.dates"><option value="" selected>All dates</option><option value="week">This week</option><option value="last-week">Last week</option><option value="month">This month</option><option value="last-month">Last month</option><option value="custom">Custom range</option></select>
+      </label>
       <span class="grow"></span>
       <span class="count">Showing <b>2</b> of <b>2</b></span>
       <a class="btn" href="/api/timesheets/export"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.75 7.5 8 10.75l3.25-3.25M3 13.25h10"/></svg>Export CSV</a>
