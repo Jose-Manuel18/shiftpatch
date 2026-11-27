@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   actorText,
   auditExportHref,
-  badgeWords,
   canReview,
   countByValue,
   detailText,
@@ -10,25 +9,9 @@ import {
   emailModeText,
   emailReasonText,
   REVIEW_MESSAGES,
-  reopenedShiftIds,
   zoneLabel,
 } from "@/lib/client/admin";
 import { formatStamp } from "@/lib/client/shift-time";
-
-describe("the status badge (PENDING.md item 3)", () => {
-  it("shows only the real status when nothing was cancelled", () => {
-    expect(badgeWords("open", false)).toEqual(["open"]);
-    expect(badgeWords("filled", false)).toEqual(["filled"]);
-  });
-
-  it("adds cancelled to an open shift that a cancel reopened, so the badge reads 'open cancelled'", () => {
-    expect(badgeWords("open", true).join(" ")).toBe("open cancelled");
-  });
-
-  it("drops the mark once a nurse claimed the shift again", () => {
-    expect(badgeWords("filled", true)).toEqual(["filled"]);
-  });
-});
 
 describe("reviewing a credential", () => {
   it("only a pending upload can be reviewed", () => {
@@ -39,44 +22,6 @@ describe("reviewing a credential", () => {
 
   it("uses the fixed success lines", () => {
     expect(REVIEW_MESSAGES).toEqual({ approved: "Credential approved", rejected: "Credential rejected" });
-  });
-});
-
-describe("reopenedShiftIds", () => {
-  const answer = (ids: string[], total?: number) => ({ data: { cancellations: ids.map((shiftId) => ({ shiftId })) }, total: total ?? ids.length });
-
-  it("asks nothing when no shift is open", async () => {
-    const calls: unknown[] = [];
-    const found = await reopenedShiftIds([], async (query) => (calls.push(query), answer([])));
-    expect(found.size).toBe(0);
-    expect(calls).toHaveLength(0);
-  });
-
-  it("makes one call with every open id of the page and returns the ones with a cancellation", async () => {
-    const calls: Record<string, unknown>[] = [];
-    const found = await reopenedShiftIds(["shift-2", "shift-3", "shift-9"], async (query) => (calls.push(query), answer(["shift-2", "shift-2"], 2)));
-    expect(calls).toEqual([{ shiftId: "shift-2,shift-3,shift-9", limit: 100, offset: 0 }]);
-    expect([...found]).toEqual(["shift-2"]);
-  });
-
-  it("asks for the next page only when the server says there are more cancellations than it sent", async () => {
-    const calls: Record<string, unknown>[] = [];
-    const first = Array.from({ length: 100 }, () => "shift-1");
-    const found = await reopenedShiftIds(["shift-1", "shift-2"], async (query) => {
-      calls.push(query);
-      return query.offset === 0 ? answer(first, 101) : answer(["shift-2"], 101);
-    });
-    expect(calls.map((call) => call.offset)).toEqual([0, 100]);
-    expect([...found].sort()).toEqual(["shift-1", "shift-2"]);
-  });
-
-  it("lets the server's failure through, so the list says it did not load instead of printing a wrong badge", async () => {
-    await expect(reopenedShiftIds(["shift-1"], async () => Promise.reject(new Error("boom")))).rejects.toThrow("boom");
-  });
-
-  it("ignores an answer that is not shaped like cancellations", async () => {
-    const found = await reopenedShiftIds(["shift-1"], async () => ({ data: { nope: true }, total: 0 }));
-    expect(found.size).toBe(0);
   });
 });
 

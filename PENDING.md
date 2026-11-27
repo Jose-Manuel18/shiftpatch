@@ -41,18 +41,19 @@ These are clarifying questions, not escalations. `ESCALATION.md` is only for a r
 
 ## 3. When the badge reads "cancelled"
 
-- **Status:** answered 2026-11-26: up to our judgment. Decision built and shipped.
-- **Decision:** the fallback. The badge shows the real status (`open` or
-  `filled`), plus a "cancelled" marker on an open shift that a cancel reopened
-  (the badge then reads "open cancelled"). The marker goes away once a nurse
-  claims the shift again. The shift counts (`GET /api/shifts/counts`) use the
-  same meaning. The admin table finds the marked shifts with one call per page:
-  `GET /api/cancellations?shiftId=` takes a comma list of up to 100 shift ids.
-  The badge keeps the test ID `admin-shift-status-badge` on the admin's shift
-  table and on a shift's own page.
+- **Status:** answered 2026-11-26: up to our judgment. Updated by owner decision on 2026-11-27.
+- **Decision:** the badge shows only the shift's real status (`open` or
+  `filled`), never both `open` and `cancelled` together. Because cancelling a
+  shift reopens it (`status: "open"`), showing two contradictory badges on one
+  row was confusing. Cancellation traceability lives in the **Cancellations**
+  history section on the agency and admin pages (reached from the toolbar's
+  `"N reopened by a cancel"` link) and on each shift's own page (`/shifts/[id]`).
+  The shift counts (`GET /api/shifts/counts`) keep the `cancelled` count for
+  that link. The badge keeps the test ID `admin-shift-status-badge` on the
+  admin's shift table and on a shift's own page.
 - **Asked:** `admin-shift-status-badge` lists open/filled/cancelled, but the
   cancel route returns the shift as "open". When should the badge read
   "cancelled"?
 - **Why it matters:** one badge check may fail.
-- **Fallback:** the badge shows the real status, plus a "cancelled" marker on
-  shifts that were reopened by a cancel.
+- **Fallback (replaced 2026-11-27):** showing `open` plus a `cancelled` marker
+  on reopened shifts. Replaced with the single real status after owner review.

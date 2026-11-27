@@ -5,9 +5,8 @@
 // action, with the same test ID, as on the role page, and no task lives only here.
 
 import Link from "next/link";
-import { Fragment, Suspense } from "react";
+import { Suspense } from "react";
 import { api } from "@/lib/client/api";
-import { badgeWords } from "@/lib/client/admin";
 import { fetchList } from "@/lib/client/fetch-list";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import { auditHref, fetchShift, holderOf, shiftAction, shiftSubtitle } from "@/lib/client/records";
@@ -82,7 +81,6 @@ function ShiftBody({ shift }: { shift: Shift }) {
   const action = shiftAction(shift, user);
   const holder = holderOf(shift, latest);
   const { minutes, endsNextDay } = shiftSpan(shift.startTime, shift.endTime);
-  const reopened = shift.status === "open" && latest !== undefined;
   const holdsId = holder.kind === "held" || holder.kind === "last" ? holder.id : undefined;
 
   return (
@@ -91,12 +89,7 @@ function ShiftBody({ shift }: { shift: Shift }) {
       <div className="record-head">
         <h1 className="mono">{shift.id}</h1>
         <span className="badge" data-testid="admin-shift-status-badge">
-          {badgeWords(shift.status, reopened).map((word, index) => (
-            <Fragment key={word}>
-              {index > 0 && " "}
-              <Tag>{word}</Tag>
-            </Fragment>
-          ))}
+          <Tag>{shift.status}</Tag>
         </span>
         <p>{shiftSubtitle(shift, latest)}</p>
       </div>

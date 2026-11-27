@@ -970,10 +970,10 @@ lists were last updated.
   time the form opens, Role and the two times hold the last values and Date is empty, so a week of
   the same shift is quick to post. Refused: the server's words in the banner, the form stays open with
   what was typed.
-- **A row of Shifts** prints: weekday, date, times, length, role, status tag, the nurse's name or
+- **A row of Shifts** prints: weekday, date, times, length, role, status tag (`open` or `filled`), the nurse's name or
   "Nobody yet", shift id (a link). An agency may see the name of any nurse who holds or held one of
-  its shifts, so every nurse in its lists has a name (see "Names"). An open shift that a cancel reopened shows `open` and `cancelled`
-  (one `GET /api/cancellations?shiftId=` call for the open rows on the page). A filled row ends with
+  its shifts, so every nurse in its lists has a name (see "Names"). Cancellation history lives in the
+  Cancellations section below (linked from `"N reopened by a cancel"` in the bar). A filled row ends with
   the cancel pair.
 - **Selection (F5):** a checkbox on each filled row. See "Selection" in section 5.
 - **Empty states:** Shifts: "No shifts posted yet. Post the first one. Nurses see it at once." with a
@@ -1001,18 +1001,16 @@ updated.
 | Test ID | Element |
 |---|---|
 | `admin-dashboard-shift-table` | The `<table>` in Shifts |
-| `admin-shift-status-badge` | In each row's Status cell: one element that wraps the status tag and, when present, the `cancelled` tag |
+| `admin-shift-status-badge` | In each row's Status cell: one element that wraps the status tag (`open` or `filled`) |
 | `shift-cancel-button` | The "Cancel shift" button on each filled row, next to its reason select |
 | `audit-log-table` | The `<table>` in Audit log |
 | `timesheet-table` | The `<table>` in Timesheets |
 | `notification-banner` | The pinned strip under the top bar |
 
-- **The status badge** (`PENDING.md` item 3). Its text is the real status, `open` or `filled`. An open
-  shift that a cancel reopened also carries `cancelled` inside the same element, so the badge reads
-  "open cancelled". The marker goes away when a nurse claims the shift again. All lowercase, as the
-  spec writes them. The marked shifts come from one `GET /api/cancellations?shiftId=` call with the
-  open ids on the page. The filter has no "cancelled" tab because the list cannot be asked for those
-  shifts alone: the count links to the Cancellations section instead.
+- **The status badge** (`PENDING.md` item 3, owner decision 2026-11-27). Its text is the shift's real
+  status only: `open` or `filled`, lowercase as the server sends it. A cancelled shift reopens as `open`
+  rather than showing two competing tags; cancellation history lives in the Cancellations section
+  (linked from `"N reopened by a cancel"` in the bar) and on `/shifts/[id]`.
 - **A row of Shifts** prints: checkbox (filled rows), weekday, date, times, role, agency (a link to
   `/agencies/[id]`), the badge, the nurse (a link to `/nurses/[id]`) or "Nobody yet", shift id (a
   link), and the cancel pair on filled rows.
@@ -1134,7 +1132,7 @@ half of F7 and is not in this list.
 |---|---|
 | **F1** App shell and sign-in | The tokens (below) with all three theme choices, the theme choice control and its cookie, both fonts, the base components of section 5 (lift the CSS from `design/mockups/states.html`), the top bar, the banner and its rules, "States of every action", the Sign in screen, the addresses table and its redirects. Also the shared list pieces every later task needs: the pinned bar, status filter, search, the "Dates" select (it sends `from` and `to` once B15 is in), count and paging, URL state, the 15-second refresh, and the five list states |
 | **F2** Nurse page | The Nurse screen: four sections, seven test IDs, the cancel pair preset to `advance`, the credential form that uploads by itself and by its button, the phone layout |
-| **F3** Agency page | The Agency screen: three sections, six test IDs, the post form, the `cancelled` marker |
+| **F3** Agency page | The Agency screen: three sections, six test IDs, the post form, the Cancellations history |
 | **F4** Admin page | The Admin screen: five sections (B8 later added a sixth, Emails), six test IDs, the badge. Cancellations is a section here too (it was not in the task before) |
 | **F5** All-day tools | The three record pages, the quick jump, selection and "Cancel N shifts", names from the directory. No bulk approve |
 | **F6** End-to-end tests | The test ID tables above are the checklist. Assert the banner's text exactly, and that `/` shows the form while signed in. Fill only `credential-upload-input` and `credential-expiry-date-input`, click nothing, and assert "Credential uploaded" appears once and one row was added |

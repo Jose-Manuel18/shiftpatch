@@ -1,15 +1,13 @@
 "use client";
 
 // Section 1 of the admin page: every shift from every agency, latest date first (DESIGN.md "Admin"). One page at a time from
-// the server, with its counts per status, the status badge (with the `cancelled` mark of PENDING.md item 3), the nurse's
+// the server, with its counts per status, the status badge (open or filled, PENDING.md item 3), the nurse's
 // name from the directory, the cancel pair on filled rows, and a box on each filled row to cancel several at once.
 //
 // The same table is the "Shifts held" of a nurse's page and the "Shifts" of an agency's page (`scope`): the server's own
 // filters (`claimedBy`, the agency's list and counts) do the narrowing, never the browser.
 
-import { Fragment } from "react";
 import { api } from "@/lib/client/api";
-import { badgeWords, reopenedShiftIds } from "@/lib/client/admin";
 import type { BulkOutcome } from "@/lib/client/bulk-cancel";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
 import { fetchList } from "@/lib/client/fetch-list";
@@ -53,9 +51,6 @@ function configFor(scope: ShiftsScope): ListConfig {
   return SHIFTS_LIST;
 }
 
-/** A shift and whether a cancel reopened it. */
-type ShiftRow = Shift & { reopened: boolean };
-
 type Counts = { counts: ShiftCounts; total: number };
 
 const COPY: Record<ShiftsScope["kind"], { title: string; hint: string; search: string; noun: string; empty: { title: string; text: string } }> = {
@@ -97,18 +92,10 @@ export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope
   // The selection is this page of this query. While rows are ticked the list does not refresh under them.
   const selection = useSelection(JSON.stringify([listPath, scopeQuery, query, dates.window]));
 
-  const list = useListData<ShiftRow>({
+  const list = useListData<Shift>({
     queryKey,
     paused: selection.selected.size > 0,
-    load: async (signal) => {
-      const { rows, total } = await fetchList<Shift>(listPath, "shifts", { ...query, ...scopeQuery, ...windowQuery(dates.window, localToday()) }, signal);
-      // An open shift that a cancel reopened carries `cancelled` too: one call for the open ids on this page.
-      const reopened = await reopenedShiftIds(
-        rows.filter((shift) => shift.status === "open").map((shift) => shift.id),
-        (params) => api.get("/api/cancellations", params, { signal }),
-      );
-      return { rows: rows.map((shift) => ({ ...shift, reopened: reopened.has(shift.id) })), total };
-    },
+    load: (signal) => fetchList<Shift>(listPath, "shifts", { ...query, ...scopeQuery, ...windowQuery(dates.window, localToday()) }, signal),
   });
   useClampPage(list, state, go);
 
@@ -227,12 +214,7 @@ export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope
                   )}
                   <td>
                     <span className="badge" data-testid="admin-shift-status-badge">
-                      {badgeWords(shift.status, shift.reopened).map((word, index) => (
-                        <Fragment key={word}>
-                          {index > 0 && " "}
-                          <Tag>{word}</Tag>
-                        </Fragment>
-                      ))}
+                      <Tag>{shift.status}</Tag>
                     </span>
                   </td>
                   {showNurse && (

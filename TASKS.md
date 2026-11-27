@@ -287,6 +287,12 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   joining names (audit export 15 s to 3.3 s, timesheet export 4.2 s to 0.6 s, counts 98 ms to 26 ms). No new
   routes, parameters or migrations. Not checked: the sign-in page's axe scan, and the admin's nurse and agency
   record pages at 375 px.
+- [ ] **F9. Show a single shift status badge (`open` or `filled`).** Asked by the owner 2026-11-27
+  (Option A, updating `PENDING.md` item 3): stop stacking `open` and `cancelled` on reopened shift
+  rows in the agency list, admin shift table (`admin-shift-status-badge`) and `/shifts/[id]`.
+  Cancellation history stays in the Cancellations section (reached via `"N reopened by a cancel"`)
+  and on `/shifts/[id]`. (Numbered F9 because F8 is used on `fix/remove-theme-from-login`.)
+  Depends on: F3, F4, F5.
 
 ## Delivery
 

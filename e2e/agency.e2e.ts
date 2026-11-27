@@ -60,6 +60,7 @@ test.describe("agency", () => {
     await row.getByTestId("shift-cancel-button").click();
     await expect(page.getByTestId("notification-banner")).toHaveText("Shift cancelled");
     await expect(row).toContainText("open");
+    await expect(row).not.toContainText("cancelled");
     await expect(row).toContainText("Nobody yet");
     await expect(row.getByTestId("shift-cancel-button")).toHaveCount(0);
   });
