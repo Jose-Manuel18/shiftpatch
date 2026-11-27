@@ -158,7 +158,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   pinned bar with filter, search, count and paging, state in the URL, the 15-second refresh, and the
   loading, empty and failed states. Also the Tailwind wiring the project never had (`next.config.ts`).
   Depends on: F0, B1, B7.
-- [ ] **F2. Nurse page.** Open shifts (`shift-list-item`, `shift-claim-button`: one click, never
+- [x] **F2. Nurse page.** Open shifts (`shift-list-item`, `shift-claim-button`: one click, never
   disabled), my shifts with cancel (`shift-cancel-button`), credential upload with expiry date
   (`credential-upload-input`, `credential-expiry-date-input`) and its review status, my timesheets
   (`timesheet-table`). The credential form also uploads by itself once both inputs are set, and the

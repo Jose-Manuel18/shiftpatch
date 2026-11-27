@@ -7,12 +7,13 @@
 import { Suspense, useCallback, useState } from "react";
 import { localTime } from "@/lib/client/shift-time";
 import { RolePage } from "@/components/shell/role-page";
+import { SectionLinks } from "@/components/shell/section-links";
 import { useSession } from "@/components/shell/session";
 import { CancellationsSection } from "./cancellations-section";
 import { ShiftsSection } from "./shifts-section";
 import { TimesheetsSection } from "./timesheets-section";
 
-const ON_PAGE = [
+const SECTIONS = [
   { id: "shifts", label: "Shifts" },
   { id: "cancellations", label: "Cancellations" },
   { id: "timesheets", label: "Timesheets" },
@@ -30,8 +31,8 @@ export function AgencyScreen() {
   return (
     <RolePage
       role="agency"
-      onPage={ON_PAGE}
-      note={
+      nav={<SectionLinks sections={SECTIONS} />}
+      facts={
         <span>
           {updated !== undefined && (
             <>

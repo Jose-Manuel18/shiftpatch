@@ -24,14 +24,13 @@ type Props<Row> = {
   q: string;
   searchHint?: string;
   filtered: boolean;
-  /** The date window's own words ("dated 2026-11-26"), when one is on. An empty list then says so, and offers "Show all dates". */
-  windowText?: string;
-  onShowAllDates?: () => void;
+  /** A date window is on (DESIGN.md "The date window"). Its empty state names the dates and offers "Show all dates". */
+  dated?: { text: string; onShowAll: () => void };
   onClearSearch: () => void;
   onRetry: () => void;
 };
 
-export function ListBody<Row>({ data, children, skeleton, subject, empty, noun, q, searchHint, filtered, windowText, onShowAllDates, onClearSearch, onRetry }: Props<Row>) {
+export function ListBody<Row>({ data, children, skeleton, subject, empty, noun, q, searchHint, filtered, dated, onClearSearch, onRetry }: Props<Row>) {
   if (data.phase === "loading") return <div className="list-body" aria-busy="true">{skeleton}</div>;
 
   if (data.phase === "failed" && data.rows.length === 0) {
@@ -56,13 +55,13 @@ export function ListBody<Row>({ data, children, skeleton, subject, empty, noun, 
         </div>
       );
     }
-    if (windowText && onShowAllDates) {
+    if (dated) {
       return (
         <div className="empty">
           <strong>
-            No {noun} {windowText}.
+            No {noun} {dated.text}.
           </strong>
-          <Button onClick={onShowAllDates}>Show all dates</Button>
+          <Button onClick={dated.onShowAll}>Show all dates</Button>
         </div>
       );
     }

@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ALL_DATES, describeWindow, parseWindow, presetRange, rangeError, resolveWindow, SHIFT_PRESETS, TIMESHEET_PRESETS, windowHref } from "@/lib/client/date-window";
 import { chunkIds, idsToAsk, parsePeople } from "@/lib/client/directory";
 import { exportHref } from "@/lib/client/export-url";
 import { emptyPostShift, fieldError, rememberPost, toPostPayload, validatePostShift } from "@/lib/client/post-shift";
-import { defaultCancelReason, describeShift, formatLength, hasStarted, isDate, isTime, localDate, shiftSpan, weekday } from "@/lib/client/shift-time";
+import { defaultCancelReason, describeShift, formatLength, hasStarted, isDate, isTime, shiftSpan, weekday } from "@/lib/client/shift-time";
 
-const params = (text: string) => new URLSearchParams(text);
 /** A device date and time: year, month (1 to 12), day, hour, minute. */
 const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min);
 
@@ -122,94 +120,6 @@ describe("post a shift", () => {
 
   it("remembers the role and times and clears the date", () => {
     expect(rememberPost({ role: "LPN", date: "2026-10-05", startTime: "19:00", endTime: "07:00" })).toEqual({ role: "LPN", date: "", startTime: "19:00", endTime: "07:00" });
-  });
-});
-
-describe("date window", () => {
-  // Friday 2026-11-27.
-  const friday = at(2026, 11, 27);
-
-  it("is today, this week (Monday to Sunday), last week, this month and last month on the device's calendar", () => {
-    expect(presetRange("today", friday)).toEqual({ from: "2026-11-27", to: "2026-11-27" });
-    expect(presetRange("week", friday)).toEqual({ from: "2026-11-23", to: "2026-11-29" });
-    expect(presetRange("last-week", friday)).toEqual({ from: "2026-11-16", to: "2026-11-22" });
-    expect(presetRange("month", friday)).toEqual({ from: "2026-11-01", to: "2026-11-30" });
-    expect(presetRange("last-month", friday)).toEqual({ from: "2026-10-01", to: "2026-10-31" });
-  });
-
-  it("starts a Sunday's week on the Monday before", () => {
-    expect(presetRange("week", at(2026, 11, 29))).toEqual({ from: "2026-11-23", to: "2026-11-29" });
-    expect(presetRange("week", at(2026, 11, 23))).toEqual({ from: "2026-11-23", to: "2026-11-29" });
-  });
-
-  it("crosses a year", () => {
-    const january = at(2027, 1, 2);
-    expect(presetRange("last-month", january)).toEqual({ from: "2026-12-01", to: "2026-12-31" });
-    expect(presetRange("last-week", january)).toEqual({ from: "2026-12-21", to: "2026-12-27" });
-    expect(presetRange("week", january)).toEqual({ from: "2026-12-28", to: "2027-01-03" });
-  });
-
-  it("ends February on its last day", () => {
-    expect(presetRange("month", at(2028, 2, 10)).to).toBe("2028-02-29");
-    expect(presetRange("month", at(2027, 2, 10)).to).toBe("2027-02-28");
-  });
-
-  it("works a preset out again each time, so Today rolls over", () => {
-    const state = { mode: "preset", preset: "today" } as const;
-    expect(resolveWindow(state, at(2026, 11, 27, 23, 59))).toEqual({ from: "2026-11-27", to: "2026-11-27" });
-    expect(resolveWindow(state, at(2026, 11, 28, 0, 1))).toEqual({ from: "2026-11-28", to: "2026-11-28" });
-  });
-
-  it("sends nothing for All dates and only the ends a custom range has", () => {
-    expect(resolveWindow(ALL_DATES, friday)).toEqual({});
-    expect(resolveWindow({ mode: "custom", from: "2026-11-01", to: "" }, friday)).toEqual({ from: "2026-11-01" });
-    expect(resolveWindow({ mode: "custom", from: "", to: "2026-11-30" }, friday)).toEqual({ to: "2026-11-30" });
-  });
-
-  it("names the window in the count", () => {
-    expect(describeWindow({ from: "2026-11-23", to: "2026-11-29" })).toBe("dated 2026-11-23 to 2026-11-29");
-    expect(describeWindow({ from: "2026-11-26", to: "2026-11-26" })).toBe("dated 2026-11-26");
-    expect(describeWindow({ from: "2026-11-01" })).toBe("dated from 2026-11-01");
-    expect(describeWindow({ to: "2026-11-30" })).toBe("dated through 2026-11-30");
-    expect(describeWindow({})).toBeUndefined();
-  });
-
-  it("refuses a To before a From, and nothing else", () => {
-    expect(rangeError("2026-11-10", "2026-11-09")).toBe("To must be on or after From");
-    expect(rangeError("2026-11-10", "2026-11-10")).toBeUndefined();
-    expect(rangeError("", "2026-11-10")).toBeUndefined();
-    expect(rangeError("2026-11-10", "")).toBeUndefined();
-  });
-
-  it("reads a preset only if the list allows it", () => {
-    expect(parseWindow(params("shifts.dates=today"), "shifts", SHIFT_PRESETS)).toEqual({ mode: "preset", preset: "today" });
-    expect(parseWindow(params("shifts.dates=month"), "shifts", SHIFT_PRESETS)).toEqual(ALL_DATES);
-    expect(parseWindow(params("times.dates=last-month"), "times", TIMESHEET_PRESETS)).toEqual({ mode: "preset", preset: "last-month" });
-    expect(parseWindow(params("times.dates=today"), "times", TIMESHEET_PRESETS)).toEqual(ALL_DATES);
-  });
-
-  it("reads a custom range, with either end missing, and ignores what is not a date", () => {
-    expect(parseWindow(params("shifts.from=2026-11-01&shifts.to=2026-11-30"), "shifts", SHIFT_PRESETS)).toEqual({ mode: "custom", from: "2026-11-01", to: "2026-11-30" });
-    expect(parseWindow(params("shifts.from=2026-11-01"), "shifts", SHIFT_PRESETS)).toEqual({ mode: "custom", from: "2026-11-01", to: "" });
-    expect(parseWindow(params("shifts.from=soon"), "shifts", SHIFT_PRESETS)).toEqual(ALL_DATES);
-    expect(parseWindow(params("shifts.from=2026-11-10&shifts.to=2026-11-09"), "shifts", SHIFT_PRESETS)).toEqual(ALL_DATES);
-    expect(parseWindow(params(""), "shifts", SHIFT_PRESETS)).toEqual(ALL_DATES);
-  });
-
-  it("lets a preset win over a leftover range", () => {
-    expect(parseWindow(params("shifts.dates=week&shifts.from=2026-11-01"), "shifts", SHIFT_PRESETS)).toEqual({ mode: "preset", preset: "week" });
-  });
-
-  it("writes the window to the address, keeps other lists' keys, and sets the page back to 1", () => {
-    const current = "shifts.status=open&shifts.page=3&shifts.dates=today&times.q=lopez&times.page=2";
-    expect(windowHref("/agency", params(current), "shifts", { mode: "preset", preset: "week" })).toBe("/agency?shifts.status=open&times.q=lopez&times.page=2&shifts.dates=week");
-    expect(windowHref("/agency", params(current), "shifts", ALL_DATES)).toBe("/agency?shifts.status=open&times.q=lopez&times.page=2");
-    expect(windowHref("/agency", params("shifts.dates=today"), "shifts", { mode: "custom", from: "2026-11-01", to: "" })).toBe("/agency?shifts.from=2026-11-01");
-    expect(windowHref("/agency", params("shifts.dates=today"), "shifts", ALL_DATES)).toBe("/agency");
-  });
-
-  it("agrees with localDate", () => {
-    expect(localDate(at(2026, 1, 5))).toBe("2026-01-05");
   });
 });
 

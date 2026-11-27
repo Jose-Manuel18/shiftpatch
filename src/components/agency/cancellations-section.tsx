@@ -5,12 +5,15 @@
 
 import { useCallback, useEffect } from "react";
 import { api } from "@/lib/client/api";
+import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import type { Cancellation } from "@/lib/client/types";
 import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
+import { SortSelect } from "@/components/list/sort-select";
+import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { PersonName, useNames } from "@/components/shell/names";
 import { ShiftId } from "@/components/shifts/shift-cells";
@@ -24,6 +27,12 @@ const CANCELLATIONS: ListConfig = {
   sorts: ["createdAt", "shiftId", "reason"],
   defaultRows: 10,
 };
+
+const SORTS = sortOptions([
+  { field: "createdAt", asc: "Oldest first", desc: "Newest first" },
+  { field: "shiftId", asc: "Shift, oldest first", desc: "Shift, newest first" },
+  { field: "reason", asc: "Reason A to Z", desc: "Reason Z to A" },
+]);
 
 const REASONS = [ALL, "no-show", "advance"] as const;
 
@@ -42,17 +51,17 @@ export function CancellationsSection({ tick, onLoaded }: Props) {
   const url = useListUrl(CANCELLATIONS);
   const { state } = url;
   const apiQuery = toApiQuery(state, CANCELLATIONS);
-  const queryKey = `${JSON.stringify(apiQuery)}|${tick}`;
+  const queryKey = JSON.stringify([apiQuery, tick]);
 
   const load = useCallback(
     async (signal: AbortSignal) => {
-      const { data, total } = await api.get<{ cancellations: Cancellation[] }>("/api/cancellations", apiQuery, { signal });
-      return { rows: data.cancellations, total: total ?? data.cancellations.length };
+      return fetchList<Cancellation>("/api/cancellations", "cancellations", apiQuery, signal);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [queryKey],
   );
   const list = useListData<Cancellation>({ load, queryKey });
+  useClampPage(list, state, url.go);
 
   // One tiny request per reason, for the numbers in the filter. The server counts.
   const loadCounts = useCallback(async (signal: AbortSignal) => {
@@ -84,6 +93,7 @@ export function CancellationsSection({ tick, onLoaded }: Props) {
           items={REASONS.map((reason, index) => ({ value: reason, label: reason === ALL ? "all" : reason, count: totals?.[index] }))}
         />
         <SearchField name="cancellations.q" label="Search cancellations" placeholder="Search nurse or shift id" value={state.q} onSearch={(q) => url.go({ q }, { replace: true })} />
+        <SortSelect label="cancellations" name="cancellations.sort" value={state.sort} options={SORTS} onSort={(sort) => url.go({ sort })} />
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} />
         <Pager state={state} total={list.total} href={(page) => url.href({ page })} onRows={(rows) => url.go({ rows })} label="cancellations" />
