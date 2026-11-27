@@ -1,0 +1,122 @@
+"use client";
+
+// Section 5 of the admin page: every timesheet, one line per filled shift up to today, latest first. The server filters by
+// search and dates, sorts and pages; the CSV export carries the same search, sort and dates and holds every matching line.
+
+import { useEffect } from "react";
+import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
+import { exportHref } from "@/lib/client/export-url";
+import { fetchList } from "@/lib/client/fetch-list";
+import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
+import { formatHours } from "@/lib/client/nurse";
+import { shiftSpan } from "@/lib/client/shift-time";
+import type { Timesheet } from "@/lib/client/types";
+import { BarSpacer, CountText, ListBar, Pager, SearchField } from "@/components/list/list-bar";
+import { ListBody, SkeletonRows } from "@/components/list/list-body";
+import { DateWindowControl, WindowCount, useDateWindow } from "@/components/list/date-window";
+import { Section } from "@/components/list/section";
+import { SortHeader } from "@/components/list/sort-header";
+import { useClampPage } from "@/components/list/use-clamp-page";
+import { useListData, useListUrl } from "@/components/list/use-list";
+import { useNow } from "@/components/list/use-now";
+import { ShiftId } from "@/components/shifts/shift-cells";
+import { DownloadIcon } from "@/components/ui/icons";
+import { TableFrame } from "./table-frame";
+import { useAdminSync } from "./sync";
+
+export const TIMES_LIST: ListConfig = {
+  prefix: "times",
+  defaultSort: "-date",
+  sorts: ["date", "hours", "nurseName", "agencyName"],
+  defaultRows: 10,
+};
+
+export function TimesheetsSection() {
+  const { state, href, go } = useListUrl(TIMES_LIST);
+  const dates = useDateWindow("times", "timesheets");
+  const { tick, loaded } = useAdminSync();
+  const now = useNow();
+
+  const query = toApiQuery(state, TIMES_LIST);
+  const list = useListData<Timesheet>({
+    queryKey: JSON.stringify([query, dates.window, tick]),
+    load: (signal) => fetchList<Timesheet>("/api/timesheets", "timesheets", { ...query, ...windowQuery(dates.window, localToday()) }, signal),
+  });
+  useClampPage(list, state, go);
+
+  const { updatedAt } = list;
+  useEffect(() => {
+    if (updatedAt !== undefined) loaded(updatedAt);
+  }, [updatedAt, loaded]);
+
+  const range = resolveWindow(dates.window, localToday(now));
+  const showAll = () => dates.go({ dates: "", from: "", to: "" });
+
+  return (
+    <Section id="timesheets" title="Timesheets" hint="One line per filled shift, up to today. The file holds every matching line, not only this page.">
+      <ListBar label="Timesheets">
+        <SearchField name="times.q" label="Search timesheets" placeholder="Search nurse, agency, role or shift id" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
+        <DateWindowControl prefix="times" kind="timesheets" label="timesheets" window={dates.window} go={dates.go} />
+        <BarSpacer />
+        <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
+        <Pager state={state} total={list.total} label="timesheets" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
+        <a className="btn" href={exportHref("/api/timesheets/export", { q: state.q, sort: state.sort, ...range })}>
+          <DownloadIcon />
+          Export CSV
+        </a>
+      </ListBar>
+      <TableFrame busy={list.refreshing}>
+        <table className="tt" data-testid="timesheet-table">
+          <thead>
+            <tr>
+              <SortHeader field="date" label="Date" current={state.sort} onSort={(sort) => go({ sort })} />
+              <th scope="col">Time</th>
+              <SortHeader field="hours" label="Hours" current={state.sort} onSort={(sort) => go({ sort })} numeric />
+              <th scope="col">Role</th>
+              <SortHeader field="nurseName" label="Nurse" current={state.sort} onSort={(sort) => go({ sort })} />
+              <SortHeader field="agencyName" label="Agency" current={state.sort} onSort={(sort) => go({ sort })} />
+              <th scope="col">Shift</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.rows.map((row) => (
+              <tr key={row.shiftId}>
+                <td className="m strong">{row.date}</td>
+                <td className="m">
+                  {row.startTime} – {row.endTime}
+                  {shiftSpan(row.startTime, row.endTime).endsNextDay && (
+                    <span className="plus" title="Ends the next day">
+                      +1
+                    </span>
+                  )}
+                </td>
+                <td className="num">{formatHours(row.hours)}</td>
+                <td className="strong">{row.role}</td>
+                <td>{row.nurseName}</td>
+                <td>{row.agencyName}</td>
+                <td className="m">
+                  <ShiftId id={row.shiftId} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableFrame>
+      <ListBody
+        data={list}
+        subject="timesheets"
+        noun="timesheet lines"
+        q={state.q}
+        searchHint="Search finds a nurse, an agency, a role or a shift id."
+        filtered={false}
+        dated={hasWindow(range) ? { text: windowText(range) ?? "", onShowAll: showAll } : undefined}
+        empty={{ title: "No hours yet.", text: "A filled shift shows here from its date on." }}
+        skeleton={<SkeletonRows widths={[6, 8, 3, 2, 6, 7, 3]} />}
+        onClearSearch={() => go({ q: "" })}
+        onRetry={list.reload}
+      >
+        {null}
+      </ListBody>
+    </Section>
+  );
+}

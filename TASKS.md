@@ -175,7 +175,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   names come from one directory request per page. The shift id is plain text until F5 adds the record pages.
   Shape: `docs/DESIGN.md` section 7, "Agency".
   Depends on: F1.
-- [ ] **F4. Admin page.** The shift table (`admin-dashboard-shift-table`, `admin-shift-status-badge`
+- [x] **F4. Admin page.** The shift table (`admin-dashboard-shift-table`, `admin-shift-status-badge`
   with the "cancelled" marker from `PENDING.md` item 3), counts per status, credential review (approve,
   reject, open the file), every cancellation, the audit log (`audit-log-table`) with filters and CSV
   export, all timesheets (`timesheet-table`) with export, cancel (`shift-cancel-button`).

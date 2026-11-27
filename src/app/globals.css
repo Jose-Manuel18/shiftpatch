@@ -766,6 +766,8 @@
   /* ---------- Tables ---------- */
   .scroll-x {
     overflow-x: auto;
+    /* Contains the visually hidden labels inside a wide table (they are absolutely placed), so they cannot widen the page. */
+    position: relative;
   }
   .tt {
     width: 100%;
