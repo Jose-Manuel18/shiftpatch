@@ -1,5 +1,5 @@
 import { asc, eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET as listEmails, POST as postEmails } from "@/app/api/emails/route";
 import { POST as review } from "@/app/api/credentials/[id]/review/route";
 import { POST as upload } from "@/app/api/credentials/route";
@@ -9,8 +9,21 @@ import { db } from "@/db/client";
 import { auditLog, emailLog, shifts, users } from "@/db/schema";
 import { seed } from "@/db/seed";
 import { isReservedAddress } from "@/lib/email/address";
-import { chooseTransport, deliver, logOnly, type EmailTransport } from "@/lib/email/transport";
+import { DAILY_SEND_CAP, emailConfig, modeOf, planDelivery, sendPlanned } from "@/lib/email/delivery";
+import { logOnly, mailjetTransport, type EmailTransport } from "@/lib/email/transport";
 import { callJson, type SeedUser } from "./api";
+
+// `after()` only runs inside a request. Here it keeps the callback, so a test can say "the answer is out" and then "now it sends".
+const afterCallbacks: (() => unknown)[] = [];
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: (callback: () => unknown) => void afterCallbacks.push(callback) }));
+const flush = async () => {
+  while (afterCallbacks.length > 0) await afterCallbacks.shift()?.();
+};
+afterEach(() => {
+  afterCallbacks.length = 0;
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 const claim = (id: string, as: SeedUser = "nurse-1") => callJson(claimShift, "POST", `/api/shifts/${id}/claim`, { as, params: { id } });
 const cancel = (id: string, as: SeedUser, reason: "no-show" | "advance") =>
@@ -50,27 +63,276 @@ describe("reserved addresses", () => {
 
 describe("sending interface", () => {
   const message = { to: "maria@clinic.org", toName: "Maria", subject: "s", body: "b" };
+  const mailjetEnv = { MAILJET_API_KEY: "key-1", MAILJET_SECRET_KEY: "secret-1", EMAIL_FROM: "sender@clinic.org" };
 
-  it("with no service configured, the log-only transport holds every message", async () => {
-    expect(chooseTransport({})).toBe(logOnly);
-    expect(chooseTransport({ EMAIL_API_KEY: "key" })).toBe(logOnly);
-    expect(await deliver(message, logOnly)).toEqual({ status: "held", reason: "no-sending-service" });
+  it("with no service configured, the log-only transport holds every message", () => {
+    expect(emailConfig({}).transport).toBe(logOnly);
+    expect(modeOf(emailConfig({}))).toBe("log-only");
+    expect(planDelivery(message, emailConfig({}), 50)).toEqual({ status: "held", reason: "no-sending-service" });
+    expect(planDelivery({ ...message, to: "maria@example.com" }, emailConfig({}), 50)).toEqual({ status: "held", reason: "reserved-address" });
   });
 
-  it("a reserved address is held as reserved-address, even when a service is connected", async () => {
-    const send = vi.fn(async () => ({ status: "sent" as const }));
-    const service: EmailTransport = { send };
-    expect(await deliver({ ...message, to: "maria@example.com" }, service)).toEqual({ status: "held", reason: "reserved-address" });
-    expect(send).not.toHaveBeenCalled();
-    expect(await deliver(message, service)).toEqual({ status: "sent" });
-    expect(send).toHaveBeenCalledOnce();
+  it("Mailjet is chosen only when both keys and the sender are set", () => {
+    for (const missing of Object.keys(mailjetEnv)) {
+      const partial = { ...mailjetEnv, EMAIL_DEMO_INBOX: "owner@demo.org", [missing]: " " };
+      expect(emailConfig(partial).transport).toBe(logOnly);
+    }
+    expect(emailConfig(mailjetEnv).transport.sends).toBe(true);
+    expect(modeOf(emailConfig(mailjetEnv))).toBe("live");
+    expect(modeOf(emailConfig({ ...mailjetEnv, EMAIL_DEMO_INBOX: "owner@demo.org" }))).toBe("demo-inbox");
   });
 
-  it("a service that throws is logged as failed, with no error text", async () => {
-    const service: EmailTransport = { send: async () => Promise.reject(new Error("key sk_live_123 refused")) };
-    expect(await deliver(message, service)).toEqual({ status: "failed", reason: "transport-error" });
+  it("a demo inbox that is not an address, or is a reserved one, turns sending off", () => {
+    expect(emailConfig({ ...mailjetEnv, EMAIL_DEMO_INBOX: "not-an-address" }).transport).toBe(logOnly);
+    expect(emailConfig({ ...mailjetEnv, EMAIL_DEMO_INBOX: "owner@example.com" }).transport).toBe(logOnly);
+  });
+
+  it("a reserved address is never sent to directly, even when a service is connected", () => {
+    const live = emailConfig(mailjetEnv);
+    expect(planDelivery({ ...message, to: "maria@example.com" }, live, 50)).toEqual({ status: "held", reason: "reserved-address" });
+    expect(planDelivery({ ...message, to: "ops@clinic.example" }, live, 50)).toEqual({ status: "held", reason: "reserved-address" });
+    expect(planDelivery(message, live, 50)).toEqual({ status: "sending", message, demo: false });
+  });
+
+  it("a demo inbox takes every message, reserved addresses too, with a [demo] subject and a line naming who it was for", () => {
+    const demo = emailConfig({ ...mailjetEnv, EMAIL_DEMO_INBOX: "owner@demo.org" });
+    for (const to of ["maria@clinic.org", "maria.lopez@example.com"]) {
+      const plan = planDelivery({ ...message, to }, demo, 50);
+      expect(plan).toMatchObject({ status: "sending", demo: true, message: { to: "owner@demo.org", subject: "[demo] s" } });
+      expect(plan.status === "sending" && plan.message.body).toBe(`This demo email was meant for Maria <${to}>.\n\nb`);
+    }
+  });
+
+  it("past the daily cap a message is held with daily-cap", () => {
+    const live = emailConfig(mailjetEnv);
+    expect(DAILY_SEND_CAP).toBe(50);
+    expect(planDelivery(message, live, 0)).toEqual({ status: "held", reason: "daily-cap" });
+    expect(planDelivery({ ...message, to: "maria@example.com" }, live, 0)).toEqual({ status: "held", reason: "reserved-address" });
+  });
+
+  it("a send that throws is failed with a fixed reason and no error text", async () => {
+    const plan = planDelivery(message, emailConfig(mailjetEnv), 50);
+    if (plan.status !== "sending") throw new Error("expected a send");
+    const service: EmailTransport = { sends: true, send: async () => Promise.reject(new Error("key token-abc refused")) };
+    expect(await sendPlanned(plan, service)).toEqual({ status: "failed", reason: "transport-error" });
   });
 });
+
+describe("the Mailjet transport", () => {
+  const message = { to: "maria@clinic.org", toName: "Maria Lopez", subject: "Hello", body: "Text" };
+  const build = (fetchMock: typeof fetch, timeoutMs?: number) => mailjetTransport({ apiKey: "key-1", secretKey: "secret-1", from: "sender@clinic.org", fetch: fetchMock, timeoutMs });
+  const answer = (body: unknown, status = 200) => vi.fn(async () => Response.json(body, { status }));
+
+  it("posts the message to Send API v3.1 with basic auth, and succeeds on Status success", async () => {
+    const fetchMock = answer({ Messages: [{ Status: "success" }] });
+    expect(await build(fetchMock as never).send(message)).toEqual({ ok: true });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.mailjet.com/v3.1/send");
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>).authorization).toBe(`Basic ${Buffer.from("key-1:secret-1").toString("base64")}`);
+    expect(JSON.parse(init.body as string)).toEqual({
+      Messages: [{ From: { Email: "sender@clinic.org", Name: "ShiftPatch" }, To: [{ Email: "maria@clinic.org", Name: "Maria Lopez" }], Subject: "Hello", TextPart: "Text" }],
+    });
+  });
+
+  it.each([401, 429, 500])("answers failed http-%i for an HTTP error", async (status) => {
+    expect(await build(answer({ ErrorMessage: "secret details" }, status) as never).send(message)).toEqual({ ok: false, reason: `http-${status}` });
+  });
+
+  it("answers failed rejected for a 200 that is not success, keeping only a short error code", async () => {
+    expect(await build(answer({ Messages: [{ Status: "error", Errors: [{ ErrorCode: "mj-0013", ErrorMessage: "Invalid sender, key-1" }] }] }) as never).send(message)).toEqual({ ok: false, reason: "rejected-mj-0013" });
+    expect(await build(answer({ Messages: [{ Status: "error" }] }) as never).send(message)).toEqual({ ok: false, reason: "rejected" });
+    expect(await build(answer({}) as never).send(message)).toEqual({ ok: false, reason: "rejected" });
+    expect(await build(vi.fn(async () => new Response("not json")) as never).send(message)).toEqual({ ok: false, reason: "rejected" });
+  });
+
+  it("answers failed timeout when Mailjet does not answer in time, and network when it cannot be reached", async () => {
+    const hangs = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason))));
+    expect(await build(hangs as never, 20).send(message)).toEqual({ ok: false, reason: "timeout" });
+    expect(await build(vi.fn(async () => Promise.reject(new TypeError("fetch failed"))) as never).send(message)).toEqual({ ok: false, reason: "network" });
+  });
+});
+
+describe("sending, after the answer", () => {
+  const MAILJET = { MAILJET_API_KEY: "key-1", MAILJET_SECRET_KEY: "secret-1", EMAIL_FROM: "sender@clinic.org" };
+  const DEMO = "owner@demo-inbox.org";
+  const mailjet = (extra: Record<string, string> = { EMAIL_DEMO_INBOX: DEMO }) => {
+    for (const [name, value] of Object.entries({ ...MAILJET, ...extra })) vi.stubEnv(name, value);
+  };
+  const fetchWith = (respond: () => Promise<Response>) => {
+    const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(respond);
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+  const ok = () => Promise.resolve(Response.json({ Messages: [{ Status: "success" }] }));
+  const sentTo = (fetchMock: ReturnType<typeof fetchWith>) =>
+    fetchMock.mock.calls.map(([, init]) => (JSON.parse(init.body as string) as { Messages: { To: { Email: string }[]; Subject: string; TextPart: string }[] }).Messages[0]);
+  const SHIFT_1 = { id: "shift-1", agencyId: "agency-a", agencyName: "Sunrise Health Staffing", role: "RN", date: "2026-10-02", startTime: "19:00", endTime: "07:00", status: "filled", claimedBy: "nurse-1" };
+
+  it("answers first, then sends: the rows wait as held (sending) until the callback runs", async () => {
+    mailjet();
+    const fetchMock = fetchWith(ok);
+    const answered = await claim("shift-1");
+    expect(answered).toMatchObject({ status: 200, body: SHIFT_1 });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await rows()).map((row) => [row.status, row.reason])).toEqual([["held", "sending"], ["held", "sending"]]);
+
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect((await rows()).map((row) => [row.status, row.reason])).toEqual([["sent", "demo-inbox"], ["sent", "demo-inbox"]]);
+  });
+
+  it("with a demo inbox, every email goes to that one address, even for the reserved sample users", async () => {
+    mailjet();
+    const fetchMock = fetchWith(ok);
+    await claim("shift-1");
+    await flush();
+    const calls = sentTo(fetchMock);
+    expect(calls.map((call) => call.To[0].Email)).toEqual([DEMO, DEMO]);
+    expect(calls[0].Subject).toBe("[demo] You're booked: RN shift with Sunrise Health Staffing on 2026-10-02");
+    expect(calls[0].TextPart.startsWith("This demo email was meant for Maria Lopez <maria.lopez@example.com>.\n\n")).toBe(true);
+    expect(calls[1].TextPart.startsWith("This demo email was meant for Sunrise Health Staffing <admin@sunrisehealth.example>.\n\n")).toBe(true);
+  });
+
+  it("the log and the admin list keep the intended recipient and the original text, never the demo inbox", async () => {
+    mailjet();
+    fetchWith(ok);
+    await claim("shift-1");
+    await flush();
+    const stored = await rows();
+    expect(stored.map((row) => row.recipientAddress)).toEqual(["maria.lopez@example.com", "admin@sunrisehealth.example"]);
+    expect(stored[0].subject).toBe("You're booked: RN shift with Sunrise Health Staffing on 2026-10-02");
+    expect(stored[0].body.startsWith("Hello Maria Lopez,")).toBe(true);
+
+    const { body } = await emails("", "admin-1");
+    expect(JSON.stringify(body)).not.toContain(DEMO);
+    expect(body).toMatchObject({ mode: "demo-inbox" });
+    expect(JSON.stringify(body)).not.toMatch(/key-1|secret-1|sender@clinic\.org/);
+  });
+
+  it("with no demo inbox it sends only to real addresses: the reserved ones stay held", async () => {
+    mailjet({});
+    const fetchMock = fetchWith(ok);
+    await db.update(users).set({ email: "maria@clinic.org" }).where(eq(users.id, "nurse-1"));
+    await claim("shift-1");
+    await flush();
+    expect(sentTo(fetchMock).map((call) => call.To[0].Email)).toEqual(["maria@clinic.org"]);
+    expect(sentTo(fetchMock)[0].Subject.startsWith("[demo]")).toBe(false);
+    expect((await rows()).map((row) => [row.status, row.reason])).toEqual([["sent", null], ["held", "reserved-address"]]);
+    expect((await emails("", "admin-1")).body).toMatchObject({ mode: "live" });
+  });
+
+  it("with no keys the mode is log-only and nothing is sent", async () => {
+    const fetchMock = fetchWith(ok);
+    await claim("shift-1");
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await emails("", "admin-1")).body).toMatchObject({ mode: "log-only" });
+  });
+
+  const sentToday = (count: number, status: "sent" | "failed" | "held" = "sent", when = sql`now()`, reason: string | null = null) =>
+    db.insert(emailLog).values(
+      Array.from({ length: count }, () => ({ recipientId: "nurse-2", recipientAddress: "james.cook@example.com", kind: "shift-claimed" as const, subject: "s", body: "b", shiftId: "shift-3", status, reason, createdAt: when })),
+    );
+
+  it("stops at 50 sent per UTC day, counted from the log: the next one is held with daily-cap", async () => {
+    mailjet();
+    const fetchMock = fetchWith(ok);
+    await sentToday(DAILY_SEND_CAP - 1);
+    await claim("shift-1");
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const last = (await rows()).slice(-2);
+    expect(last.map((row) => [row.status, row.reason])).toEqual([["sent", "demo-inbox"], ["held", "daily-cap"]]);
+  });
+
+  it("counts failed tries and waiting rows too, and not held ones or yesterday's", async () => {
+    mailjet();
+    const fetchMock = fetchWith(ok);
+    await sentToday(30, "failed");
+    await sentToday(20, "held", sql`now()`, "sending");
+    await sentToday(500, "held", sql`now()`, "reserved-address");
+    await sentToday(500, "sent", sql`now() - interval '2 days'`);
+    await claim("shift-1");
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await rows()).slice(-2).map((row) => [row.status, row.reason])).toEqual([["held", "daily-cap"], ["held", "daily-cap"]]);
+  });
+
+  it("yesterday's sends do not count against today", async () => {
+    mailjet();
+    const fetchMock = fetchWith(ok);
+    await sentToday(DAILY_SEND_CAP, "sent", sql`now() - interval '2 days'`);
+    await claim("shift-1");
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  const failures: [string, () => Promise<Response>, string][] = [
+    ["a 401", () => Promise.resolve(Response.json({}, { status: 401 })), "http-401"],
+    ["a 429", () => Promise.resolve(Response.json({}, { status: 429 })), "http-429"],
+    ["a timeout", () => Promise.reject(new DOMException("timed out", "TimeoutError")), "timeout"],
+    ["a status that is not success", () => Promise.resolve(Response.json({ Messages: [{ Status: "error", Errors: [{ ErrorCode: "mj-0004" }] }] })), "rejected-mj-0004"],
+  ];
+  it.each(failures)("%s marks the rows failed, and the claim's answer and change are untouched", async (_name, respond, reason) => {
+    mailjet();
+    const fetchMock = fetchWith(respond);
+    const answered = await claim("shift-1");
+    expect(answered).toMatchObject({ status: 200, body: SHIFT_1 });
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2); // no retry
+    expect((await rows()).map((row) => [row.status, row.reason])).toEqual([["failed", reason], ["failed", reason]]);
+    const [held] = await db.select({ status: shifts.status, claimedBy: shifts.claimedBy }).from(shifts).where(eq(shifts.id, "shift-1"));
+    expect(held).toEqual({ status: "filled", claimedBy: "nurse-1" });
+  });
+
+  it("a send that throws never reaches the caller", async () => {
+    mailjet();
+    fetchWith(() => Promise.reject(new Error("boom")));
+    expect((await claim("shift-1")).status).toBe(200);
+    await expect(flush()).resolves.toBeUndefined();
+    expect((await rows()).map((row) => row.reason)).toEqual(["network", "network"]);
+  });
+
+  it("writes nothing and sends nothing when the claim is refused", async () => {
+    mailjet();
+    const fetchMock = fetchWith(ok);
+    expect((await claim("shift-1", "nurse-2")).status).toBe(403);
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await rows()).toEqual([]);
+  });
+
+  it("when the email rows cannot be written, nothing is sent and the claim still answers 200", async () => {
+    mailjet();
+    const fetchMock = fetchWith(ok);
+    await db.execute(sql`alter table email_log add constraint boom check (false)`);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect((await claim("shift-1")).status).toBe(200);
+      await flush();
+    } finally {
+      vi.restoreAllMocks();
+      await db.execute(sql`alter table email_log drop constraint boom`);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await rows()).toEqual([]);
+  });
+
+  it("sends a cancel's and a credential review's emails after their answers too", async () => {
+    mailjet();
+    const fetchMock = fetchWith(ok);
+    expect((await cancel("shift-2", "agency-a", "advance")).status).toBe(200);
+    await flush();
+    expect(sentTo(fetchMock).map((call) => call.Subject)).toEqual(["[demo] Cancelled: your LPN shift with Sunrise Health Staffing on 2026-10-03"]);
+    const id = await upload_();
+    expect((await decide(id, "approved")).status).toBe(200);
+    await flush();
+    expect(sentTo(fetchMock).at(-1)?.Subject).toBe("[demo] Your credential was approved");
+    expect((await rows()).every((row) => row.status === "sent")).toBe(true);
+  });
+});
+
 
 describe("claim", () => {
   it("writes one held email to the nurse and one to the agency, in the same change", async () => {

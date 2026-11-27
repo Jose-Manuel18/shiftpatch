@@ -1,15 +1,18 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, count, eq, gte, inArray, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { credentials, emailLog, users } from "@/db/schema";
 import { pgErrorCode } from "../http";
 import type { Shift } from "../shifts";
 import { cancelledDrafts, claimedDrafts, reviewedDraft, type CancelReason, type Draft, type Person } from "./messages";
-import { deliver } from "./transport";
+import { DAILY_SEND_CAP, emailConfig, planDelivery, SENDING } from "./delivery";
+import type { PendingSend } from "./send";
 
 // The three places a notification starts (B8): a claim, a cancel and a credential review. Each is called by its route right
 // after the change succeeded, with the change's own transaction, so a log row exists only for a change that happened. A
 // notification must never fail the action or change its answer: the work runs in a savepoint, so if anything in it fails
-// (a missing recipient, a refused insert) only the log rows are rolled back and the change goes on to commit.
+// (a missing recipient, a refused insert) only the log rows are rolled back and the change goes on to commit. Nothing is sent
+// here: a message to be sent is written `held` with reason `sending` and handed back, and the route sends it after its
+// answer (`sendAfterResponse`), once the transaction has committed.
 //
 // Imports stay one way (routes import this file, never the reverse), and `../shifts` is a type import only: a cycle between
 // files in `src/lib/` passes the tests but breaks the production build.
@@ -27,16 +30,40 @@ const need = (people: Map<string, Person>, id: string): Person => {
   return person;
 };
 
-/** Runs `build` and writes what it returns, all in a savepoint that can fail without touching the caller's transaction. */
-async function quietly(tx: Tx, build: (sp: Tx) => Promise<Draft[]>): Promise<void> {
+/** Any number: it only has to be the same everywhere, so two notifications at once count the day's sends one after the other. */
+const SEND_COUNT_LOCK = 8_017_001;
+
+/**
+ * Runs `build` and writes what it returns, all in a savepoint that can fail without touching the caller's transaction.
+ * Returns the rows that are to be sent once the response is out (`sendAfterResponse`), each already written as `held` with
+ * reason `sending`. An empty list when nothing is sent, or when the savepoint failed.
+ */
+async function quietly(tx: Tx, build: (sp: Tx) => Promise<Draft[]>): Promise<PendingSend[]> {
   try {
-    await tx.transaction(async (sp) => {
+    return await tx.transaction(async (sp) => {
       const drafts = await build(sp);
-      if (drafts.length === 0) return;
-      const rows = await Promise.all(
-        drafts.map(async (draft) => {
-          const delivery = await deliver({ to: draft.to.email, toName: draft.to.name, subject: draft.subject, body: draft.body });
-          return {
+      if (drafts.length === 0) return [];
+      const config = emailConfig();
+      // The daily cap counts what already went to the provider (or waits to) since 00:00 UTC, read under a lock that lasts to the
+      // end of the transaction, so two claims at the same moment cannot both take the last slot.
+      let slots = 0;
+      if (config.transport.sends) {
+        await sp.execute(sql`select pg_advisory_xact_lock(${SEND_COUNT_LOCK})`);
+        const [{ used }] = await sp
+          .select({ used: count() })
+          .from(emailLog)
+          .where(and(gte(emailLog.createdAt, sql`(date_trunc('day', timezone('utc', now())) at time zone 'utc')`), or(ne(emailLog.status, "held"), eq(emailLog.reason, SENDING))));
+        slots = Math.max(0, DAILY_SEND_CAP - used);
+      }
+      const plans = drafts.map((draft) => {
+        const plan = planDelivery({ to: draft.to.email, toName: draft.to.name, subject: draft.subject, body: draft.body }, config, slots);
+        if (plan.status === "sending") slots -= 1;
+        return plan;
+      });
+      const inserted = await sp
+        .insert(emailLog)
+        .values(
+          drafts.map((draft, i) => ({
             recipientId: draft.to.id,
             recipientAddress: draft.to.email,
             kind: draft.kind,
@@ -44,16 +71,20 @@ async function quietly(tx: Tx, build: (sp: Tx) => Promise<Draft[]>): Promise<voi
             body: draft.body,
             shiftId: draft.shiftId,
             credentialId: draft.credentialId,
-            status: delivery.status,
-            reason: "reason" in delivery ? delivery.reason : null,
-          };
-        }),
-      );
-      await sp.insert(emailLog).values(rows);
+            status: "held" as const,
+            reason: plans[i].status === "sending" ? SENDING : plans[i].reason,
+          })),
+        )
+        .returning({ id: emailLog.id });
+      return inserted.flatMap(({ id }, i) => {
+        const plan = plans[i];
+        return plan.status === "sending" ? [{ id, plan }] : [];
+      });
     });
   } catch (error) {
     // Only the error's kind: a database error's text carries the query's values, which include the message.
     console.error("Email notification not recorded:", pgErrorCode(error) ?? (error instanceof Error ? error.name : "unknown"));
+    return [];
   }
 }
 

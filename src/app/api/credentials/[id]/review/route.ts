@@ -5,6 +5,7 @@ import { credentials } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { deny, requireUser } from "@/lib/auth";
 import { notifyCredentialReviewed } from "@/lib/email/notify";
+import { sendAfterResponse, type PendingSend } from "@/lib/email/send";
 import { selectCredentials } from "@/lib/credentials";
 import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
 
@@ -19,6 +20,7 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
   if (!existing) throw new HttpError(404, "Credential not found");
 
   // One conditional update, so two admins reviewing at once cannot both succeed.
+  const toSend: PendingSend[] = [];
   const reviewed = await db.transaction(async (tx) => {
     const [row] = await tx
       .update(credentials)
@@ -27,11 +29,12 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
       .returning({ id: credentials.id });
     if (row) {
       await audit({ actorId: user.id, action: "credential.review", outcome: "ok", target: id, detail: { decision } }, tx);
-      await notifyCredentialReviewed(tx, id, decision); // held in the email log (B8); never fails the review
+      toSend.push(...(await notifyCredentialReviewed(tx, id, decision))); // logged (B8); never fails the review
     }
     return row !== undefined;
   });
   if (!reviewed) return deny(user, request, "Credential was already reviewed", 409);
+  sendAfterResponse(toSend); // after the answer is out, and only now that the review has committed
 
   const [credential] = await selectCredentials().where(eq(credentials.id, id));
   return json(credential);

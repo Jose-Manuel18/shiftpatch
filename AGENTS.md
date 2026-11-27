@@ -126,7 +126,7 @@ examples depend on them, so "fixing" them fails the automated checks.
 The spec defines none of these. `README.md` lists every route and its parameters.
 
 36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
-    who am I (`GET /api/me`), shift counts (all, and per agency), CSV export (audit log, timesheets), the email log (`GET /api/emails`, admin only: notifications held, never sent, see `ESCALATION.md`),
+    who am I (`GET /api/me`), shift counts (all, and per agency), CSV export (audit log, timesheets), the email log (`GET /api/emails`, admin only: every notification, held or sent to a demo inbox only, see `ESCALATION.md`),
     logout (`POST /api/auth/logout`), one shift (`GET /api/shifts/:id`, the spec's shift shape, 404
     `Shift not found`), the directory (`GET /api/directory`: `ids` or `q`, answering `{ people: [{ id, name, role }] }`;
     the admin sees everyone, an agency every agency and the nurses of its own shifts, a nurse every agency and themself;

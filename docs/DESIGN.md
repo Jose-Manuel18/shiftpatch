@@ -1024,17 +1024,20 @@ updated.
   cell's `<time datetime>`), actor (name, or "Not signed in" for a failed sign-in with no account),
   action, outcome tag (`ok`, `denied`), target (a link when it is a shift), detail (the JSON as sent,
   one line, cut with an ellipsis, the full text in `title`).
-- **Emails (task B8):** nothing is sent, because no sending service is connected (`ESCALATION.md`, "Escalation 2"), and the
-  section says so in its one-line hint: "Held, not sent: no email service is connected yet, so each notification waits here
-  exactly as it would be sent." Columns: built at (a `<time>`, the viewer's zone), to (the name, the address under it in the
-  mono cut), kind (a neutral chip: `claimed`, `cancelled`, `credential`), subject, status. The subject is a
-  `<details>` summary: it opens to the exact text, in the `sunken` tone with its line breaks, then the shift it is about (a
+- **Emails (task B8):** the log of every notification, and what became of it. The section's one-line hint says which mode the
+  server is in, from `mode` in the answer, and never names an address: log-only, "Held, not sent: no email service is connected
+  yet, so each notification waits here exactly as it would be sent."; demo, "Demo mode: every email is sent to one test inbox,
+  not to the recipient shown. Sample addresses are never emailed directly."; live, "Each email is sent to the recipient shown.
+  Sample addresses, such as example.com, are held." Columns: built at (a `<time>`, the viewer's zone), to (the intended name, the
+  address under it in the mono cut), kind (a neutral chip: `claimed`, `cancelled`, `credential`), subject, status. The subject
+  is a `<details>` summary: it opens to the exact text, in the `sunken` tone with its line breaks, then the shift it is about (a
   link) or the credential id. No JavaScript, so it works with the keyboard and a screen reader as it is. The status cell is the
-  word (`held`) with its reason under it in the muted `sub` line: "Reserved address: it can never receive mail" or "No
-  sending service is connected". The kind filter has counts like the others; the status is a select behind "Filters" on a
-  phone, and lives in the address as `emails.status`. A kind or status that narrows the list counts toward the "Filters" badge.
-  Empty: "No emails yet. When a nurse claims or cancels a shift, or a credential is reviewed, the email it would send is kept here."
-  The section sits last, after Timesheets, so the five sections the test IDs live in keep their places.
+  word (`held`, `sent`, `failed`) with its reason under it in the muted `sub` line, in plain words ("Reserved address: it can
+  never receive mail", "Sent to the demo inbox, not to this address", "Could not send: no answer in time"). The kind filter has
+  counts like the others; the status is a select behind "Filters" on a phone, and lives in the address as `emails.status`. A
+  kind or status that narrows the list counts toward the "Filters" badge. Empty: "No emails yet. When a nurse claims or cancels
+  a shift, or a credential is reviewed, its email is kept here." The section sits last, after Timesheets, so the five sections
+  the test IDs live in keep their places.
 - **Export CSV** is a link to the export route with the list's current search, filter and sort. The
   section's hint says it: "The file holds every matching line, not only this page."
 - **Empty states:** Shifts: "No shifts yet. They appear here as agencies post them." Credentials on

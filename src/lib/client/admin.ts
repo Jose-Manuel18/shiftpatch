@@ -43,12 +43,29 @@ export const EMAIL_KIND_LABELS: Record<EmailKind, string> = {
   "credential-reviewed": "credential",
 };
 
+/** Which sending mode the server is in: nothing sent, everything to one demo inbox, or to the real recipients. Never an address. */
+export type EmailMode = "log-only" | "demo-inbox" | "live";
+
+/** The section's one line about what happens to an email, for the mode the server reports. Before the first answer: what the list is. */
+export function emailModeText(mode: EmailMode | undefined): string {
+  if (mode === "log-only") return "Held, not sent: no email service is connected yet, so each notification waits here exactly as it would be sent.";
+  if (mode === "demo-inbox") return "Demo mode: every email is sent to one test inbox, not to the recipient shown. Sample addresses are never emailed directly.";
+  if (mode === "live") return "Each email is sent to the recipient shown. Sample addresses, such as example.com, are held.";
+  return "Every notification the app built, and what became of it.";
+}
+
 /** Why an email has the status it has, in plain words. An unknown reason is shown as the server sent it. */
 export function emailReasonText(status: string, reason: string | null): string {
   if (reason === "no-sending-service") return "No sending service is connected";
   if (reason === "reserved-address") return "Reserved address: it can never receive mail";
-  if (reason === "transport-error") return "The sending service refused it";
-  return reason ?? (status === "sent" ? "Handed to the sending service" : "");
+  if (reason === "daily-cap") return "Daily sending limit reached";
+  if (reason === "sending") return "Being sent";
+  if (reason === "demo-inbox") return "Sent to the demo inbox, not to this address";
+  if (reason === "timeout") return "Could not send: no answer in time";
+  if (reason === "http-401") return "Could not send: the service refused our key";
+  if (reason === "http-429") return "Could not send: the service's own limit was reached";
+  if (status === "failed" && reason) return `Could not send (${reason})`;
+  return reason ?? (status === "sent" ? "Sent to the recipient" : "");
 }
 
 export type ReviewDecision = "approved" | "rejected";

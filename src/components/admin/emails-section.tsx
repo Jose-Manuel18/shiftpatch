@@ -1,12 +1,14 @@
 "use client";
 
 // Section 6 of the admin page: the email log. Every notification the server built (a claim, a cancel, a credential review)
-// is kept here with who it is for and the exact text. Nothing is sent: no sending service is connected (ESCALATION.md,
-// "Escalation 2"), so each one is `held`. The search, the kind and status filters, the sort and the paging run on the server.
+// is kept here with who it is for and the exact text, and what became of it: held, sent or failed. With no sending service
+// (ESCALATION.md, "Escalation 2") each one is held; with a demo inbox they are sent to one test address, and the list still
+// shows the intended recipient. The search, the kind and status filters, the sort and the paging run on the server.
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { EMAIL_KIND_LABELS, emailReasonText, type EmailKind, type EmailRow, type EmailStatus } from "@/lib/client/admin";
-import { fetchList } from "@/lib/client/fetch-list";
+import { useState } from "react";
+import { EMAIL_KIND_LABELS, emailModeText, emailReasonText, type EmailKind, type EmailMode, type EmailRow, type EmailStatus } from "@/lib/client/admin";
+import { api } from "@/lib/client/api";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import { formatStamp } from "@/lib/client/shift-time";
 import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from "@/components/list/list-bar";
@@ -58,11 +60,17 @@ export function EmailsSection() {
   const { state, href, go } = useListUrl(EMAILS_LIST);
   const { status, go: goStatus } = useStatusFilter();
   const { tick } = usePageSync();
+  const [mode, setMode] = useState<EmailMode | undefined>();
 
   const query = { ...toApiQuery(state, EMAILS_LIST), ...(status === ALL ? {} : { status }) };
   const list = useListData<EmailRow>({
     queryKey: JSON.stringify([query, tick]),
-    load: (signal) => fetchList<EmailRow>("/api/emails", "emails", query, signal),
+    load: async (signal) => {
+      const { data, total } = await api.get<{ emails?: EmailRow[]; mode?: EmailMode }>("/api/emails", query, { signal });
+      setMode(data.mode);
+      const rows = data.emails ?? [];
+      return { rows, total: total ?? rows.length };
+    },
   });
   useClampPage(list, state, go);
   const counts = useFilterCounts({ path: "/api/emails", param: "kind", values: KINDS, q: state.q, tick, extra: status === ALL ? undefined : { status } });
@@ -75,7 +83,7 @@ export function EmailsSection() {
     <Section
       id="emails"
       title="Emails"
-      hint="Held, not sent: no email service is connected yet, so each notification waits here exactly as it would be sent."
+      hint={emailModeText(mode)}
     >
       <ListBar label="Emails" filters={narrowing}>
         <StatusFilter
@@ -155,7 +163,7 @@ export function EmailsSection() {
         q={state.q}
         searchHint="Search finds a recipient's name or address, or a word of the subject."
         filtered={narrowing > 0}
-        empty={{ title: "No emails yet.", text: "When a nurse claims or cancels a shift, or a credential is reviewed, the email it would send is kept here." }}
+        empty={{ title: "No emails yet.", text: "When a nurse claims or cancels a shift, or a credential is reviewed, its email is kept here." }}
         skeleton={<SkeletonRows widths={[8, 9, 4, 12, 6]} />}
         onClearSearch={() => go({ q: "" })}
         onRetry={list.reload}

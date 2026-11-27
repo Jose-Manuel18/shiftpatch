@@ -23,7 +23,7 @@ export const shiftStatus = pgEnum("shift_status", ["open", "filled"]);
 export const cancelReason = pgEnum("cancel_reason", ["no-show", "advance"]);
 export const credentialStatus = pgEnum("credential_status", ["pending", "approved", "rejected"]);
 export const emailKind = pgEnum("email_kind", ["shift-claimed", "shift-cancelled", "credential-reviewed"]);
-/** Only `held` is written today (nothing is sent, see ESCALATION.md). `sent` and `failed` are for a real sending service. */
+/** `held`: not sent (see `reason`). `sent` and `failed`: a send was tried, after the response (`src/lib/email/send.ts`). */
 export const emailStatus = pgEnum("email_status", ["held", "sent", "failed"]);
 
 /** Nurses, agencies and the admin all log in, so they share one table. An agency's `name` is the agency name. */
@@ -186,10 +186,12 @@ export const loginAttempts = pgTable(
 );
 
 /**
- * Every notification, built up to the point of sending (B8, `src/lib/email/`). Written in the same transaction as the change it
- * tells about, so a row never exists for a change that did not happen. Nothing is sent: `status` is `held`, and `reason` says why
- * (`no-sending-service`, or `reserved-address` for an address that can never receive mail). `recipient_address` is a copy of the
- * address at that time. No document contents and no file names are ever put in `subject` or `body`.
+ * Every notification (B8, `src/lib/email/`). Written in the same transaction as the change it tells about, so a row never
+ * exists for a change that did not happen. `status` and `reason` say what became of it: `held` with `no-sending-service`,
+ * `reserved-address` (an address that can never receive mail) or `daily-cap`; `held` with `sending` for the moment between the
+ * write and the send; then `sent` (reason `demo-inbox` when it went to the demo inbox instead) or `failed` with a short reason.
+ * `recipient_address` is the intended recipient's address at that time, never the demo inbox's. No document contents and no
+ * file names are ever put in `subject` or `body`.
  */
 export const emailLog = pgTable(
   "email_log",
