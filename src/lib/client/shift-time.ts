@@ -2,6 +2,8 @@
 // nothing here converts a time zone (AGENTS.md rules 5 and 20). A shift whose end is before its start ends the next day,
 // and equal times mean a 24-hour shift.
 
+import type { CancelReason } from "./types";
+
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const isTime = (value: string): boolean => TIME_PATTERN.test(value);
@@ -27,8 +29,8 @@ export function shiftSpan(startTime: string, endTime: string): ShiftSpan {
   return { minutes: end + 24 * 60 - start, endsNextDay: true };
 }
 
-/** "12 h", "7 h 30 min": the short length printed in a row. */
-export function formatLength(minutes: number): string {
+/** A shift's length next to its times (lists, the shift page): "12 h", "7 h 30 min". Not the timesheet's hours (`formatTimesheetHours`). */
+export function formatShiftLength(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (rest === 0) return `${hours} h`;
@@ -75,8 +77,27 @@ export function hasStarted(shift: { date: string; startTime: string }, now: Date
   return shift.startTime <= `${two(now.getHours())}:${two(now.getMinutes())}`;
 }
 
-export type CancelReason = "no-show" | "advance";
 export const CANCEL_REASONS: readonly CancelReason[] = ["no-show", "advance"];
 
 /** DESIGN.md "The cancel pair", for an agency and the admin: `no-show` when the shift has started, `advance` when it has not. */
 export const defaultCancelReason = (shift: { date: string; startTime: string }, now: Date): CancelReason => (hasStarted(shift, now) ? "no-show" : "advance");
+
+/**
+ * The Hours column of a timesheet: the decimal number the API and the CSV export carry, so the screen can be compared with the
+ * file a payroll person opens. "12 h", "7.5 h", "3.33 h" (a length with more decimals is cut at two).
+ */
+export const formatTimesheetHours = (hours: number): string => `${Number(hours.toFixed(2))} h`;
+
+/** `2026-11-26 09:00` on the viewer's clock. An instant that cannot be read is printed as it came. */
+export function formatInstant(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+/** `2026-11-26 14:07:12` on the viewer's clock. Anything that is not a date is printed as it came. */
+export function formatStamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return `${formatInstant(iso)}:${two(date.getSeconds())}`;
+}

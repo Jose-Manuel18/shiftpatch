@@ -1,20 +1,20 @@
 "use client";
 
 import { Suspense } from "react";
+import { PageSyncProvider } from "@/components/list/sync";
 import { RolePage } from "@/components/shell/role-page";
 import { SectionLinks } from "@/components/shell/section-links";
 import { CredentialSection } from "./credential-section";
 import { MyShifts } from "./my-shifts";
 import { OpenShifts } from "./open-shifts";
 import { Standing } from "./standing";
-import { NurseSyncProvider } from "./sync";
 import { Timesheets } from "./timesheets";
 
 const SECTIONS = [
-  { id: "open-shifts", label: "Open shifts" },
+  { id: "open-shifts", label: "Open shifts", search: "open" },
   { id: "my-shifts", label: "My shifts" },
   { id: "credential", label: "Credential" },
-  { id: "timesheets", label: "Timesheets" },
+  { id: "timesheets", label: "Timesheets", search: "times" },
 ] as const;
 
 /**
@@ -23,7 +23,7 @@ const SECTIONS = [
  */
 export function NursePage() {
   return (
-    <NurseSyncProvider>
+    <PageSyncProvider>
       <RolePage
         role="nurse"
         facts={<Standing />}
@@ -37,6 +37,6 @@ export function NursePage() {
           <Timesheets />
         </Suspense>
       </RolePage>
-    </NurseSyncProvider>
+    </PageSyncProvider>
   );
 }

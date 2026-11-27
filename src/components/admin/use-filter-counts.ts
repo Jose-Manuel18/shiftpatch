@@ -15,14 +15,16 @@ type Props = {
   values: readonly string[];
   q: string;
   tick: number;
+  /** Other parameters every request carries, such as the nurse a record page is about. */
+  extra?: Record<string, string>;
 };
 
-export function useFilterCounts({ path, param, values, q, tick }: Props): Record<string, number> | undefined {
+export function useFilterCounts({ path, param, values, q, tick, extra }: Props): Record<string, number> | undefined {
   const counts = useListData<Record<string, number>>({
-    queryKey: JSON.stringify([path, param, values, q, tick]),
+    queryKey: JSON.stringify([path, param, values, q, tick, extra]),
     load: async (signal) => {
       const record = await countByValue(values, async (value) => {
-        const { total } = await api.get(path, { [param]: value, q: q.trim(), limit: 1 }, { signal });
+        const { total } = await api.get(path, { ...extra, [param]: value, q: q.trim(), limit: 1 }, { signal });
         return total ?? 0;
       });
       return { rows: [record], total: 1 };

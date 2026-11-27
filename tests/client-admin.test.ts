@@ -6,11 +6,11 @@ import {
   canReview,
   countByValue,
   detailText,
-  formatStamp,
   REVIEW_MESSAGES,
   reopenedShiftIds,
   zoneLabel,
 } from "@/lib/client/admin";
+import { formatStamp } from "@/lib/client/shift-time";
 
 describe("the status badge (PENDING.md item 3)", () => {
   it("shows only the real status when nothing was cancelled", () => {

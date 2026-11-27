@@ -14,10 +14,12 @@ export type Shift = {
   claimedBy: string | null;
 };
 
+export type CancelReason = "no-show" | "advance";
+
 export type Cancellation = {
   id: number | string;
   shiftId: string;
-  reason: "no-show" | "advance";
+  reason: CancelReason;
   previousNurseId: string;
   cancelledBy: string;
   createdAt: string;
@@ -37,3 +39,22 @@ export type Timesheet = {
 };
 
 export type ShiftCounts = { open: number; filled: number; cancelled: number };
+
+export type CredentialStatus = "pending" | "approved" | "rejected";
+
+/** One row of `GET /api/credentials`. The file bytes never come in JSON. */
+export type Credential = {
+  id: string;
+  nurseId: string;
+  nurseName: string;
+  /** `YYYY-MM-DD`, counted through that day. */
+  expiresOn: string;
+  status: CredentialStatus;
+  /** `null` for a seed credential. */
+  fileName: string | null;
+  hasFile: boolean;
+  /** ISO instant. */
+  createdAt: string;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+};

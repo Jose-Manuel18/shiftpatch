@@ -51,3 +51,8 @@ export const DownloadIcon = () => (
     <path d="M8 2.5v8M4.75 7.5 8 10.75l3.25-3.25M3 13.25h10" />
   </Icon>
 );
+export const BackIcon = () => (
+  <Icon>
+    <path d="M13 8H3.5M7 4.25 3.25 8 7 11.75" />
+  </Icon>
+);

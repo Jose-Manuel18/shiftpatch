@@ -263,6 +263,10 @@ Motion reports a change of state and nothing else. No page-load sequences, no sc
   `Credential rejected`. No exclamation marks. "Shift claimed" is the spec's own example.
 - **Buttons say the verb and the thing:** "Claim", "Cancel shift", "Post a shift", "Post shift",
   "Upload credential", "Approve", "Reject", "Export CSV", "Sign in", "Sign out".
+- **Hours are printed two ways, on purpose.** A timesheet's Hours column prints the decimal number the
+  API and the CSV export carry (`12 h`, `7.5 h`), so the screen matches the file payroll compares it with.
+  A shift's length beside its times (lists, the shift page) is hours and minutes (`12 h`, `7 h 30 min`).
+  The post form's hint spells it out ("07:00 to 19:00 is 12 hours").
 - **One word per thing.** Shift, nurse, agency, credential, timesheet, cancellation, audit log.
   "Sign in" and "sign out", never "log in". "Cancel" only ever means cancelling a shift: the button
   that closes a form says "Close".
@@ -468,8 +472,8 @@ One small group of three, on every page: **System**, **Light**, **Dark**, in tha
   read is marked like the current filter (`aria-current="location"`, ink fill). A link that was just pressed stays
   marked even when the page is too short to scroll to its section. On a phone it stays one row, links 44 px tall.
 - **Back link:** on a record page, an arrow and the name of the role page.
-- **Quick jump (Cmd+K, Ctrl+K):** the one overlay. A search field over a short list grouped as People,
-  Shifts and On this page. Arrow keys move, Enter opens, Escape closes and returns focus. It is a
+- **Quick jump (Cmd+K, Ctrl+K):** the one overlay. A search field over a short list grouped as People
+  (the admin only), Shifts and On this page. Arrow keys move, Enter opens, Escape closes and returns focus. It is a
   native `<dialog>`.
 
 ### The banner
@@ -965,8 +969,9 @@ An audit row is reached by the audit log's URL with its search.
    from it. Scope (owner's decision, 2026-11-26): the admin sees everyone; an agency sees itself and
    the nurses who hold or held its shifts; a nurse sees only themself; every role sees every agency's
    name. An id the viewer may not see is left out of the answer, with no error, and the screen keeps
-   showing the id (section 7, "Names"). So the quick jump's People group lists everyone for the
-   admin, an agency's own nurses for an agency, and is absent for a nurse.
+   showing the id (section 7, "Names"). The quick jump's People group is for the admin only. A
+   nurse's page and an agency's page are the admin's, so for an agency or a nurse a person would be
+   a result they cannot open: the group is absent for them, and the directory route is unchanged.
 
 F2, F3 and F4 do not wait for B14: they show the id where a name will go. F5 needs it.
 

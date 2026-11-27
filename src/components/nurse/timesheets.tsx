@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo } from "react";
 import { buildUrl } from "@/lib/client/api";
 import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
-import { endsNextDay, formatHours, type Timesheet } from "@/lib/client/nurse";
+import { formatTimesheetHours, shiftSpan } from "@/lib/client/shift-time";
+import type { Timesheet } from "@/lib/client/types";
 import { BarSpacer, CountText, ListBar, Pager, SearchField } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { DateWindowControl, WindowCount, useDateWindow } from "@/components/list/date-window";
@@ -15,8 +15,9 @@ import { SortHeader } from "@/components/list/sort-header";
 import { SortSelect } from "@/components/list/sort-select";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { useClampPage } from "@/components/list/use-clamp-page";
+import { usePageSync } from "@/components/list/sync";
+import { ShiftId } from "@/components/shifts/shift-cells";
 import { DownloadIcon } from "@/components/ui/icons";
-import { useNurseSync } from "./sync";
 
 export const TIMES_LIST: ListConfig = { prefix: "times", sorts: ["date", "hours"], defaultSort: "-date", defaultRows: 10 };
 
@@ -32,7 +33,7 @@ const SORTS = sortOptions([
 export function Timesheets() {
   const { state, href, go } = useListUrl(TIMES_LIST);
   const dates = useDateWindow("times", "timesheets");
-  const { tick } = useNurseSync();
+  const { tick } = usePageSync();
 
   const query = useMemo(() => toApiQuery(state, TIMES_LIST), [state]);
   const queryKey = JSON.stringify([query, dates.window, tick]);
@@ -85,15 +86,15 @@ export function Timesheets() {
                   </td>
                   <td className="m">
                     {row.startTime} – {row.endTime}
-                    {endsNextDay(row.startTime, row.endTime) && (
+                    {shiftSpan(row.startTime, row.endTime).endsNextDay && (
                       <span className="plus" title="Ends the next day">
                         +1
                       </span>
                     )}
                   </td>
-                  <td className="num">{formatHours(row.hours)}</td>
+                  <td className="num">{formatTimesheetHours(row.hours)}</td>
                   <td className="m hide-phone">
-                    <Link href={`/shifts/${row.shiftId}`}>{row.shiftId}</Link>
+                    <ShiftId id={row.shiftId} />
                   </td>
                 </tr>
               ))}

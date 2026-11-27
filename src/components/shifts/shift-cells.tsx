@@ -1,4 +1,6 @@
-import { formatLength, shiftSpan, weekday } from "@/lib/client/shift-time";
+import Link from "next/link";
+import { recordHref } from "@/lib/client/links";
+import { formatShiftLength, shiftSpan, weekday } from "@/lib/client/shift-time";
 
 /**
  * The "when" half of a shift line (DESIGN.md "The shift list"): weekday and date, then the times and the length. A shift
@@ -19,16 +21,17 @@ export function ShiftWhen({ date, startTime, endTime }: { date: string; startTim
             +1
           </span>
         )}
-        <span className="dur">{formatLength(minutes)}</span>
+        <span className="dur">{formatShiftLength(minutes)}</span>
       </span>
     </div>
   );
 }
 
-/**
- * A shift's id in the mono cut. It becomes a link to the shift's own page with the record pages (task F5), and this is the
- * one place to change when it does.
- */
+/** A shift's id in the mono cut, a link to the shift's own page. Every role may open a shift. */
 export function ShiftId({ id }: { id: string }) {
-  return <span className="id">{id}</span>;
+  return (
+    <Link className="id" href={recordHref("shift", id)}>
+      {id}
+    </Link>
+  );
 }

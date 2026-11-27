@@ -4,12 +4,12 @@
 // rule 45). "Export CSV" is a plain link to the export route with the list's search, sort and date window. The file holds
 // every matching line, not only this page.
 
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
 import { exportHref } from "@/lib/client/export-url";
 import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
-import { shiftSpan } from "@/lib/client/shift-time";
+import { formatTimesheetHours, shiftSpan } from "@/lib/client/shift-time";
 import type { Timesheet } from "@/lib/client/types";
 import { BarSpacer, CountText, ListBar, Pager, SearchField } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
@@ -18,6 +18,7 @@ import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
 import { SortSelect } from "@/components/list/sort-select";
 import { useClampPage } from "@/components/list/use-clamp-page";
+import { usePageSync, useReportUpdated } from "@/components/list/sync";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { ShiftId } from "@/components/shifts/shift-cells";
 import { DownloadIcon } from "@/components/ui/icons";
@@ -35,9 +36,8 @@ const SORTS = sortOptions([
   { field: "nurseName", asc: "Nurse A to Z", desc: "Nurse Z to A" },
 ]);
 
-type Props = { tick: number; onLoaded: (at: number) => void };
-
-export function TimesheetsSection({ tick, onLoaded }: Props) {
+export function TimesheetsSection() {
+  const { tick } = usePageSync();
   const url = useListUrl(TIMESHEETS);
   const { state } = url;
   const dates = useDateWindow("times", "timesheets");
@@ -55,10 +55,7 @@ export function TimesheetsSection({ tick, onLoaded }: Props) {
   const list = useListData<Timesheet>({ load, queryKey });
   useClampPage(list, state, url.go);
 
-  const { updatedAt } = list;
-  useEffect(() => {
-    if (updatedAt !== undefined) onLoaded(updatedAt);
-  }, [updatedAt, onLoaded]);
+  useReportUpdated(list.updatedAt);
 
   const range = resolveWindow(dates.window, localToday());
 
@@ -113,7 +110,7 @@ export function TimesheetsSection({ tick, onLoaded }: Props) {
                       </span>
                     )}
                   </td>
-                  <td className="num">{row.hours.toFixed(2)}</td>
+                  <td className="num">{formatTimesheetHours(row.hours)}</td>
                   <td className="strong">{row.role}</td>
                   <td>{row.nurseName}</td>
                   <td className="m">

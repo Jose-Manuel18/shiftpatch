@@ -3,10 +3,11 @@
 // Section 2 of the agency page: each cancel of one of this agency's shifts, newest first (DESIGN.md "Agency"). The reason
 // filter's numbers come from `X-Total-Count` on a `limit=1` request per value, never counted in the browser.
 
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { api } from "@/lib/client/api";
 import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
+import { formatStamp } from "@/lib/client/shift-time";
 import type { Cancellation } from "@/lib/client/types";
 import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
@@ -15,7 +16,8 @@ import { SortHeader } from "@/components/list/sort-header";
 import { SortSelect } from "@/components/list/sort-select";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
-import { PersonName, useNames } from "@/components/shell/names";
+import { usePageSync, useReportUpdated } from "@/components/list/sync";
+import { PersonName, usePeople } from "@/components/shell/names";
 import { ShiftId } from "@/components/shifts/shift-cells";
 import { Tag } from "@/components/ui/tag";
 
@@ -36,18 +38,8 @@ const SORTS = sortOptions([
 
 const REASONS = [ALL, "no-show", "advance"] as const;
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
-/** The moment a cancel happened, on the viewer's own clock: `2026-11-26 14:07:12`. */
-function stamp(iso: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return iso;
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
-}
-
-type Props = { tick: number; onLoaded: (at: number) => void };
-
-export function CancellationsSection({ tick, onLoaded }: Props) {
+export function CancellationsSection() {
+  const { tick } = usePageSync();
   const url = useListUrl(CANCELLATIONS);
   const { state } = url;
   const apiQuery = toApiQuery(state, CANCELLATIONS);
@@ -76,12 +68,9 @@ export function CancellationsSection({ tick, onLoaded }: Props) {
   const counts = useListData<number[]>({ load: loadCounts, queryKey: `reasons|${tick}` });
   const totals = counts.rows[0];
 
-  const { updatedAt } = list;
-  useEffect(() => {
-    if (updatedAt !== undefined) onLoaded(updatedAt);
-  }, [updatedAt, onLoaded]);
+  useReportUpdated(list.updatedAt);
 
-  const nameOf = useNames(list.rows.flatMap((row) => [row.previousNurseId, row.cancelledBy]));
+  const people = usePeople(list.rows.flatMap((row) => [row.previousNurseId, row.cancelledBy]));
 
   return (
     <Section id="cancellations" title="Cancellations" hint="Each time one of your filled shifts was cancelled, and why. Times are on this device's clock.">
@@ -125,7 +114,7 @@ export function CancellationsSection({ tick, onLoaded }: Props) {
               {list.rows.map((row) => (
                 <tr key={row.id}>
                   <td className="m">
-                    <time dateTime={row.createdAt}>{stamp(row.createdAt)}</time>
+                    <time dateTime={row.createdAt}>{formatStamp(row.createdAt)}</time>
                   </td>
                   <td className="m">
                     <ShiftId id={row.shiftId} />
@@ -134,10 +123,10 @@ export function CancellationsSection({ tick, onLoaded }: Props) {
                     <Tag>{row.reason}</Tag>
                   </td>
                   <td>
-                    <PersonName id={row.previousNurseId} nameOf={nameOf} />
+                    <PersonName id={row.previousNurseId} people={people} kind="nurse" />
                   </td>
                   <td>
-                    <PersonName id={row.cancelledBy} nameOf={nameOf} />
+                    <PersonName id={row.cancelledBy} people={people} />
                   </td>
                 </tr>
               ))}

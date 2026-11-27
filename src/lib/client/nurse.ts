@@ -1,97 +1,12 @@
-// What the nurse's page knows about its rows: the shapes the API sends, how a shift line is printed, the one line that says
-// where the nurse's credential stands, and the credential form's rules (what may be sent, and when it sends by itself).
+// What the nurse's page knows: the one line that says where the nurse's credential stands, and the credential form's rules
+// (what may be sent, and when it sends by itself). The shapes are in `types.ts`, the time formatting in `shift-time.ts`.
 // No React in this file, so the rules are tested alone. DESIGN.md section 7, "Nurse (`/nurse`)".
 
 import { isFullDate } from "./date-window";
+import type { CancelReason, Credential } from "./types";
 
-/** The spec's shift shape. */
-export type Shift = {
-  id: string;
-  agencyId: string;
-  agencyName: string;
-  role: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  status: "open" | "filled";
-  claimedBy: string | null;
-};
-
-export type CredentialStatus = "pending" | "approved" | "rejected";
-
-export type Credential = {
-  id: string;
-  nurseId: string;
-  nurseName: string;
-  /** `YYYY-MM-DD`, counted through that day. */
-  expiresOn: string;
-  status: CredentialStatus;
-  /** `null` for a seed credential. */
-  fileName: string | null;
-  hasFile: boolean;
-  /** ISO instant. */
-  createdAt: string;
-  reviewedBy: string | null;
-  reviewedAt: string | null;
-};
-
-export type Timesheet = {
-  shiftId: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  hours: number;
-  role: string;
-  nurseId: string;
-  nurseName: string;
-  agencyId: string;
-  agencyName: string;
-};
-
-export type CancelReason = "no-show" | "advance";
-export const CANCEL_REASONS: readonly CancelReason[] = ["no-show", "advance"];
 /** A nurse who gives a shift back is giving advance notice (DESIGN.md "The cancel pair"). */
 export const NURSE_CANCEL_REASON: CancelReason = "advance";
-
-// ---------- How a shift line is printed ----------
-
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-
-/** `Sat` for `2026-10-03`. Worked out from the date alone, so no time zone can move it. */
-export function weekday(date: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  return WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
-}
-
-const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-
-/** Equal times and an end before the start both mean the next day (AGENTS.md rule 20). */
-export const endsNextDay = (startTime: string, endTime: string) => minutes(endTime) <= minutes(startTime);
-
-/** Length in minutes. A shift that ends the next day wraps past midnight, and 08:00 to 08:00 is 24 hours. */
-export function lengthMinutes(startTime: string, endTime: string): number {
-  const span = minutes(endTime) - minutes(startTime);
-  return span > 0 ? span : span + 24 * 60;
-}
-
-/** `12 h`, `7.5 h`, `24 h`. The whole hours, then a decimal only when the length has one. */
-export function formatLength(startTime: string, endTime: string): string {
-  const total = lengthMinutes(startTime, endTime);
-  const hours = total / 60;
-  return `${Number.isInteger(hours) ? hours : Number(hours.toFixed(2))} h`;
-}
-
-/** `12.00`, as a timesheet prints hours. */
-export const formatHours = (hours: number) => hours.toFixed(2);
-
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** `2026-11-26 09:00`, the viewer's own clock. An instant that cannot be read is printed as it came. */
-export function formatInstant(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 // ---------- Where the credential stands ----------
 

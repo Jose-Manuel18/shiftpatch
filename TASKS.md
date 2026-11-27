@@ -181,11 +181,17 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   export, all timesheets (`timesheet-table`) with export, cancel (`shift-cancel-button`).
   Shape: `docs/DESIGN.md` section 7, "Admin".
   Depends on: F1.
-- [ ] **F5. Tools for all-day screens.** A quick jump (Cmd+K) to any shift, nurse or agency and to a
+- [x] **F5. Tools for all-day screens.** A quick jump (Cmd+K) to any shift, nurse or agency and to a
   section of the page; record pages `/shifts/[id]` (any role), `/nurses/[id]` and `/agencies/[id]`
   (admin); nurse names in place of ids; selecting filled shifts to cancel several with one reason. No
   bulk approve of credentials: each one means somebody read the document.
   Shape: `docs/DESIGN.md` section 7, "Record pages".
+  Built 2026-11-27 (pull request open; the owner merges): the quick jump (Cmd+K or Ctrl+K, and a button in the top
+  bar; shifts for every role, people for the admin, the sections of the page, all searched by the server); the
+  three record pages; shift, nurse and agency ids linked where the viewer may open them; bulk cancel on the agency
+  and admin shift lists (one `POST /api/shifts/:id/cancel` per shift, four at a time, one banner with each refusal's
+  exact words; no bulk route, so nothing outside the spec). Also folded the duplicates F2 to F4 left (one set of
+  types, one set of time helpers, one page sync in place of three).
   Depends on: F2, F3, F4, B14.
 - [x] **B14. One-record routes.** Done 2026-11-26: `GET /api/shifts/:id` (the spec's shift shape, the same object
   the lists return; 404 `Shift not found`; any signed-in role) and `GET /api/directory` (`ids`, up to 100, or `q`

@@ -3,17 +3,12 @@ import {
   AUTO_UPLOAD_MS,
   FILE_ERROR,
   MAX_FILE_BYTES,
-  endsNextDay,
   fileProblem,
-  formatHours,
-  formatInstant,
-  formatLength,
-  lengthMinutes,
   shouldAutoUpload,
   standingOf,
   uploadKey,
-  weekday,
 } from "@/lib/client/nurse";
+import { formatInstant, formatShiftLength, formatTimesheetHours, shiftSpan, weekday } from "@/lib/client/shift-time";
 
 const file = { name: "license.pdf", size: 1000, lastModified: 1 };
 
@@ -25,26 +20,35 @@ describe("how a shift line is printed", () => {
   });
 
   it("an end before the start, or equal to it, ends the next day (rule 20)", () => {
-    expect(endsNextDay("19:00", "07:00")).toBe(true);
-    expect(endsNextDay("08:00", "08:00")).toBe(true);
-    expect(endsNextDay("07:00", "19:00")).toBe(false);
+    expect(shiftSpan("19:00", "07:00").endsNextDay).toBe(true);
+    expect(shiftSpan("08:00", "08:00").endsNextDay).toBe(true);
+    expect(shiftSpan("07:00", "19:00").endsNextDay).toBe(false);
     // Touching shifts (rule 22) are plain shifts.
-    expect(endsNextDay("07:00", "15:00")).toBe(false);
+    expect(shiftSpan("07:00", "15:00").endsNextDay).toBe(false);
   });
 
   it("works the length out across midnight", () => {
-    expect(lengthMinutes("07:00", "19:00")).toBe(720);
-    expect(lengthMinutes("19:00", "07:00")).toBe(720);
-    expect(lengthMinutes("08:00", "08:00")).toBe(1440);
-    expect(formatLength("07:00", "19:00")).toBe("12 h");
-    expect(formatLength("08:00", "08:00")).toBe("24 h");
-    expect(formatLength("07:00", "14:30")).toBe("7.5 h");
-    expect(formatLength("07:00", "10:20")).toBe("3.33 h");
+    expect(shiftSpan("07:00", "19:00").minutes).toBe(720);
+    expect(shiftSpan("19:00", "07:00").minutes).toBe(720);
+    expect(shiftSpan("08:00", "08:00").minutes).toBe(1440);
+    expect(formatShiftLength(shiftSpan("07:00", "19:00").minutes)).toBe("12 h");
+    expect(formatShiftLength(shiftSpan("08:00", "08:00").minutes)).toBe("24 h");
+    expect(formatShiftLength(shiftSpan("07:00", "14:30").minutes)).toBe("7 h 30 min");
   });
 
-  it("prints hours with two decimals, as the timesheet does", () => {
-    expect(formatHours(12)).toBe("12.00");
-    expect(formatHours(7.5)).toBe("7.50");
+  it("prints a timesheet's hours as the decimal number the API and the CSV carry", () => {
+    expect(formatTimesheetHours(12)).toBe("12 h");
+    expect(formatTimesheetHours(7.5)).toBe("7.5 h");
+    expect(formatTimesheetHours(24)).toBe("24 h");
+    // More decimals than two are cut: 10 minutes is 0.1666... hours.
+    expect(formatTimesheetHours(3.3333333333)).toBe("3.33 h");
+    expect(formatTimesheetHours(0.1666666667)).toBe("0.17 h");
+  });
+
+  it("prints a shift's length beside its times in hours and minutes, which is not the timesheet's decimal", () => {
+    expect(formatShiftLength(450)).toBe("7 h 30 min");
+    expect(formatTimesheetHours(7.5)).not.toBe(formatShiftLength(450));
+    expect(formatShiftLength(720)).toBe(formatTimesheetHours(12));
   });
 
   it("prints an instant in the viewer's clock, and an unreadable one as it came", () => {

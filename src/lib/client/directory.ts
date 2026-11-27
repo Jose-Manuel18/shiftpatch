@@ -20,7 +20,7 @@ export function parsePeople(data: unknown): Person[] {
 }
 
 /** The ids still to ask for: not known yet, not already asked (a hidden person is asked about once), each once. */
-export function idsToAsk(ids: readonly (string | null | undefined)[], known: ReadonlyMap<string, string>, asked: ReadonlySet<string>): string[] {
+export function idsToAsk(ids: readonly (string | null | undefined)[], known: ReadonlyMap<string, unknown>, asked: ReadonlySet<string>): string[] {
   const out = new Set<string>();
   for (const id of ids) if (id && !known.has(id) && !asked.has(id)) out.add(id);
   return [...out];
