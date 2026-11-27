@@ -7,6 +7,7 @@ import { GET as auditLogList } from "@/app/api/audit-log/route";
 import { GET as cancellationList } from "@/app/api/cancellations/route";
 import { GET as credentialList } from "@/app/api/credentials/route";
 import { GET as directoryList } from "@/app/api/directory/route";
+import { GET as emailList } from "@/app/api/emails/route";
 import { GET as shiftById } from "@/app/api/shifts/[id]/route";
 import { GET as shiftCounts } from "@/app/api/shifts/counts/route";
 import { GET as shiftList } from "@/app/api/shifts/route";
@@ -17,6 +18,7 @@ import { seed } from "@/db/seed";
 import { AUDIT_SORT_FIELDS } from "@/lib/audit-log";
 import { CANCELLATION_SORT_FIELDS } from "@/lib/cancellations";
 import { CREDENTIAL_SORT_FIELDS } from "@/lib/credentials";
+import { EMAIL_SORT_FIELDS } from "@/lib/emails";
 import { SHIFT_SORT_FIELDS } from "@/lib/shifts";
 import { TIMESHEET_SORT_FIELDS } from "@/lib/timesheets";
 import { call, type SeedUser } from "./api";
@@ -27,7 +29,7 @@ import { recorder } from "./recorder";
  * the SQL each one sends and runs EXPLAIN ANALYZE on it. The pass or fail is what the plan reads, not the clock:
  *
  *   A paged request may look at no more than `10 x (offset + limit) + 1,000` rows of any big table
- *   (shifts, audit_log, credentials, cancellations). "Looked at" is rows returned plus rows thrown away
+ *   (shifts, audit_log, credentials, cancellations, email_log). "Looked at" is rows returned plus rows thrown away
  *   by a filter or an index recheck, over every loop. A page read from an index looks at about
  *   `offset + limit` rows. A Seq Scan, or an index walked end to end because a filter rejects most rows,
  *   looks at the whole table and fails. So does sorting all of a table's rows to take the top 50.
@@ -81,6 +83,7 @@ const SHIFTS = 12_000 * SCALE;
 const CREDENTIALS = 10_000 * SCALE;
 const CANCELLATIONS = 10_000 * SCALE;
 const AUDIT_ROWS = 50_000 * (SCALE === 1 ? 1 : 10);
+const EMAILS = 20_000 * SCALE;
 
 // The ceilings are for a machine as fast as the one they were written on (an Apple M-series laptop). A slower
 // machine gets proportionally more time, measured with a fixed, data-free reference query (see `speedFactor`),
@@ -92,7 +95,7 @@ const REFERENCE_MS = 45;
 let slowness = 1;
 /** Rows a page may look at: a page read from an index looks at about `offset + limit`; this leaves room for filters. */
 const readBudget = (offset: number, limit: number) => 10 * (offset + limit) + 1_000;
-const BIG_TABLES = new Set(["shifts", "audit_log", "credentials", "cancellations"]);
+const BIG_TABLES = new Set(["shifts", "audit_log", "credentials", "cancellations", "email_log"]);
 // The directory (B14) reads `users`, which the other routes only join by primary key, so only its probes count it as a big table.
 const BIG_TABLES_WITH_USERS = new Set([...BIG_TABLES, "users"]);
 
@@ -165,6 +168,19 @@ async function load() {
       (case when i % 7 = 0 then 'denied' else 'ok' end),
       case when i % 3 = 0 then 'shift-' || (i % ${SHIFTS}) end
     from generate_series(1, ${AUDIT_ROWS}) i`));
+
+  // The email log (B8): a third of each kind, to a nurse or an agency. 90% held, 7% sent, 3% failed, so every status filter has rows.
+  await run(sql.raw(`insert into email_log (recipient_id, recipient_address, kind, subject, body, shift_id, credential_id, status, reason, created_at)
+    select u.id, u.email, (array['shift-claimed', 'shift-cancelled', 'credential-reviewed'])[i % 3 + 1]::email_kind,
+      case i % 3 when 0 then 'You are booked: shift-' || (4 + i % ${SHIFTS}) when 1 then 'Cancelled: shift-' || (4 + i % ${SHIFTS}) else 'Your credential was approved' end,
+      'Hello ' || u.name,
+      case when i % 3 < 2 then 'shift-' || (4 + i % ${SHIFTS}) end,
+      case when i % 3 = 2 then 'cred-' || (3 + i % ${CREDENTIALS}) end,
+      (case when i % 100 < 90 then 'held' when i % 100 < 97 then 'sent' else 'failed' end)::email_status,
+      case when i % 100 < 90 then 'reserved-address' end,
+      timestamptz '2026-06-01 00:00:00+00' + i * interval '3 minutes'
+    from generate_series(1, ${EMAILS}) i
+    join users u on u.id = case when i % 20 = 0 then 'nurse-1' when i % 20 = 1 then 'agency-a' when i % 2 = 0 then 'vol-agency-' || (i % ${AGENCIES} + 1) else 'vol-nurse-' || (3 + i % ${NURSES - 2}) end`));
 
   // The planner must see a full database's statistics, or it would pick plans for a small one. `vacuum` also empties the
   // GIN pending lists that the bulk inserts above leave in every trigram index. Until it does, each probe of those indexes
@@ -412,7 +428,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
     const slowest = [...paged].sort((a, b) => b.ms - a.ms)[0];
     console.log(
       [
-        `Volume x${SCALE} (this machine is ${slowness.toFixed(1)}x the reference, so ceilings are ${(slowness * PAGE_CEILING_MS).toFixed(0)} ms paged and ${(slowness * FULL_LIST_CEILING_MS).toFixed(0)} ms full list): ${SHIFTS} shifts, ${NURSES} nurses, ${AGENCIES + 2} agencies, ${CREDENTIALS} credentials, ${CANCELLATIONS} cancellations, ${AUDIT_ROWS} audit rows`,
+        `Volume x${SCALE} (this machine is ${slowness.toFixed(1)}x the reference, so ceilings are ${(slowness * PAGE_CEILING_MS).toFixed(0)} ms paged and ${(slowness * FULL_LIST_CEILING_MS).toFixed(0)} ms full list): ${SHIFTS} shifts, ${NURSES} nurses, ${AGENCIES + 2} agencies, ${CREDENTIALS} credentials, ${CANCELLATIONS} cancellations, ${AUDIT_ROWS} audit rows, ${EMAILS} emails`,
         `${results.length} requests. Paged: median of medians ${median(paged.map((r) => r.ms)).toFixed(0)} ms, slowest ${slowest?.ms.toFixed(0)} ms (${slowest?.name}). Full lists and exports: ${results
           .filter((r) => r.note.startsWith("full") || r.note === "export")
           .map((r) => `${r.name} ${r.ms.toFixed(0)} ms`)
@@ -428,6 +444,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
     expect(await countRows("audit_log")).toBe(AUDIT_ROWS);
     expect(await countRows("credentials")).toBe(CREDENTIALS + 2);
     expect(await countRows("cancellations")).toBe(CANCELLATIONS);
+    expect(await countRows("email_log")).toBe(EMAILS);
     expect(await countRows("users", "role = 'nurse'")).toBe(NURSES);
     expect(await countRows("users", "role = 'agency'")).toBe(AGENCIES + 2);
     expect(await countRows("shifts", "status = 'filled' and date <= '2026-11-26'")).toBeGreaterThan(SHIFTS / 4);
@@ -646,6 +663,32 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       ...sortRequests("cancellations", "limit=50", CANCELLATION_SORT_FIELDS, topN, make("agency-a")),
       ...sortRequests("cancellations", `limit=50&offset=${deep(total)}`, ["createdAt"], {}, (query, name) => admin(query, `${name} deep`)),
     );
+    expect(await check(requests)).toEqual([]);
+  });
+
+  it("emails: GET /api/emails", async () => {
+    const total = EMAILS;
+    const admin = (query: string, name: string, allow?: Allow): Probe => ({ name: `${name} as admin-1`, ...get(emailList, `/api/emails?${query}`, "admin-1"), allow });
+    const topN = { kind: "an enum cast to text", status: "an enum cast to text", subject: "no index on the subject (a trigram index cannot order)", recipientName: "the recipient's name is in another table" };
+    const requests: Probe[] = [
+      { ...admin("", "emails page 1 (default 50)"), total },
+      admin(`limit=50&offset=${deep(total)}`, "emails deep page"),
+      admin("limit=50&kind=shift-claimed", "emails kind=shift-claimed"),
+      admin(`limit=50&kind=credential-reviewed&offset=${deep(Math.floor(total / 3))}`, "emails kind deep"),
+      admin("limit=50&status=held", "emails status=held"),
+      admin("limit=50&status=failed", "emails status=failed"),
+      admin(`limit=50&status=sent&offset=${deep(Math.floor(total / 15))}`, "emails status=sent deep"),
+      admin("limit=50&kind=shift-cancelled&status=held", "emails kind+status"),
+      admin("limit=50&q=shift-777", "emails q=shift-777 (subject)"),
+      admin("limit=50&q=vol-nurse-77", "emails q=vol-nurse-77 (address)"),
+      admin("limit=50&q=Nurse 77", "emails q=Nurse 77 (recipient name)"),
+      admin("limit=50&q=maria", "emails q=maria (seed nurse)"),
+      admin("limit=50&q=zzzz", "emails q=zzzz (no match)"),
+      admin(`limit=50&q=cancelled&offset=${deep(total)}`, "emails q=cancelled deep"),
+      admin("limit=50&q=cancelled&kind=shift-cancelled&status=held", "emails q+kind+status"),
+      ...sortRequests("emails", "limit=50", EMAIL_SORT_FIELDS, topN, admin),
+      ...sortRequests("emails", `limit=50&offset=${deep(total)}`, ["createdAt"], {}, (query, name) => admin(query, `${name} deep`)),
+    ];
     expect(await check(requests)).toEqual([]);
   });
 

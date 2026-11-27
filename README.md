@@ -80,7 +80,7 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | Path | What |
 |---|---|
 | `src/app/api/` | One folder per route |
-| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), the date window (`date-window`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`); `directory` holds who may see whom |
+| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), the date window (`date-window`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`), the notifications (`email/`, see "Email notifications"). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`, `emails`); `directory` holds who may see whom |
 | `src/app/(app)/` | The signed-in pages (`/nurse`, `/agency`, `/admin`). `/` (sign-in) is outside it on purpose |
 | `src/components/` | `ui/` (button, field, tag, banner), `shell/` (session, top bar, theme choice, sign-in form, names from the directory, the quick jump), `list/` (the pinned bar, search, paging, list states, the date window, URL and refresh hooks every list shares, and the one page sync: refresh, changed-row marker, "Updated"), `shifts/` (the shift line's cells, the cancel pair, claim, selecting shifts and the bulk cancel bar), `nurse/`, `agency/` and `admin/` (the sections of each role page; the admin's shift, credential and timesheet sections also serve the record pages), `records/` (`/shifts/[id]`, `/nurses/[id]`, `/agencies/[id]`) |
 | `src/lib/client/` | Browser-side logic with no React in it: the API client, session and role routing, list state in the URL, list loading rules. `src/lib/theme.ts` is the theme choice |
@@ -92,6 +92,7 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | `drizzle/0005_cancellation_agency.sql` | `cancellations.agency_id` (filled from the shift for rows that already exist) and the indexes behind search and an agency's cancellations |
 | `drizzle/0006_scoped_search_indexes.sql` | The `btree_gin` extension and the composite indexes that make a search inside an agency or a nurse read only that scope (see Volume) |
 | `drizzle/0007_directory_indexes.sql` | The two indexes behind the directory's "does this nurse hold, or did they cancel, a shift of this agency?" (`shifts (claimed_by, agency_id)`, replacing the plain `claimed_by` index, and `cancellations (previous_nurse_id, agency_id)`) |
+| `drizzle/0008_email_log.sql` | The `email_log` table (every notification, held) and its indexes: the newest-first list under each filter, the recipient's foreign key, and trigram indexes on the subject and the address |
 | `e2e/` | The browser suite (`pnpm e2e`): one file per role plus `flows.e2e.ts` for flows that cross roles. `db-server.mts` is its own Postgres, `support/` holds the shared fixtures |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
 | `tests/volume.test.ts` | The volume test (see Volume) |
@@ -227,6 +228,7 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 for an unknown id |
 | `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token |
 | `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters, `q` and `sort` as the list |
+| `GET /api/emails` | admin | `{ emails }`, newest first: every notification the app built, held in a log (see "Email notifications"). Filters: `kind` (`shift-claimed`, `shift-cancelled`, `credential-reviewed`), `status` (`held`, `sent`, `failed`). Each row: `id, createdAt, recipientId, recipientName, recipientAddress, kind, subject, body, shiftId, credentialId, status, reason`. Default `limit` 50 |
 | `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours`. Optional `from` and `to` |
 | `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export"). Same `from` and `to` |
 | `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason` |
@@ -303,6 +305,7 @@ Every list above also takes two optional parameters. Both are checked: a bad one
 | `GET /api/audit-log` | actor name, action, target (not `detail`) | `createdAt`, `action`, `actorName` | Newest first |
 | `GET /api/timesheets` | shift id, role, nurse name, agency name | `date`, `hours`, `nurseName`, `agencyName` | Date, then start time |
 | `GET /api/cancellations` | shift id, previous nurse's name | `createdAt`, `shiftId`, `reason` | Newest first |
+| `GET /api/emails` | subject, recipient's address, recipient's name (not the body) | `createdAt`, `kind`, `status`, `subject`, `recipientName` | Newest first |
 
 `status` and `reason` sort alphabetically. Sorting by `date` on timesheets and shifts also orders by
 start time. Search and sort need the `pg_trgm` extension (migration 0002 creates it).
@@ -311,6 +314,41 @@ Status codes beyond the spec: 400 bad input, 401 `Not signed in`, 403 `Forbidden
 (a nurse asking for a credential file that is not theirs gets 403, not 404),
 409 for a shift that is no longer open, overlaps one the nurse holds, or is not claimed,
 429 `Too many failed logins, try again later` (see below).
+
+#### Email notifications
+
+No sending service was given with the trial (`ESCALATION.md`, "Escalation 2"), so **nothing is sent**. Each notification is built
+up to the point of sending and written to the `email_log` table, which the admin reads in the "Emails" section and in
+`GET /api/emails`.
+
+| When | Who is told | Subject |
+|---|---|---|
+| A nurse claims a shift (`shift-claimed`) | The nurse; the agency that owns the shift | `You're booked: RN shift with Sunrise Health Staffing on 2026-10-02`; `Maria Lopez claimed your RN shift on 2026-10-02` |
+| A claimed shift is cancelled (`shift-cancelled`) | The nurse who held it and the agency, except whoever cancelled it (they already see the banner). The text has the reason, `no-show` or `advance` | `Cancelled: your LPN shift with Sunrise Health Staffing on 2026-10-03`; `Cancelled: Maria Lopez's LPN shift on 2026-10-03 is open again` |
+| The admin approves or rejects a credential (`credential-reviewed`) | The nurse | `Your credential was approved` or `... was rejected` |
+
+- Plain text. A shift is described by its agency, role, date and times exactly as stored: 24-hour, facility-local, no time zone
+  conversion, and a shift that ends the next day says so (`19:00 to 07:00 (ends the next day)`). No document contents, no file
+  names and no passwords ever go in a message: a credential is named by its id and its expiry date.
+- A row is written **only after the action succeeded, in the same database transaction**, so a row never exists for a change
+  that did not happen. A notification can never fail the action or change its answer: it is written inside a savepoint, so if
+  writing it fails, only the log rows are dropped (a line goes to the server log) and the claim, cancel or review commits as before.
+- `status` is `held` today. `reason` says why: `no-sending-service`, or `reserved-address` for an address that can never receive
+  mail: `example.com`, `example.net`, `example.org` and their subdomains, and anything under `.example`, `.test`, `.invalid` or
+  `.localhost`. The spec's sample users all have such an address. The reserved rule wins even after a service is connected.
+  `sent` and `failed` (reason `transport-error`) are for a real service and are never written today.
+- The admin list takes `q`, `sort`, `limit` and `offset` like the other lists (see "Search and sort"), and answers 400 to a bad
+  `kind`, `status`, `sort`, `limit`, `offset` or a `q` over 100 characters. Denied attempts and 400s are in the audit log.
+
+**Connecting a provider later** is one new transport and two settings, with no change to a route or a screen:
+
+1. In `src/lib/email/transport.ts`, write a transport that implements `EmailTransport` (`send(message)` answers `{ status: "sent" }`
+   or `{ status: "failed", reason: "transport-error" }`) with the provider's own HTTP call. `send` runs while the change's
+   transaction is open, so it hands the message to the provider and returns quickly. A throw is recorded as `failed`.
+2. In `chooseTransport`, return it when both settings are present: `EMAIL_API_KEY` (the provider's key) and `EMAIL_SENDER` (a sender
+   address on a domain the company owns, with its DNS records set). Set both in the hosting settings (Vercel), as sensitive.
+
+No provider SDK is installed. Until then `chooseTransport` returns the log-only transport, whatever the settings say.
 
 #### Login attempt limit
 

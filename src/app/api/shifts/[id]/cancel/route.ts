@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { cancellations, shifts } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { deny, requireUser } from "@/lib/auth";
+import { notifyShiftCancelled } from "@/lib/email/notify";
 import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
 import { findShift } from "@/lib/shifts";
 
@@ -44,6 +45,7 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
       { actorId: user.id, action: "shift.cancel", outcome: "ok", target: id, detail: { reason, previousNurseId } },
       tx,
     );
+    await notifyShiftCancelled(tx, shift, reason, previousNurseId, user.id); // held in the email log (B8); never fails the cancel
   });
 
   return json({ ...shift, status: "open", claimedBy: null, cancellation: { reason, previousNurseId } });

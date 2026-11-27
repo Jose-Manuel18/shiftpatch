@@ -114,9 +114,20 @@ sign-in does not work.
   that change data need a same-origin `Origin` (403 otherwise). New `POST /api/auth/logout` (204).
   The spec's header flow is unchanged. Listed in README ("Cookie sign-in").
   Depends on: D1 (only if the decision is "cookie").
-- [ ] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
+- [x] **B8. Email notifications (stretch).** On claim, cancel and credential review. Never send to
   the seed addresses (`example.com`, `.example`).
   Depends on: F7.
+  Done 2026-11-27 (pull request open; the owner merges): built up to the point of sending, held in a log, nothing
+  sent. There is no sending service (`ESCALATION.md`, "Escalation 2"; owner decision 2026-11-27). A claim writes an
+  email to the nurse and one to the agency; a cancel to the nurse and the agency, except whoever cancelled, with the
+  reason; a credential review to the nurse. Written only after the action succeeded, in its transaction, inside a
+  savepoint, so a notification never fails the action or changes its answer. Table `email_log` (migration 0008) with
+  status `held` and reason `no-sending-service`, or `reserved-address` for `example.com`, `.net`, `.org` (and their
+  subdomains) and `.example`, `.test`, `.invalid`, `.localhost`, a rule that wins even once a service is connected.
+  One small sending interface (`src/lib/email/transport.ts`) with a log-only transport: a real provider is one new
+  transport and two settings (`EMAIL_API_KEY`, `EMAIL_SENDER`). `GET /api/emails` (admin, `q`, `kind`, `status`, `sort`,
+  paging) and the admin's "Emails" section. Tested at 20,000 emails in the volume test. `/spec-check`: see the pull
+  request. See README "Email notifications".
 - [x] **B9. Apply the recruiter's answers.** Done 2026-11-26: the recruiter answered "up to your
   judgment" for all three `PENDING.md` items, so each fallback is now the decision. Rule 29 stays.
   `GET /api/cancellations?shiftId=` takes a comma list of up to 100 ids, for the admin badge marker.

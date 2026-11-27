@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { credentials } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { deny, requireUser } from "@/lib/auth";
+import { notifyCredentialReviewed } from "@/lib/email/notify";
 import { selectCredentials } from "@/lib/credentials";
 import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
 
@@ -24,7 +25,10 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
       .set({ status: decision, reviewedBy: user.id, reviewedAt: new Date() })
       .where(and(eq(credentials.id, id), eq(credentials.status, "pending")))
       .returning({ id: credentials.id });
-    if (row) await audit({ actorId: user.id, action: "credential.review", outcome: "ok", target: id, detail: { decision } }, tx);
+    if (row) {
+      await audit({ actorId: user.id, action: "credential.review", outcome: "ok", target: id, detail: { decision } }, tx);
+      await notifyCredentialReviewed(tx, id, decision); // held in the email log (B8); never fails the review
+    }
     return row !== undefined;
   });
   if (!reviewed) return deny(user, request, "Credential was already reviewed", 409);

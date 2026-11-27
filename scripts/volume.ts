@@ -21,6 +21,8 @@ export type VolumeSize = {
   nurse1Shifts: number;
   nurse2Shifts: number;
   auditRows: number;
+  /** Rows of the email log (B8). Leave out for none. */
+  emailRows?: number;
 };
 
 export const FULL_SIZE: VolumeSize = {
@@ -30,6 +32,7 @@ export const FULL_SIZE: VolumeSize = {
   nurse1Shifts: 360,
   nurse2Shifts: 120,
   auditRows: 100_000,
+  emailRows: 50_000,
 };
 
 // Of every 100 shifts (spread by a permutation, so the kinds are mixed in id order, not in blocks):
@@ -191,5 +194,27 @@ export async function loadVolume(db: Pick<Db, "transaction">, size: VolumeSize =
                when h % 20 < 14 then 5 when h % 20 < 15 then 6 when h % 20 < 17 then 7 when h % 20 < 18 then 8 else 9 end as kind
         from (select i, ${hash("i", "audit")} as h from generate_series(1, ${size.auditRows}) i) x
       ) a`));
+
+    // The email log (B8): a third of each kind, to a nurse or an agency, mostly held (as the app writes today), a few sent and
+    // failed so every status filter has rows. Every volume address is a reserved `.example` one, so the app would hold them all.
+    await tx.execute(sql.raw(`insert into email_log (recipient_id, recipient_address, kind, subject, body, shift_id, credential_id, status, reason, created_at)
+      select u.id, u.email, e.kind::email_kind, e.subject, 'Hello ' || u.name || E',\n\n' || e.subject || E'\n', e.shift_id, e.credential_id,
+        e.status::email_status, e.reason, e.created_at
+      from (
+        select i, recipient, created_at, h, shift,
+          case k when 0 then 'shift-claimed' when 1 then 'shift-cancelled' else 'credential-reviewed' end as kind,
+          case k when 0 then 'Shift claimed: shift-' || (3 + shift) when 1 then 'Shift cancelled: shift-' || (3 + shift)
+               else 'Your credential was ' || (case when h % 5 < 4 then 'approved' else 'rejected' end) end as subject,
+          case when k < 2 then 'shift-' || (3 + shift) end as shift_id,
+          case when k = 2 then 'cred-' || (3 + h % ${size.nurses}) end as credential_id,
+          case when h % 100 < 90 then 'held' when h % 100 < 97 then 'sent' else 'failed' end as status,
+          case when h % 100 < 90 then 'reserved-address' when h % 100 < 97 then null else 'transport-error' end as reason
+        from (
+          select i, h, h % 3 as k, h % ${Math.max(size.shifts, 1)} as shift,
+            case when h % 3 = 2 or (h / 3) % 2 = 0 then 'vol-nurse-' || (h % ${size.nurses} + 1) else 'vol-agency-' || (h % ${size.agencies} + 1) end as recipient,
+            timestamptz '2024-06-01 00:00:00+00' + i * interval '5 minutes' as created_at
+          from (select i, ${hash("i", "email")} as h from generate_series(1, ${size.emailRows ?? 0}) i) x
+        ) y
+      ) e join users u on u.id = e.recipient`));
   });
 }

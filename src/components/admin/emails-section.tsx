@@ -1,0 +1,167 @@
+"use client";
+
+// Section 6 of the admin page: the email log. Every notification the server built (a claim, a cancel, a credential review)
+// is kept here with who it is for and the exact text. Nothing is sent: no sending service is connected (ESCALATION.md,
+// "Escalation 2"), so each one is `held`. The search, the kind and status filters, the sort and the paging run on the server.
+
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { EMAIL_KIND_LABELS, emailReasonText, type EmailKind, type EmailRow, type EmailStatus } from "@/lib/client/admin";
+import { fetchList } from "@/lib/client/fetch-list";
+import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
+import { formatStamp } from "@/lib/client/shift-time";
+import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from "@/components/list/list-bar";
+import { ListBody, SkeletonRows } from "@/components/list/list-body";
+import { Section } from "@/components/list/section";
+import { SortHeader } from "@/components/list/sort-header";
+import { usePageSync, useReportUpdated } from "@/components/list/sync";
+import { useClampPage } from "@/components/list/use-clamp-page";
+import { useListData, useListUrl } from "@/components/list/use-list";
+import { ShiftId } from "@/components/shifts/shift-cells";
+import { Tag } from "@/components/ui/tag";
+import { TableFrame } from "./table-frame";
+import { useFilterCounts } from "./use-filter-counts";
+
+const KINDS = ["shift-claimed", "shift-cancelled", "credential-reviewed"] as const satisfies readonly EmailKind[];
+const STATUSES = ["held", "sent", "failed"] as const satisfies readonly EmailStatus[];
+
+export const EMAILS_LIST: ListConfig = {
+  prefix: "emails",
+  filterParam: "kind",
+  filters: KINDS,
+  defaultSort: "-createdAt",
+  sorts: ["createdAt", "kind", "status", "subject", "recipientName"],
+  defaultRows: 10,
+};
+
+const STATUS_KEY = `${EMAILS_LIST.prefix}.status`;
+const PAGE_KEY = `${EMAILS_LIST.prefix}.page`;
+
+/** The status filter lives in the address beside the list's own keys (`emails.status`), so Back and "open in a new tab" keep it. */
+function useStatusFilter(): { status: string; go: (status: string) => void } {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const value = params.get(STATUS_KEY) ?? ALL;
+  const status = (STATUSES as readonly string[]).includes(value) ? value : ALL;
+  const go = (next: string) => {
+    const out = new URLSearchParams(params.toString());
+    if (next === ALL) out.delete(STATUS_KEY);
+    else out.set(STATUS_KEY, next);
+    out.delete(PAGE_KEY);
+    const text = out.toString();
+    router.push(text ? `${pathname}?${text}` : pathname, { scroll: false });
+  };
+  return { status, go };
+}
+
+export function EmailsSection() {
+  const { state, href, go } = useListUrl(EMAILS_LIST);
+  const { status, go: goStatus } = useStatusFilter();
+  const { tick } = usePageSync();
+
+  const query = { ...toApiQuery(state, EMAILS_LIST), ...(status === ALL ? {} : { status }) };
+  const list = useListData<EmailRow>({
+    queryKey: JSON.stringify([query, tick]),
+    load: (signal) => fetchList<EmailRow>("/api/emails", "emails", query, signal),
+  });
+  useClampPage(list, state, go);
+  const counts = useFilterCounts({ path: "/api/emails", param: "kind", values: KINDS, q: state.q, tick, extra: status === ALL ? undefined : { status } });
+
+  useReportUpdated(list.updatedAt);
+
+  const narrowing = Number(state.filter !== ALL) + Number(status !== ALL);
+
+  return (
+    <Section
+      id="emails"
+      title="Emails"
+      hint="Held, not sent: no email service is connected yet, so each notification waits here exactly as it would be sent."
+    >
+      <ListBar label="Emails" filters={narrowing}>
+        <StatusFilter
+          label="Filter emails by kind"
+          current={state.filter}
+          href={(filter) => href({ filter })}
+          items={[{ value: ALL, label: "all", count: counts?.[ALL] }, ...KINDS.map((kind) => ({ value: kind, label: EMAIL_KIND_LABELS[kind], count: counts?.[kind] }))]}
+        />
+        <label className="bar-more">
+          <span className="sr-only">Filter emails by status</span>
+          <select className="select" name={STATUS_KEY} value={status} onChange={(event) => goStatus(event.target.value)}>
+            <option value={ALL}>Any status</option>
+            {STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </label>
+        <SearchField name="emails.q" label="Search emails" placeholder="Search recipient or subject" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
+        <BarSpacer />
+        <CountText state={state} shown={list.rows.length} total={list.total} />
+        <Pager state={state} total={list.total} label="emails" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
+      </ListBar>
+      <TableFrame busy={list.refreshing}>
+        <table className="tt">
+          <thead>
+            <tr>
+              <SortHeader field="createdAt" label="Built at" current={state.sort} onSort={(sort) => go({ sort })} />
+              <SortHeader field="recipientName" label="To" current={state.sort} onSort={(sort) => go({ sort })} />
+              <SortHeader field="kind" label="Kind" current={state.sort} onSort={(sort) => go({ sort })} />
+              <SortHeader field="subject" label="Subject" current={state.sort} onSort={(sort) => go({ sort })} />
+              <SortHeader field="status" label="Status" current={state.sort} onSort={(sort) => go({ sort })} />
+            </tr>
+          </thead>
+          <tbody>
+            {list.rows.map((row) => (
+              <tr key={row.id}>
+                <td className="m">
+                  <time dateTime={row.createdAt}>{formatStamp(row.createdAt)}</time>
+                </td>
+                <td>
+                  {row.recipientName}
+                  <span className="sub mono">{row.recipientAddress}</span>
+                </td>
+                <td>
+                  <Tag>{EMAIL_KIND_LABELS[row.kind] ?? row.kind}</Tag>
+                </td>
+                <td className="mail-cell">
+                  <details className="mail">
+                    <summary>{row.subject}</summary>
+                    <div className="mail-body">{row.body}</div>
+                    <p className="sub">
+                      {row.shiftId ? (
+                        <>
+                          About shift <ShiftId id={row.shiftId} />
+                        </>
+                      ) : (
+                        row.credentialId && <>About credential {row.credentialId}</>
+                      )}
+                    </p>
+                  </details>
+                </td>
+                <td>
+                  <Tag>{row.status}</Tag>
+                  <span className="sub">{emailReasonText(row.status, row.reason)}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableFrame>
+      <ListBody
+        data={list}
+        subject="emails"
+        noun={narrowing > 0 ? "emails with those filters" : "emails"}
+        q={state.q}
+        searchHint="Search finds a recipient's name or address, or a word of the subject."
+        filtered={narrowing > 0}
+        empty={{ title: "No emails yet.", text: "When a nurse claims or cancels a shift, or a credential is reviewed, the email it would send is kept here." }}
+        skeleton={<SkeletonRows widths={[8, 9, 4, 12, 6]} />}
+        onClearSearch={() => go({ q: "" })}
+        onRetry={list.reload}
+      >
+        {null}
+      </ListBody>
+    </Section>
+  );
+}

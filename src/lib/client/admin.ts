@@ -17,6 +17,40 @@ export type AuditEntry = {
   detail: unknown;
 };
 
+export type EmailKind = "shift-claimed" | "shift-cancelled" | "credential-reviewed";
+export type EmailStatus = "held" | "sent" | "failed";
+
+/** One row of `GET /api/emails`: a notification the server built, with what became of it. Nothing is sent today, so every one is `held`. */
+export type EmailRow = {
+  id: number | string;
+  createdAt: string;
+  recipientId: string;
+  recipientName: string;
+  recipientAddress: string;
+  kind: EmailKind;
+  subject: string;
+  body: string;
+  shiftId: string | null;
+  credentialId: string | null;
+  status: EmailStatus;
+  reason: string | null;
+};
+
+/** The words of an email kind in the filter and the table. */
+export const EMAIL_KIND_LABELS: Record<EmailKind, string> = {
+  "shift-claimed": "claimed",
+  "shift-cancelled": "cancelled",
+  "credential-reviewed": "credential",
+};
+
+/** Why an email has the status it has, in plain words. An unknown reason is shown as the server sent it. */
+export function emailReasonText(status: string, reason: string | null): string {
+  if (reason === "no-sending-service") return "No sending service is connected";
+  if (reason === "reserved-address") return "Reserved address: it can never receive mail";
+  if (reason === "transport-error") return "The sending service refused it";
+  return reason ?? (status === "sent" ? "Handed to the sending service" : "");
+}
+
 export type ReviewDecision = "approved" | "rejected";
 
 /** The fixed success lines of DESIGN.md "Copy voice". The server's refusal ("Credential was already reviewed") goes in the banner as it is. */

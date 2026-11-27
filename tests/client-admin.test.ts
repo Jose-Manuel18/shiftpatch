@@ -6,6 +6,8 @@ import {
   canReview,
   countByValue,
   detailText,
+  EMAIL_KIND_LABELS,
+  emailReasonText,
   REVIEW_MESSAGES,
   reopenedShiftIds,
   zoneLabel,
@@ -125,5 +127,23 @@ describe("export links", () => {
 
   it("leaves out an empty search, the 'all' outcome and an empty sort", () => {
     expect(auditExportHref({ q: "", filter: "all", sort: "" })).toBe("/api/audit-log/export");
+  });
+});
+
+describe("the email log's words", () => {
+  it("says why an email is held, in plain words", () => {
+    expect(emailReasonText("held", "no-sending-service")).toBe("No sending service is connected");
+    expect(emailReasonText("held", "reserved-address")).toBe("Reserved address: it can never receive mail");
+    expect(emailReasonText("failed", "transport-error")).toBe("The sending service refused it");
+  });
+
+  it("shows an unknown reason as the server sent it, and says nothing when there is none", () => {
+    expect(emailReasonText("held", "something-new")).toBe("something-new");
+    expect(emailReasonText("held", null)).toBe("");
+    expect(emailReasonText("sent", null)).toBe("Handed to the sending service");
+  });
+
+  it("has a short word for every kind", () => {
+    expect(Object.values(EMAIL_KIND_LABELS)).toEqual(["claimed", "cancelled", "credential"]);
   });
 });

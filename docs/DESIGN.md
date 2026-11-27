@@ -994,6 +994,7 @@ updated.
 | 3 | Cancellations | Every cancel, newest first, 10 rows | Reason filter with counts; search (nurse, shift id); count; paging | `GET /api/cancellations` |
 | 4 | Audit log | Every change and refused attempt, newest first, 10 rows | Outcome filter with counts (all, ok, denied); search (actor, action, target); count; paging; Export CSV | `GET /api/audit-log`, `GET /api/audit-log/export` |
 | 5 | Timesheets | One line per filled shift up to today, latest first, 10 rows | Search (nurse, agency, role, shift id); dates; sort; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
+| 6 | Emails | Every notification the app built, newest first, 10 rows | Kind filter with counts (all, claimed, cancelled, credential); status select (any, held, sent, failed); search (recipient, subject); count; paging | `GET /api/emails` |
 
 | Test ID | Element |
 |---|---|
@@ -1023,6 +1024,17 @@ updated.
   cell's `<time datetime>`), actor (name, or "Not signed in" for a failed sign-in with no account),
   action, outcome tag (`ok`, `denied`), target (a link when it is a shift), detail (the JSON as sent,
   one line, cut with an ellipsis, the full text in `title`).
+- **Emails (task B8):** nothing is sent, because no sending service is connected (`ESCALATION.md`, "Escalation 2"), and the
+  section says so in its one-line hint: "Held, not sent: no email service is connected yet, so each notification waits here
+  exactly as it would be sent." Columns: built at (a `<time>`, the viewer's zone), to (the name, the address under it in the
+  mono cut), kind (a neutral chip: `claimed`, `cancelled`, `credential`), subject, status. The subject is a
+  `<details>` summary: it opens to the exact text, in the `sunken` tone with its line breaks, then the shift it is about (a
+  link) or the credential id. No JavaScript, so it works with the keyboard and a screen reader as it is. The status cell is the
+  word (`held`) with its reason under it in the muted `sub` line: "Reserved address: it can never receive mail" or "No
+  sending service is connected". The kind filter has counts like the others; the status is a select behind "Filters" on a
+  phone, and lives in the address as `emails.status`. A kind or status that narrows the list counts toward the "Filters" badge.
+  Empty: "No emails yet. When a nurse claims or cancels a shift, or a credential is reviewed, the email it would send is kept here."
+  The section sits last, after Timesheets, so the five sections the test IDs live in keep their places.
 - **Export CSV** is a link to the export route with the list's current search, filter and sort. The
   section's hint says it: "The file holds every matching line, not only this page."
 - **Empty states:** Shifts: "No shifts yet. They appear here as agencies post them." Credentials on
@@ -1099,7 +1111,7 @@ half of F7 and is not in this list.
 | **F1** App shell and sign-in | The tokens (below) with all three theme choices, the theme choice control and its cookie, both fonts, the base components of section 5 (lift the CSS from `design/mockups/states.html`), the top bar, the banner and its rules, "States of every action", the Sign in screen, the addresses table and its redirects. Also the shared list pieces every later task needs: the pinned bar, status filter, search, the "Dates" select (it sends `from` and `to` once B15 is in), count and paging, URL state, the 15-second refresh, and the five list states |
 | **F2** Nurse page | The Nurse screen: four sections, seven test IDs, the cancel pair preset to `advance`, the credential form that uploads by itself and by its button, the phone layout |
 | **F3** Agency page | The Agency screen: three sections, six test IDs, the post form, the `cancelled` marker |
-| **F4** Admin page | The Admin screen: five sections, six test IDs, the badge. Cancellations is a section here too (it was not in the task before) |
+| **F4** Admin page | The Admin screen: five sections (B8 later added a sixth, Emails), six test IDs, the badge. Cancellations is a section here too (it was not in the task before) |
 | **F5** All-day tools | The three record pages, the quick jump, selection and "Cancel N shifts", names from the directory. No bulk approve |
 | **F6** End-to-end tests | The test ID tables above are the checklist. Assert the banner's text exactly, and that `/` shows the form while signed in. Fill only `credential-upload-input` and `credential-expiry-date-input`, click nothing, and assert "Credential uploaded" appears once and one row was added |
 | **F7** Accessibility, phone, volume | PRODUCT.md "Accessibility & Inclusion"; the 720 px breakpoint; the paging mockup in the state sheet; both themes, each reached by the device setting and by the theme choice; the theme choice by keyboard and screen reader; no wrong-theme flash on load. The phone and accessibility half is done: its decisions are listed under "Design lead decisions" at the top, and what was checked is in section 7, "Phone and accessibility check" |

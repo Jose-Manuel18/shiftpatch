@@ -13,7 +13,7 @@ export type ListConfig = {
   /** `shifts`, `audit`, `open`... The keys in the address are `{prefix}.q`, `.status`, `.sort`, `.page`, `.rows`. */
   prefix: string;
   /** The API parameter the filter sends, and the name of its key in the address. `status` unless the list says otherwise. */
-  filterParam?: "status" | "reason" | "outcome";
+  filterParam?: "status" | "reason" | "outcome" | "kind";
   /** Every value the filter may take besides "all". A value outside it is ignored. */
   filters?: readonly string[];
   defaultFilter?: string;

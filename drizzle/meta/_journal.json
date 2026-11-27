@@ -57,6 +57,13 @@
       "when": 1795751289436,
       "tag": "0007_directory_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795789685099,
+      "tag": "0008_email_log",
+      "breakpoints": true
     }
   ]
 }
