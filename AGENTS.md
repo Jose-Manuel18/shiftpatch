@@ -15,6 +15,9 @@ unedited as part of the trial.
 - `docs/ShiftPatch-Technical-Spec.md` is the spec we were given: seed data, six
   routes with exact formats, 15 test IDs. Automated checks run against it. If
   this file and the spec disagree, the spec wins. Stop and say so.
+- `docs/Founder-Brief.md` is the founder's brief and full wish list. The spec is the minimum the checks
+  need; the wish list is what the founder wants. Something missing from the spec is not "not asked":
+  check the wish list and decision D3 in `TASKS.md` before saying what is in or out of scope.
 - `TASKS.md` lists everything still to do, one task per thread or subagent. Take work from there
   and tick it when it is done.
 - `PENDING.md` holds the questions we sent to the recruiter that are not
