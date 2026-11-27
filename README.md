@@ -330,6 +330,19 @@ is `x-real-ip` (Vercel sets it), else the first `x-forwarded-for` entry. The cou
 `login_attempts` table (migration 0003) under an HMAC of the address and email, never the raw values, and
 the audit log gets a `denied` row with `detail: { reason: "rate-limited" }` for each refusal.
 
+#### Passwords
+
+Stored as scrypt hashes, never as the password (`src/lib/password.ts`): `scrypt$N=16384,r=8,p=5$<salt>$<key>`,
+with a new 16-byte random salt per hash, so two users with the same password get different hashes. The cost
+N=2^14, r=8, p=5 is one of the settings OWASP's Password Storage Cheat Sheet lists as equal to its minimum
+(N=2^17, r=8, p=1): the same work for someone guessing, with 16 MiB of memory per hash instead of 128 MiB. A
+check takes about 100 ms. The check compares in constant time, and an unknown email is checked against a decoy
+hash, so it takes as long as a wrong password.
+
+Hashes made before B16 (`scrypt$<salt>$<key>`, Node's default cost N=2^14, r=8, p=1) still verify, so logins
+keep working after a deploy. They check faster than a new hash, so a known email could be told apart from an
+unknown one by time until `pnpm db:seed` rewrites them. Seed right after the deploy (`TASKS.md` X4).
+
 #### CSV export
 
 `GET /api/audit-log/export` and `GET /api/timesheets/export` take the same filters, `q`, `sort` (and, for timesheets, `from` and `to`) as
