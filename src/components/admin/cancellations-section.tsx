@@ -49,7 +49,7 @@ export function CancellationsSection() {
 
   return (
     <Section id="cancellations" title="Cancellations" hint="Each time a filled shift was cancelled, and why. Times are on this device's clock.">
-      <ListBar label="Cancellations">
+      <ListBar label="Cancellations" filters={Number(state.filter !== ALL)}>
         <StatusFilter
           label="Filter cancellations by reason"
           current={state.filter}

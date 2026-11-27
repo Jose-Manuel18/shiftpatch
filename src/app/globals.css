@@ -172,7 +172,10 @@
     left: 0.5rem;
     top: -4rem;
     z-index: 50;
-    padding: 0.5rem 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.875rem;
     background: var(--ink);
     color: var(--paper);
     border-radius: var(--radius-control);
@@ -402,6 +405,13 @@
   }
   .toolbar .grow {
     flex: 1 1 0;
+  }
+  /* The "Filters" button of a bar. A phone only: on a desk every filter is already in the bar. */
+  .btn.bar-toggle {
+    display: none;
+  }
+  .bar-toggle .n {
+    font: 600 0.8125rem var(--font-mono);
   }
   .filters {
     display: flex;
@@ -749,17 +759,18 @@
     cursor: pointer;
   }
   .sort:hover,
-  [aria-sort] .sort {
+  [data-sort] .sort {
     color: var(--ink);
   }
   .sort svg {
     opacity: 0;
   }
-  [aria-sort] .sort svg,
-  .sort:hover svg {
+  [data-sort] .sort svg,
+  .sort:hover svg,
+  .sort:focus-visible svg {
     opacity: 1;
   }
-  [aria-sort="descending"] .sort svg {
+  [data-sort="descending"] .sort svg {
     rotate: 180deg;
   }
 
@@ -1019,8 +1030,13 @@
     white-space: nowrap;
   }
   .theme label {
-    height: 2.5rem;
+    height: 2.75rem;
     padding-inline: 0.625rem;
+  }
+  .topbar .wordmark {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
   }
   .page {
     padding-top: 1.5rem;
@@ -1037,7 +1053,7 @@
   .sectionbar {
     flex-wrap: nowrap;
     overflow-x: auto;
-    padding-block: 0.25rem;
+    padding-block: 0;
     margin-top: 1rem;
     scrollbar-width: none;
   }
@@ -1047,8 +1063,108 @@
     height: 2.75rem;
     padding-inline: 0.375rem;
   }
+  /* The row scrolls, so a ring outside a link would be cut off: it is drawn inside, in paper on the ink-filled link. */
+  .sectionbar a:focus-visible {
+    outline-offset: -3px;
+    border-radius: var(--radius-control);
+  }
+  .sectionbar a[aria-current="location"]:focus-visible {
+    outline-color: var(--paper);
+  }
   .search {
     flex: 1 1 100%;
+  }
+
+  /*
+   * The bar on a phone (DESIGN.md "The bar on a phone"). Closed, it is two short rows and it pins: "Filters", the search and
+   * the paging arrows, then the count and the section's main button. Open, it shows every filter, as on a desk, and it does
+   * not pin: the open filters scroll away with the list instead of covering it.
+   */
+  .toolbar {
+    gap: 0.375rem 0.5rem;
+    padding-block: 0.375rem;
+    scroll-margin-top: calc(var(--pinned-top) + var(--sections-top, 0px));
+  }
+  .btn.bar-toggle {
+    display: inline-flex;
+    padding-inline: 0.75rem;
+  }
+  /* A name is a link with a full-height touch area, so it wraps instead of being cut with an ellipsis. */
+  .shifts .agency,
+  .shifts .nurse {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .bar-toggle[aria-expanded="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+  .toolbar[data-collapsible][data-open] {
+    position: static;
+  }
+  .toolbar[data-collapsible]:not([data-open]) .bar-more,
+  .toolbar[data-collapsible]:not([data-open]) .grow {
+    display: none;
+  }
+  /* The search stays beside "Filters" open or closed, so it does not jump when the bar opens. */
+  .toolbar[data-collapsible] .search {
+    flex: 1 1 7rem;
+    min-width: 0;
+  }
+  .toolbar[data-collapsible][data-open] .search {
+    flex-basis: 11rem;
+  }
+  /* The count is the second row. It takes the row, less the room the main button needs, and wraps inside it. */
+  .toolbar[data-collapsible]:not([data-open]) .count {
+    order: 1;
+    flex: 1 1 calc(100% - 9.5rem);
+    min-width: 0;
+    white-space: normal;
+    font-size: var(--text-label);
+    line-height: 1.3;
+  }
+  .toolbar[data-collapsible]:not([data-open]) > .btn:not(.bar-toggle) {
+    order: 1;
+  }
+  /* Tables: a sortable heading and a link in a cell are touch targets too. */
+  .tt th .sort {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+  .login .wordmark {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  .tt td a,
+  .shifts .what a,
+  .factlist a,
+  .page-head .facts a,
+  .empty a,
+  .login a:not(.wordmark) {
+    padding-block: 0.8125rem;
+  }
+  /* In a shift line the id is a flex item, where padding would make the row taller: the same area, taken back in margin. */
+  .shifts .what > a {
+    margin-block: -0.8125rem;
+  }
+  .back {
+    min-height: 2.75rem;
+  }
+  a.reopened {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+  }
+  input[type="file"].input {
+    height: auto;
+    min-height: 2.75rem;
+  }
+  input[type="file"]::file-selector-button {
+    height: 2.125rem;
   }
   .only-phone {
     display: revert;
@@ -1085,14 +1201,9 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    column-gap: 0.5rem;
+    /* No dots between the parts: a part that wraps would start its line with one. Weight and face tell them apart. */
+    column-gap: 0.75rem;
     grid-column: 1;
-    color: var(--ink-muted);
-  }
-  .shifts .what > * + *::before {
-    content: "·";
-    display: inline-block;
-    margin-right: 0.5rem;
     color: var(--ink-muted);
   }
   .shifts .what .role {
@@ -1180,12 +1291,19 @@
   .upload {
     grid-template-columns: 1fr;
   }
+  /* "From" and "To" take a row of their own, side by side. Under 420 px each gets its own row, so a date is never cut. */
   .toolbar .range {
     flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.375rem 0.5rem;
   }
   .toolbar .range .input {
-    flex: 1 1 8rem;
-    width: auto;
+    width: 100%;
+  }
+  .toolbar .range .field-error {
+    grid-column: 1 / -1;
   }
   .tt .hide-phone {
     display: none;
@@ -1271,7 +1389,7 @@
     overflow-y: auto;
     padding-bottom: 0.25rem;
   }
-  .palette h3 {
+  .palette .group-name {
     padding: 0.625rem 1rem 0.25rem;
     color: var(--ink-muted);
     font-size: var(--text-label);
@@ -1281,12 +1399,20 @@
     display: flex;
     align-items: baseline;
     gap: 0.75rem;
+    min-height: 2.25rem;
     padding: 0.5rem 1rem;
     font-size: var(--text-data);
     cursor: pointer;
   }
   .palette .opt[aria-selected="true"] {
-    background: var(--sunken);
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .palette .opt[aria-selected="true"] .muted {
+    color: inherit;
+  }
+  .palette-close {
+    display: none;
   }
   .palette .opt > span:not(.hint) {
     min-width: 0;
@@ -1452,6 +1578,25 @@
   .palette .keys {
     display: none;
   }
+  .palette .opt {
+    min-height: 2.75rem;
+    align-items: center;
+  }
+  .palette .q {
+    padding-right: 0.25rem;
+  }
+  .palette-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
   .pick-hit {
     min-width: 2.75rem;
     min-height: 2.75rem;
@@ -1479,6 +1624,122 @@
   }
   .shifts.has-pick.act-below .act {
     grid-column: 2 / -1;
+  }
+}
+
+@media (max-width: 419px) {
+  .toolbar .range {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}
+
+/* Under 360 px the "Filters" button is its icon alone, so the search keeps room to type in. */
+@media (max-width: 359px) {
+  .bar-toggle {
+    width: 2.75rem;
+    padding: 0;
+  }
+  .bar-toggle-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .bar-toggle .n {
+    margin-left: -0.125rem;
+  }
+}
+
+/*
+ * A tablet keeps the desk's layout, but a finger is still a finger: on a touch screen of any width every target is 44 px.
+ * (Under 720 px the phone rules above already do this, whatever the pointer.)
+ */
+@media (pointer: coarse) and (min-width: 720px) {
+  .btn,
+  .input,
+  .select,
+  .filters a,
+  .sectionbar a,
+  .jump,
+  .theme label {
+    height: 2.75rem;
+  }
+  .filters a {
+    line-height: 2.75rem;
+  }
+  .btn-icon {
+    width: 2.75rem;
+  }
+  .sort {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .tt td a,
+  .shifts .what a,
+  .factlist a,
+  .page-head .facts a,
+  .empty a,
+  .login a:not(.wordmark) {
+    padding-block: 0.8125rem;
+  }
+  .back,
+  .wordmark,
+  a.reopened,
+  .palette .opt {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  .palette .opt {
+    display: flex;
+  }
+  .pick-hit {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .check-box {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+  input[type="file"].input {
+    height: auto;
+    min-height: 2.75rem;
+  }
+  input[type="file"]::file-selector-button {
+    height: 2.125rem;
+  }
+}
+
+/*
+ * Focus is never hidden under the pinned bars (WCAG 2.2, 2.4.11). A control in a list that takes focus is scrolled clear of
+ * the banner, the section links and its own section's bar, whichever way Tab is going.
+ */
+.shifts > li,
+.shifts > li :is(a, button, select, input),
+.tt tbody tr,
+.tt tbody :is(a, button, select, input) {
+  scroll-margin-top: calc(var(--pinned-top) + var(--sections-top, 0px) + 7.5rem);
+  scroll-margin-bottom: 1rem;
+}
+
+/*
+ * Windows high contrast (forced colors) drops every background, and "current" is an ink fill everywhere here. The system's
+ * own highlight pair says it instead.
+ */
+@media (forced-colors: active) {
+  .filters a[aria-current="true"],
+  .sectionbar a[aria-current="location"],
+  .theme label:has(input:checked),
+  .palette .opt[aria-selected="true"],
+  .bar-toggle[aria-expanded="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .tag {
+    border: 1px solid CanvasText;
   }
 }
 

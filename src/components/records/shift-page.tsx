@@ -29,6 +29,7 @@ import { Tag } from "@/components/ui/tag";
 import { TableFrame } from "@/components/admin/table-frame";
 import { BackLink, RecordGate } from "./record-frame";
 import { useRecord } from "./use-record";
+import { NextDay } from "@/components/shifts/shift-cells";
 
 export function ShiftPage({ id }: { id: string }) {
   return (
@@ -126,9 +127,7 @@ function ShiftBody({ shift }: { shift: Shift }) {
                 {shift.startTime} – {shift.endTime}
               </span>
               {endsNextDay && (
-                <span className="plus" title="Ends the next day">
-                  +1
-                </span>
+                <NextDay />
               )}
               <span className="dur">{formatShiftLength(minutes)}</span>
             </dd>

@@ -191,6 +191,29 @@ into the section named here.
 8. **Nurse cancel:** on the nurse's page the reason is preset to `advance` (section 5, "The cancel
    pair").
 
+**Design lead decisions, 2026-11-27 (task F7, the phone and accessibility pass).** Each one is written
+into the section named here. None changes what a screen asks, captures, shows or enforces.
+
+1. **The bar on a phone is compact, and its filters open on request** (section 5, "The bar on a
+   phone"). Pinned, a list's bar is "Filters", the search and the paging arrows, then the count and
+   the section's main button. The status filter, dates, sort and rows per page open from "Filters".
+   An open bar does not pin.
+2. **The section links are 44 px on a phone**, with the focus ring drawn inside (section 5,
+   "Navigation").
+3. **Focus stays where the person was** after a row leaves a list, and is never hidden under a pinned
+   bar (section 7, "Keyboard").
+4. **The banner is announced once** (section 5, "The banner").
+5. **Sort state on a shift list is said by the button**, because a list has no column headings
+   (section 5, "The shift list and the tables").
+6. **A wide table's box is a Tab stop while it overflows** (section 5, "The shift list and the
+   tables").
+7. **The quick jump has a "Close" button on a phone**, and its chosen line is an ink fill (section 5,
+   "Navigation").
+8. **In Windows high contrast, "current" uses the system highlight** (section 2, "Named Rules").
+9. **Every touch target is 44 px on a phone, links inside rows included** (section 5, "Buttons").
+
+What was checked is at the end of section 7 ("Phone and accessibility check").
+
 ## 1. Overview
 
 **Creative North Star: "The Duty Roster"**
@@ -237,10 +260,13 @@ highlighter marks, and Linear's lists (row density, keyboard reach, no ornament)
 - **The pinned stack.** The banner pins to the top of the window. The section links pin right under it
   (on a page with several sections, see "Navigation"). Each section's bar pins under those while that
   section is on screen. The top bar scrolls away: it only holds the theme choice, the
-  name and sign out.
-- **Breakpoint.** One: 720 px. Under it, shift lists restack, bars wrap, the quick-jump button hides
-  (the shortcut still works), the top bar becomes two lines (the wordmark and the theme choice, then
-  the name and "Sign out"), and wide tables scroll sideways inside their own box.
+  name and sign out. On a phone the stack is kept short, so the list keeps the screen: the section
+  links are 44 px, and a list's bar is 56 to 106 px (section 5, "The bar on a phone").
+- **Breakpoint.** One: 720 px. Under it, shift lists restack, bars turn compact (section 5, "The bar on
+  a phone"), the quick-jump button is its magnifier alone, the top bar becomes two lines (the wordmark,
+  the quick jump and the theme choice, then the name and "Sign out"), and wide tables scroll sideways
+  inside their own box. Two smaller steps only tidy what is already there: under 420 px the "From" and
+  "To" dates each take a row, and under 360 px the "Filters" button is its icon alone.
 - **Stacking order:** section bar 20, section links 25, banner 30, quick jump 40.
 
 ### Motion
@@ -316,6 +342,12 @@ server's own.
 **The Neutral Open Rule.** An open shift is good news to a nurse and a problem to an agency. So `open`
 is never green or red. It is the marker: "look here", with no judgment.
 
+**The Current Is Ink Rule.** The thing that is chosen (the current filter, the section being read, the
+theme, the open "Filters" button, the line picked in the quick jump) is an ink fill with paper text,
+16:1. A tone one step from the paper (1.2:1) never marks a choice by itself. In Windows high contrast
+(forced colors), where backgrounds are dropped, the same things use the system's Highlight and
+HighlightText, and a tag gets a 1 px edge.
+
 ## 3. Typography
 
 **Display Font:** Atkinson Hyperlegible Next (with ui-sans-serif, system-ui, sans-serif)
@@ -389,7 +421,12 @@ which also shows every state side by side.
 - **Quiet:** underlined text, no edge. "Sign out", "Close", "Clear selection".
 - **Hover / active:** background steps one layer darker (120 ms). No lift, no scale.
 - **Focus:** a 2 px ink ring, 2 px away from the edge, on keyboard focus only. Same ring on every
-  control and link.
+  control and link. Inside a row that scrolls sideways (the section links on a phone) the ring is
+  drawn inside the link, in paper on the ink-filled current one, so it is never cut off.
+- **Touch:** on a phone every target is at least 44 by 44 px: buttons, selects, fields, filter links,
+  the theme segments, the wordmark, sortable headings, checkboxes, and the links inside rows and
+  facts (a shift id, a name, a file). A link in a line of text keeps its size and gets the area as
+  padding, so the row is no taller.
 - **Busy:** `aria-busy="true"`, a small spinning ring before the label, same width. A second click
   while busy is ignored. **A button is never `disabled`** (AGENTS.md rule 32 for claim; the same
   everywhere, so nothing guesses the server's answer).
@@ -470,11 +507,16 @@ One small group of three, on every page: **System**, **Light**, **Dark**, in tha
   IDs are always there (owner, 2026-11-27, after weighing tabs against the automated checks). The bar pins under the
   banner (a plain `surface` strip, no border, no rounding), and each section's own bar pins under it. The section being
   read is marked like the current filter (`aria-current="location"`, ink fill). A link that was just pressed stays
-  marked even when the page is too short to scroll to its section. On a phone it stays one row, links 44 px tall.
+  marked even when the page is too short to scroll to its section. On a phone it stays one row, links 44 px tall,
+  with no padding above or below (44 px in all). When the row is wider than the screen it scrolls sideways, and the link of
+  the section being read is brought into view. Only the row moves, never the page.
 - **Back link:** on a record page, an arrow and the name of the role page.
 - **Quick jump (Cmd+K, Ctrl+K):** the one overlay. A search field over a short list grouped as People
   (the admin only), Shifts and On this page. Arrow keys move, Enter opens, Escape closes and returns focus. It is a
-  native `<dialog>`.
+  native `<dialog>`. The line the arrows are on is an ink fill with paper text. A group's name is plain text, not a
+  heading: a listbox may hold only groups and options. On a phone there is no Escape key and the results can cover the
+  backdrop, so a "Close" button (an X, 44 px, named "Close search") sits at the end of the field, lines are 44 px tall
+  and the key hints are left out.
 
 ### The banner
 
@@ -490,8 +532,11 @@ The signature component, and the one the automated checks read most.
 - **Life:** it stays until the next action. When an action starts, the old banner is removed at once,
   so an old message is never read as the new result. Filtering, sorting, paging and the 15-second
   refresh are not actions and leave it alone. Reloading the page clears it.
-- **Announcing:** the strip is `role="status"` (success) or `role="alert"` (refusal), inside a wrapper
-  that is always in the page with `aria-live`.
+- **Announcing:** the strip is `role="status"` (success) or `role="alert"` (refusal). A success strip
+  is put into a wrapper that is in the page from the first paint with `aria-live="polite"`: a status
+  that only appears together with its text is skipped by some screen readers. A refusal is an alert,
+  which is read the moment it is added, so it sits beside that wrapper, not in it, and is never read
+  twice. The wrapper's `aria-live` never changes. The message is the server's exact text either way.
 
 ### The shift list and the tables
 
@@ -499,8 +544,16 @@ The signature component, and the one the automated checks read most.
   and length, role, then who and which. The action sits at the right end of the line. Under 720 px a
   line restacks: when, then what, then the action.
 - **Table** (admin shifts, credentials, cancellations, audit log, timesheets): a real `<table>` with a
-  heading row. A sortable heading is a button; the sorted one shows an arrow and sets `aria-sort`.
-  Only the fields the API can sort by are sortable.
+  heading row (`<th scope="col">`). A sortable heading is a button; the sorted one shows an arrow and
+  sets `aria-sort` on its `<th>`. Only the fields the API can sort by are sortable.
+- **Sort on a shift list.** The nurse's and the agency's shift lists are lists, not tables, so their
+  heading row has no column headings and `aria-sort` would mean nothing there. The sorted heading's
+  button says it instead: "Date, sorted ascending". The arrow looks the same.
+- **A wide table's box.** A table scrolls sideways inside its own box. While it really overflows, the
+  box is a Tab stop named after its section ("Timesheets table, scrolls sideways"), so the arrow keys
+  scroll it even when no cell holds a link. When the table fits, the box is not a stop.
+- **Ends the next day.** The small `+1` after an end time also carries the words "(ends the next
+  day)" for a screen reader, which reads no tooltip.
 - **Row states:** rest (paper), hover (`surface`), selected (`sunken`), just changed (marker tint,
   fading), refreshing (the whole list at 60% opacity with `aria-busy`).
 - **The bar above:** status filter, search, the "Dates" select on shift lists and timesheets (section
@@ -509,6 +562,41 @@ The signature component, and the one the automated checks read most.
   under the list.
 - **Selection** (agency and admin shift lists): a checkbox on each filled shift. When any is ticked,
   the bar swaps to "3 filled shifts selected", a reason, "Cancel 3 shifts" and "Clear selection".
+
+### The bar on a phone
+
+Under 720 px a full bar was 143 to 190 px tall, and 295 px with a custom date range open. With the
+banner (44 px) and the section links (52 px) pinned above it, 240 to 390 px of a 667 px screen was
+bars. So on a phone the bar has two states.
+
+- **Closed, and pinned.** One or two short rows:
+  1. "Filters" (a button), the search, the paging arrows.
+  2. The count, and the section's main button ("Post a shift", "Export CSV").
+
+  A bar with no search and no main button is one row. Height: 56 px for one row, 81 px with the
+  count under it, 106 px with a main button. A custom date range adds nothing: the count names the
+  dates ("Showing 2 of 2, dated 2026-10-01 to 2026-10-31").
+- **What "Filters" holds:** the status filter with its counts, "N reopened by a cancel", the "Dates"
+  select and its From and To fields, the sort select, and "Rows". Nothing is removed and nothing is
+  preset: these are the same controls, in the same order as on a desk.
+- **The button says what is on.** "Filters 2" when two things narrow the list (a status other than
+  "all", a date window). It is read as "Filters, 2 on". It has `aria-expanded`. Open, it is an ink
+  fill, like every "current" thing.
+- **Open, and not pinned.** Pressing "Filters" shows every control, in the desk's order, wrapped
+  over as many rows as they need. While it is open the bar stops pinning and scrolls away with the
+  list, so open filters never cover the rows. If the bar was pinned when it was opened, the page
+  scrolls it into view under the section links. Pressing "Filters" again, or Escape (outside a text
+  field), closes it and it pins again. It stays open while filters change, so several can be set in
+  one go.
+- **Why not pin the open bar:** an open bar with a custom range is 300 px. Pinned, it would be the
+  problem again. Why not hide the search too: finding a shift is the nurse's first move, so it costs
+  no extra tap.
+- **Still the owner's rules.** The bar is a plain `surface` strip with no border and no rounding.
+  Filters, paging and the main button are above the list and never under it.
+- **Where it applies:** every list bar that has something to collapse. A bar that is only a count
+  and paging (the nurse's Credentials, a shift's Cancellations) is already one row and has no
+  "Filters". The selection bar ("3 filled shifts selected") is unchanged.
+- **On a desk** nothing changes: every control is in the bar, and there is no "Filters" button.
 
 ### The cancel pair
 
@@ -658,8 +746,9 @@ dates. It is a filter the person turns on. It is never the default.
   dates the list shows. A number never disagrees with the list under it.
 - **Export CSV** carries the window, like the search and the sort.
 - **Empty:** "No open shifts dated 2026-11-26." and a "Show all dates" button, as for a search.
-- **On a phone:** the select sits in the bar beside the sort select. "From" and "To" take a row of
-  their own, side by side.
+- **On a phone:** the select is behind the bar's "Filters" button, beside the sort select (section 5,
+  "The bar on a phone"). "From" and "To" take a row of their own, side by side; under 420 px each
+  takes its own row, so a date is never cut. With "Filters" closed, the count still names the window.
 
 **URL state.** Each list keeps its state in the query string under its own prefix:
 `{list}.q`, `{list}.status` (or `.reason`, `.outcome`), `{list}.sort`, `{list}.page`, `{list}.rows`,
@@ -720,9 +809,26 @@ reach the server. Check the list before trying again." Answer 401: go to `/` and
 "Not signed in" there.
 
 **Keyboard.** Tab order follows the page: top bar (wordmark, quick jump, theme, sign out), section
-links, then each section's bar and rows. A
-"Skip to content" link is first. `/` focuses the search of the section in view. Cmd+K or Ctrl+K opens
-the quick jump. Escape closes the quick jump or the post form and returns focus to what opened it.
+links, then each section's bar and rows. It is the order things are in the page at every width:
+nothing is reordered for the eye only (the one exception: on a phone the count is drawn after the
+paging arrows, and the count is not a stop). A
+"Skip to content" link is first. `/` focuses the search of the section in view (not while typing in a
+field, and not over the quick jump). Cmd+K or Ctrl+K opens
+the quick jump, and the same keys close it. Escape closes the quick jump, the post form or a phone's
+open "Filters", and returns focus to what opened it.
+
+- **Focus is not lost when a row goes.** A claim takes the row out of Open shifts. A cancel takes the
+  cancel pair off its row. A review takes "Approve" and "Reject" away. The browser would drop focus
+  to the top of the page. Instead focus goes to the row itself when it is still there, to the row
+  that took its place when it is not, and to the section's heading when the list is now empty. It
+  lands on the row, never on a button: a key still held down must not claim or cancel the next
+  shift. Nothing scrolls, and nothing moves if the person has already focused something else.
+- **Paging keeps focus.** On the first and the last page one arrow is not there. When the arrow just
+  used goes away, focus moves to the other one.
+- **Focus is not hidden.** A control in a list that takes focus is scrolled clear of the banner, the
+  section links and its section's bar, whichever way Tab is going (WCAG 2.2, 2.4.11).
+- **No traps.** The quick jump is a native `<dialog>`, which holds Tab while it is open and gives it
+  back when it closes. Nothing else holds focus.
 
 ### Sign in (`/`)
 
@@ -821,8 +927,10 @@ below." That line is information only. It never disables a claim button.
 - **On a phone:** the top bar is two lines: the wordmark and the theme choice, then the name and
   "Sign out". Shift rows restack to three lines with
   "Claim" on the right, 44 px tall. In My shifts the reason and the cancel button go on their own
-  line. The upload form stacks. Sorting moves from the column headings to a select in the bar, next
-  to the "Dates" select.
+  line. The upload form stacks. Sorting moves from the column headings to a select, next to the
+  "Dates" select, behind the bar's "Filters" button. The parts of a shift's second line (role, agency,
+  shift id) are set apart by space, weight and face, with no dots between them, so a part that wraps
+  never starts its line with a dot. An agency's name wraps and is never cut with an ellipsis.
 
 ### Agency (`/agency`)
 
@@ -863,8 +971,9 @@ lists were last updated.
   "Post a shift" button. Cancellations: "No cancellations yet. When a nurse cancels or does not show,
   the shift opens again and the cancellation is listed here." Timesheets: "No hours yet. A filled
   shift shows here from its date on."
-- **On a phone:** the bar wraps to three rows with "Post a shift" last. The form shows two fields per
-  row. Shift rows restack. The timesheet table scrolls sideways.
+- **On a phone:** the Shifts bar is "Filters", the search and the paging arrows, then the count and
+  "Post a shift" (106 px). The form shows two fields per row. Shift rows restack. The timesheet table
+  scrolls sideways.
 
 ### Admin (`/admin`)
 
@@ -913,7 +1022,9 @@ updated.
   `pending`: "Nothing to review. A new upload from a nurse shows here." Audit log: "Nothing logged
   yet." Timesheets and Cancellations: as on the agency page.
 - **On a phone:** every table scrolls sideways inside its own box. The page itself never scrolls
-  sideways. This screen is for a desk, and it stays usable, not comfortable, on a phone.
+  sideways. Each bar is compact, with its status filter behind "Filters". Five section links do not
+  fit one row, so the row scrolls sideways. This screen is for a desk, and it stays usable, not
+  comfortable, on a phone.
 
 ### Record pages (task F5)
 
@@ -945,6 +1056,33 @@ A credential, a cancellation, a timesheet line and an audit row have no page of 
 credential lives on its nurse's page. A cancellation and a timesheet line live on their shift's page.
 An audit row is reached by the audit log's URL with its search.
 
+### Phone and accessibility check (task F7, 2026-11-27)
+
+What was looked at, so the next change can be held to the same list. Volume (10,000 rows) is the other
+half of F7 and is not in this list.
+
+- **Screens:** sign in, nurse, agency, admin, a shift, a nurse and an agency record, the quick jump,
+  the banner (success and refusal), the theme choice, the post form, an open "Filters", a custom date
+  range, the selection bar.
+- **Widths:** 320, 375 and 414 px (phone), 768 px (tablet) and 1280 px (desk). No page scrolls
+  sideways at any of them. Tables scroll inside their own box.
+- **Touch targets:** every control measured at the three phone widths: none under 44 by 44 px.
+- **The pinned stack on a 375 px phone**, banner showing: 239 px before (banner 44, section links 52,
+  bar 143), 169 px after (44, 44, 81). With a custom date range: 391 px before, 169 px after.
+- **Themes:** Light and Dark, each by the device setting and by the theme choice.
+- **Contrast,** worked out from the tokens: body text 16.8:1 (light) and 15.9:1 (dark); faded ink
+  never under 5.9:1; the `open` tag 14.2:1 and 8.0:1; red on its tint 6.5:1 and 7.4:1; green on its
+  tint 6.6:1 and 8.0:1; control edges 3.5:1 or better against paper and `surface` in both themes.
+- **Automated scan:** axe-core 4.10 (WCAG 2.0, 2.1 and 2.2, A and AA, plus best practices) on every
+  screen above, in both themes: no violations left. It found one: a heading inside the quick jump's
+  listbox, now a plain group name.
+- **Reduced motion:** every transition and animation is off, the busy ring is still, a changed row
+  holds its marker for 1.2 s and switches off.
+- **Known limits.** At 320 px the top bar is three lines, not two (it scrolls away, so it costs no
+  pinned height), and a long count ("Showing 26–50 of 6,002, dated ...") wraps to two lines.
+  The audit log's Detail cell is cut with an ellipsis and its full text is only in a tooltip. The
+  selection bar is three rows on a phone.
+
 ## 8. How the frontend tasks use this
 
 | Task | Takes from this file |
@@ -955,7 +1093,7 @@ An audit row is reached by the audit log's URL with its search.
 | **F4** Admin page | The Admin screen: five sections, six test IDs, the badge. Cancellations is a section here too (it was not in the task before) |
 | **F5** All-day tools | The three record pages, the quick jump, selection and "Cancel N shifts", names from the directory. No bulk approve |
 | **F6** End-to-end tests | The test ID tables above are the checklist. Assert the banner's text exactly, and that `/` shows the form while signed in. Fill only `credential-upload-input` and `credential-expiry-date-input`, click nothing, and assert "Credential uploaded" appears once and one row was added |
-| **F7** Accessibility, phone, volume | PRODUCT.md "Accessibility & Inclusion"; the 720 px breakpoint; the paging mockup in the state sheet; both themes, each reached by the device setting and by the theme choice; the theme choice by keyboard and screen reader; no wrong-theme flash on load |
+| **F7** Accessibility, phone, volume | PRODUCT.md "Accessibility & Inclusion"; the 720 px breakpoint; the paging mockup in the state sheet; both themes, each reached by the device setting and by the theme choice; the theme choice by keyboard and screen reader; no wrong-theme flash on load. The phone and accessibility half is done: its decisions are listed under "Design lead decisions" at the top, and what was checked is in section 7, "Phone and accessibility check" |
 
 **B14: yes, build it.** Two routes, both outside the spec, so both need the owner's OK and a
 `/spec-check`:

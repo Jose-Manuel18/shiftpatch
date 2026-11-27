@@ -16,8 +16,9 @@ import { SortSelect } from "@/components/list/sort-select";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { usePageSync } from "@/components/list/sync";
-import { ShiftId } from "@/components/shifts/shift-cells";
+import { NextDay, ShiftId } from "@/components/shifts/shift-cells";
 import { DownloadIcon } from "@/components/ui/icons";
+import { ScrollX } from "@/components/list/scroll-x";
 
 export const TIMES_LIST: ListConfig = { prefix: "times", sorts: ["date", "hours"], defaultSort: "-date", defaultRows: 10 };
 
@@ -50,7 +51,7 @@ export function Timesheets() {
 
   return (
     <Section id="timesheets" title="Timesheets" hint="One line per shift you filled, up to today.">
-      <ListBar label="Timesheets">
+      <ListBar label="Timesheets" filters={Number(hasWindow(range))}>
         <SearchField name="times.q" label="Search timesheets" placeholder="Search role, agency or shift id" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
         <DateWindowControl prefix="times" kind="timesheets" label="timesheets" window={dates.window} go={dates.go} />
         <SortSelect label="timesheets" name="times.sort" value={state.sort} options={SORTS} onSort={(sort) => go({ sort })} />
@@ -62,7 +63,7 @@ export function Timesheets() {
           Export CSV
         </a>
       </ListBar>
-      <div className="scroll-x">
+      <ScrollX>
         <div className="list-body" aria-busy={list.refreshing || undefined}>
           <table className="tt tt-fit" data-testid="timesheet-table">
             <thead>
@@ -87,9 +88,7 @@ export function Timesheets() {
                   <td className="m">
                     {row.startTime} – {row.endTime}
                     {shiftSpan(row.startTime, row.endTime).endsNextDay && (
-                      <span className="plus" title="Ends the next day">
-                        +1
-                      </span>
+                      <NextDay />
                     )}
                   </td>
                   <td className="num">{formatTimesheetHours(row.hours)}</td>
@@ -101,7 +100,7 @@ export function Timesheets() {
             </tbody>
           </table>
         </div>
-      </div>
+      </ScrollX>
       <ListBody
         data={list}
         subject="timesheets"
