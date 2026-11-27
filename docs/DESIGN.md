@@ -174,7 +174,8 @@ marker tag, 4.2:1, which is never used).
 into the section named here.
 
 1. **Date window:** yes. Each shift list and timesheet bar gets a "Dates" control. Lists still open on
-   every date (section 7, "The date window"; B15 in section 8).
+   every date. The two counts routes take the same dates, so the status filter keeps its numbers
+   (section 7, "The date window"; B15 in section 8).
 2. **Names:** the admin sees every name, an agency sees the nurses who hold or held its shifts, a nurse
    sees only their own. Agency names show to every role. Where a name is not visible, the id shows
    (section 7, "Names"; B14 in section 8).
@@ -643,8 +644,9 @@ dates. It is a filter the person turns on. It is never the default.
   "All dates" is the default and is left out. Changing the window sets the page back to 1.
 - **Refresh:** a preset is worked out again on each 15-second refresh, so "Today" rolls over at
   midnight by itself.
-- **Counts:** the two counts routes take no dates. So while a window is on, the status filter shows
-  its words without numbers. It never shows a number that does not match the list.
+- **Counts:** the two counts routes take the same `from` and `to` (owner's yes, 2026-11-27). The
+  status filter asks for its numbers with the list's window, so "open 2" always counts the same
+  dates the list shows. A number never disagrees with the list under it.
 - **Export CSV** carries the window, like the search and the sort.
 - **Empty:** "No open shifts dated 2026-11-26." and a "Show all dates" button, as for a search.
 - **On a phone:** the select sits in the bar beside the sort select. "From" and "To" take a row of
@@ -964,15 +966,12 @@ An audit row is reached by the audit log's URL with its search.
 F2, F3 and F4 do not wait for B14: they show the id where a name will go. F5 needs it.
 
 **B15: yes, build it** (owner's decision, 2026-11-26). `from` and `to` (`YYYY-MM-DD`, both
-inclusive, each optional) on the two shift lists, on timesheets and on the timesheet export. With
+inclusive, each optional) on the two shift lists, on the two shift counts routes (added by the
+owner, 2026-11-27), on timesheets and on the timesheet export. With
 neither, the answers are exactly as today, so the spec's two lists are untouched. The screens use it
 through the "Dates" select (section 7, "The date window"), which is off by default. It still needs
 its `/spec-check`. Until B15 is merged, the frontend tasks build the select and the bar but leave
 "All dates" as its only working choice.
-
-One thing the owner has not been asked: the two counts routes take no `from` and `to`. If they did,
-the status filter could keep its numbers while a window is on. Until someone approves that, the
-filter shows no numbers under a window.
 
 **Tokens for `src/app/globals.css`** (Tailwind v4). The names map one to one onto utilities:
 `bg-paper`, `text-ink-muted`, `border-rule`, `bg-marker text-on-marker`, `rounded-control`,
