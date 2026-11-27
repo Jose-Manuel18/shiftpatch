@@ -1,4 +1,5 @@
 // Contract tests written from docs/ShiftPatch-Technical-Spec.md. The expected values are copied from it.
+import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { GET as agencyShifts } from "@/app/api/agencies/[agencyId]/shifts/route";
 import { GET as loginWithWrongMethod, POST as login } from "@/app/api/auth/login/route";
@@ -174,6 +175,20 @@ describe("5. POST /api/shifts/:id/cancel", () => {
   it("answers 400 for an unknown reason and 409 for a shift nobody holds", async () => {
     expect(await cancelShift("shift-2", "agency-a", { reason: "bored" })).toMatchObject({ status: 400 });
     expect(await cancelShift("shift-1", "agency-a", { reason: "advance" })).toMatchObject({ status: 409, body: { error: "Shift is not claimed" } });
+  });
+
+  it("records the 409 when another cancel wins between the read and the write (rules 28 and 33)", async () => {
+    // The other cancel commits after this one has read the shift as filled, so only the guarded update can notice.
+    const realTransaction = db.transaction.bind(db);
+    const race = vi.spyOn(db, "transaction").mockImplementationOnce(async (work, config) => {
+      await db.update(shifts).set({ status: "open", claimedBy: null }).where(eq(shifts.id, "shift-2"));
+      return realTransaction(work, config);
+    });
+    expect(await cancelShift("shift-2", "agency-a", { reason: "advance" })).toMatchObject({ status: 409, body: { error: "Shift is not claimed" } });
+    race.mockRestore();
+    expect(await db.select({ outcome: auditLog.outcome, action: auditLog.action }).from(auditLog)).toEqual([
+      { outcome: "denied", action: "POST /api/shifts/shift-2/cancel" },
+    ]);
   });
 });
 
