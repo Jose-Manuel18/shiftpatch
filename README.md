@@ -40,6 +40,22 @@ A local `pnpm db:seed` also resets the QA site.
 `pnpm verify` runs the type check, lint and tests. Tests use an in-memory Postgres, so they need no
 database and never touch the real one.
 
+`pnpm e2e` runs the browser suite: Playwright drives the real app in Chromium through the spec's flows,
+using only the 15 test IDs (plus visible text where there is no ID). It needs no setup beyond the browser
+(`pnpm exec playwright install chromium`, once per machine; CI uses `--with-deps`). It does not use
+`DATABASE_URL`, `.env.local` or Docker. Playwright starts two things on free local ports:
+
+| What | How |
+|---|---|
+| A throwaway Postgres | `e2e/db-server.mts`: PGlite (the engine the unit tests use, with the same extensions) behind a TCP socket, with the real migrations and the spec's seed data. `src/db/client.ts` reaches it like any Postgres |
+| The app | `next build && next start`, the production build, with `DATABASE_URL` set to that database |
+
+Every test starts by loading the seed data again (`e2e/support/fixtures.ts`, through the same `seed()` that
+`pnpm db:seed` runs), so tests can change anything and run in any order. The suite refuses a database that is
+not on this machine (`e2e/support/local-db.ts`). Pass Playwright options after the command, for example
+`pnpm e2e e2e/nurse.e2e.ts --headed`. Files are named `*.e2e.ts`, so `pnpm test` (vitest) never picks them up.
+A failed run leaves `playwright-report/` and `test-results/` (traces); CI uploads both as the `playwright-report` artifact.
+
 `pnpm security` runs the three security checks CI also runs (needs Docker):
 
 | Check | Tool | Fails on |
@@ -73,6 +89,7 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | `drizzle/0005_cancellation_agency.sql` | `cancellations.agency_id` (filled from the shift for rows that already exist) and the indexes behind search and an agency's cancellations |
 | `drizzle/0006_scoped_search_indexes.sql` | The `btree_gin` extension and the composite indexes that make a search inside an agency or a nurse read only that scope (see Volume) |
 | `drizzle/0007_directory_indexes.sql` | The two indexes behind the directory's "does this nurse hold, or did they cancel, a shift of this agency?" (`shifts (claimed_by, agency_id)`, replacing the plain `claimed_by` index, and `cancellations (previous_nurse_id, agency_id)`) |
+| `e2e/` | The browser suite (`pnpm e2e`): one file per role plus `flows.e2e.ts` for flows that cross roles. `db-server.mts` is its own Postgres, `support/` holds the shared fixtures |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
 | `tests/volume.test.ts` | The volume test (see Volume) |
 
