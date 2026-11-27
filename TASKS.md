@@ -191,7 +191,8 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   `/spec-check`.
   Depends on: F0.
 - [ ] **B15. Date window on lists.** Approved by the owner 2026-11-26. `from` and `to` (`YYYY-MM-DD`,
-  both inclusive, each optional) on the two shift lists, timesheets and the timesheet export, so a
+  both inclusive, each optional) on the two shift lists, the two shift counts routes (owner,
+  2026-11-27, so the status filter's numbers match a dated list), timesheets and the timesheet export, so a
   list can show "today", "this week" or a month. With neither parameter the answers are exactly as
   today: default views stay on every date, because the seed shifts are in the past and the checks
   must see them. The screens use it through the "Dates" select (`docs/DESIGN.md` section 7, "The date

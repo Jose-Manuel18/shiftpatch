@@ -360,9 +360,9 @@ input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var
   </div>
 
   <h2>Date window</h2>
-  <p class="note">On shift lists and timesheets. A native select in the bar, after the search. "All dates" is the default on every list. "Custom range" shows From and To. The count names the window. While a window is on, the status filter shows no numbers.</p>
+  <p class="note">On shift lists and timesheets. A native select in the bar, after the search. "All dates" is the default on every list. "Custom range" shows From and To. The count names the window. The status filter's numbers count the same dates as the list.</p>
   <div class="toolbar" style="position: static">
-    <nav class="filters" aria-label="Filter shifts by status"><a href="#" aria-current="true">all</a><a href="#">open</a><a href="#">filled</a></nav>
+    <nav class="filters" aria-label="Filter shifts by status"><a href="#" aria-current="true">all <span class="n">2</span></a><a href="#">open <span class="n">0</span></a><a href="#">filled <span class="n">2</span></a></nav>
     <label><span class="sr-only">Dates for shifts</span><select class="select"><option>All dates</option><option>Today</option><option>This week</option><option selected>Custom range</option></select></label>
     <span class="range"><label for="demo-from">From</label><input class="input mono" id="demo-from" type="date" value="2026-10-01"><label for="demo-to">To</label><input class="input mono" id="demo-to" type="date" value="2026-10-03"></span>
     <span class="grow"></span>
