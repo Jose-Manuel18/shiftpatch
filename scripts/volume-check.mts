@@ -86,7 +86,7 @@ const probes: Probe[] = [
   row("admin", "credentials: q=license-vol-nurse-12", "/api/credentials?q=license-vol-nurse-12&limit=10"),
   row("admin", "credentials: sort=nurseName", "/api/credentials?sort=nurseName&limit=10"),
   row("admin", "credentials: sort=expiresOn, pending", "/api/credentials?status=pending&sort=expiresOn&limit=10"),
-  row("admin", "credentials: nurseId=vol-nurse-77", "/api/credentials?nurseId=vol-nurse-77"),
+  row("admin", "credentials: one nurse's credentials (nurseId filter)", `/api/credentials?${new URLSearchParams({ nurseId: "vol-nurse-77" })}`),
   row("admin", "cancellations: first page", "/api/cancellations?limit=10"),
   row("admin", "cancellations: deep offset 4,990", "/api/cancellations?limit=10&offset=4990"),
   row("admin", "cancellations: reason=no-show", "/api/cancellations?reason=no-show&limit=10"),

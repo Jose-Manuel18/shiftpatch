@@ -1,0 +1,4 @@
+# A false positive, not a secret: gitleaks' generic-api-key rule matched the query string `nurseId=vol-nurse-77` (a test
+# nurse's id in a URL) in the first commit of F7. The line is rewritten in the next commit; history cannot be, because
+# rewriting a pushed branch is a force-push (AGENTS.md rule 50). Fingerprint: commit:file:rule:line.
+ef3933f75e5b9ba1b3ac84c09d9eb16877fb1650:scripts/volume-check.mts:generic-api-key:89
