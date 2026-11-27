@@ -60,6 +60,15 @@ export function SectionLinks({ sections }: { sections: readonly SectionLink[] })
     };
   }, [nav, sections]);
 
+  // On a narrow phone the row of links scrolls sideways: keep the section being read in view. Only the row moves, never the page.
+  useEffect(() => {
+    const link = nav?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!nav || !link || nav.scrollWidth <= nav.clientWidth) return;
+    // The bar is pinned (sticky), so it is the offset parent of its links.
+    const left = link.offsetLeft;
+    if (left < nav.scrollLeft || left + link.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollTo({ left: left - (nav.clientWidth - link.offsetWidth) / 2 });
+  }, [nav, current]);
+
   return (
     <nav ref={setNav} className="sectionbar" aria-label="On this page">
       {sections.map((section) => (

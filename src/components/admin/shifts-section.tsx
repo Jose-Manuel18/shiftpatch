@@ -29,7 +29,7 @@ import { PersonName, usePeople } from "@/components/shell/names";
 import { CancelPair } from "@/components/shifts/cancel-pair";
 import { RecordLink } from "@/components/shifts/record-link";
 import { BulkBar, SelectAllBox, SelectBox, rowClass, useSelection } from "@/components/shifts/selection";
-import { ShiftId } from "@/components/shifts/shift-cells";
+import { NextDay, ShiftId } from "@/components/shifts/shift-cells";
 import { Tag } from "@/components/ui/tag";
 import { TableFrame } from "./table-frame";
 
@@ -151,7 +151,7 @@ export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope
       {picked.length > 0 ? (
         <BulkBar shifts={picked} now={now} onDone={bulkDone} onClear={selection.clear} />
       ) : (
-        <ListBar label={copy.title}>
+        <ListBar label={copy.title} filters={Number(state.filter !== ALL) + Number(hasWindow(range))}>
           {scope.kind !== "nurse" && (
             <StatusFilter
               label="Filter shifts by status"
@@ -167,12 +167,12 @@ export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope
           <SearchField name="shifts.q" label="Search shifts" placeholder={copy.search} value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
           <DateWindowControl prefix="shifts" kind="shifts" label="shifts" window={dates.window} go={dates.go} />
           {summary && summary.counts.cancelled > 0 && scope.kind === "all" && (
-            <a className="reopened" href="#cancellations">
+            <a className="reopened bar-more" href="#cancellations">
               <span className="mono">{summary.counts.cancelled}</span> reopened by a cancel
             </a>
           )}
           {summary && summary.counts.cancelled > 0 && scope.kind === "agency" && (
-            <span className="reopened">
+            <span className="reopened bar-more">
               <span className="mono">{summary.counts.cancelled}</span> reopened by a cancel
             </span>
           )}
@@ -213,9 +213,7 @@ export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope
                   <td className="m">
                     {shift.startTime} – {shift.endTime}
                     {endsNextDay && (
-                      <span className="plus" title="Ends the next day">
-                        +1
-                      </span>
+                      <NextDay />
                     )}
                     <span className="dur">{formatShiftLength(minutes)}</span>
                   </td>

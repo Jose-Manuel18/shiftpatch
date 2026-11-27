@@ -47,7 +47,7 @@ export function useDateWindow(prefix: string, kind: WindowKind): DateWindowUrl {
 export function DateWindowControl({ prefix, kind, label, window, go }: { prefix: string; kind: WindowKind; label: string; window: DateWindow; go: DateWindowUrl["go"] }) {
   return (
     <>
-      <label>
+      <label className="bar-more">
         <span className="sr-only">Dates for {label}</span>
         <select
           className="select"
@@ -93,7 +93,7 @@ function CustomRange({ prefix, label, window, go }: { prefix: string; label: str
   }
 
   return (
-    <span className="range" role="group" aria-label={`Custom dates for ${label}`}>
+    <span className="range bar-more" role="group" aria-label={`Custom dates for ${label}`}>
       <label htmlFor={`${id}-from`}>From</label>
       <input
         id={`${id}-from`}

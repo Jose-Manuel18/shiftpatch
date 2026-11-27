@@ -45,7 +45,7 @@ export function OpenShifts() {
 
   return (
     <Section id="open-shifts" title="Open shifts" hint="From every agency. One tap claims a shift.">
-      <ListBar label="Open shifts">
+      <ListBar label="Open shifts" filters={Number(hasWindow(range))}>
         <SearchField name="open.q" label="Search open shifts" placeholder="Search role, agency or shift id" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
         <DateWindowControl prefix="open" kind="shifts" label="open shifts" window={dates.window} go={dates.go} />
         <SortSelect label="open shifts" name="open.sort" value={state.sort} options={SORTS} onSort={(sort) => go({ sort })} />

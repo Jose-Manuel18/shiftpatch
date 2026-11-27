@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ScrollX } from "@/components/list/scroll-x";
 
 /**
  * A table's own box: it scrolls sideways on a phone and never moves the page, and it dims while the list refreshes. The table
@@ -6,10 +7,10 @@ import type { ReactNode } from "react";
  */
 export function TableFrame({ busy, children }: { busy: boolean; children: ReactNode }) {
   return (
-    <div className="scroll-x">
+    <ScrollX>
       <div className="list-body" aria-busy={busy || undefined}>
         {children}
       </div>
-    </div>
+    </ScrollX>
   );
 }

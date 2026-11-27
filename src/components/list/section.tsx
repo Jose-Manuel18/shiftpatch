@@ -1,9 +1,14 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useRef, type ReactNode } from "react";
+import { useKeepFocus } from "./keep-focus";
 
 /** One section of a role page: a heading, one sentence that says what the heading does not, then its bar and list. */
 export function Section({ id, title, hint, children }: { id: string; title: string; hint?: ReactNode; children: ReactNode }) {
+  const section = useRef<HTMLElement>(null);
+  useKeepFocus(section);
   return (
-    <section className="section" id={id} aria-labelledby={`${id}-h`}>
+    <section ref={section} className="section" id={id} aria-labelledby={`${id}-h`}>
       <div className="section-head">
         <h2 id={`${id}-h`}>{title}</h2>
         {hint && <p>{hint}</p>}

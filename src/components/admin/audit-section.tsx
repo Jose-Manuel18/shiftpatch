@@ -66,7 +66,7 @@ export function AuditSection() {
       title="Audit log"
       hint={`Every change and every refused attempt, newest first. Times are in your time zone${zone ? `, ${zone}` : ""}. The file holds every matching line, not only this page.`}
     >
-      <ListBar label="Audit log">
+      <ListBar label="Audit log" filters={Number(state.filter !== ALL)}>
         <StatusFilter
           label="Filter the audit log by outcome"
           current={state.filter}

@@ -50,7 +50,7 @@ export function MyShifts() {
 
   return (
     <Section id="my-shifts" title="My shifts" hint="Cancelling opens the shift again for other nurses.">
-      <ListBar label="My shifts">
+      <ListBar label="My shifts" filters={Number(hasWindow(range))}>
         <DateWindowControl prefix="mine" kind="shifts" label="my shifts" window={dates.window} go={dates.go} />
         <SortSelect label="my shifts" name="mine.sort" value={state.sort} options={SORTS} onSort={(sort) => go({ sort })} />
         <BarSpacer />

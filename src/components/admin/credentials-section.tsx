@@ -64,7 +64,7 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
 
   return (
     <Section id="credentials" title="Credentials" hint="Open the file, then approve or reject. Only an approved credential lets a nurse claim.">
-      <ListBar label="Credentials">
+      <ListBar label="Credentials" filters={Number(state.filter !== ALL)}>
         <StatusFilter
           label="Filter credentials by status"
           current={state.filter}
