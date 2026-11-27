@@ -27,7 +27,7 @@ import {
   type JumpItem,
   type JumpSection,
 } from "@/lib/client/quick-jump";
-import { SearchIcon } from "@/components/ui/icons";
+import { CloseIcon, SearchIcon } from "@/components/ui/icons";
 import { useSession } from "./session";
 
 type Jump = {
@@ -66,6 +66,15 @@ export function QuickJumpProvider({ children }: { children: ReactNode }) {
       if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         setOpen((current) => !current);
+        return;
+      }
+      // "/" puts the cursor in the search of the section being read (DESIGN.md "Keyboard"), unless the person is typing.
+      if (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey && !isTyping(event.target) && !document.querySelector("dialog[open]")) {
+        const search = searchInView();
+        if (!search) return;
+        event.preventDefault();
+        search.focus();
+        search.select();
       }
     }
     window.addEventListener("keydown", onKey);
@@ -79,6 +88,18 @@ export function QuickJumpProvider({ children }: { children: ReactNode }) {
       {isOpen && <JumpDialog sections={sections} onClose={() => setOpen(false)} />}
     </JumpContext.Provider>
   );
+}
+
+/** A key pressed here is text, not a shortcut. */
+function isTyping(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+}
+
+/** The search field of the section the links mark as being read, or the first search field on the page. */
+function searchInView(): HTMLInputElement | null {
+  const current = document.querySelector<HTMLAnchorElement>('.sectionbar a[aria-current="location"]')?.hash;
+  const inSection = current ? document.querySelector<HTMLInputElement>(`${current} .toolbar input[type="search"]`) : null;
+  return inSection ?? document.querySelector<HTMLInputElement>('.toolbar input[type="search"]');
 }
 
 const noSubscription = () => () => undefined;
@@ -96,10 +117,10 @@ export function QuickJumpButton() {
   const { open } = useQuickJump();
   const shortcut = useShortcutLabel();
   return (
-    <button className="jump" type="button" onClick={open} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+    <button className="jump" type="button" onClick={open} aria-label={`Search or jump to, shortcut ${shortcut}`} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
       <SearchIcon />
+      {/* On a phone the words are not drawn, so the name is on the button itself. */}
       <span className="jump-label">Search or jump to</span>
-      <span className="sr-only">, shortcut {shortcut}</span>
       <kbd aria-hidden="true">{shortcut}</kbd>
     </button>
   );
@@ -252,6 +273,10 @@ function JumpDialog({ sections, onClose }: { sections: readonly JumpSection[]; o
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
         />
+        {/* A phone has no Escape key, and the results can cover the backdrop: the way out is a button. */}
+        <button type="button" className="palette-close" aria-label="Close search" onClick={onClose}>
+          <CloseIcon />
+        </button>
       </div>
       <div className="sr-only" role="status">
         {announce(items.length, searching, query)}
@@ -260,7 +285,10 @@ function JumpDialog({ sections, onClose }: { sections: readonly JumpSection[]; o
         <div id={listId} role="listbox" aria-label="Results" aria-busy={searching || undefined}>
         {groups.map((group) => (
           <div key={group.name} role="group" aria-labelledby={`${ids}-${group.name}`}>
-            <h3 id={`${ids}-${group.name}`}>{group.label}</h3>
+            {/* The group's name. Not a heading: a listbox may hold only groups and options, and the group is named by this line. */}
+            <div className="group-name" role="presentation" id={`${ids}-${group.name}`}>
+              {group.label}
+            </div>
             {group.items.map((item) => (
               <div
                 key={item.key}

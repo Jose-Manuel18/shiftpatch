@@ -30,6 +30,7 @@ import { Section } from "@/components/list/section";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useMarked, usePageSync } from "@/components/list/sync";
+import { ScrollX } from "@/components/list/scroll-x";
 
 export const CREDS_LIST: ListConfig = { prefix: "creds", defaultRows: 10 };
 
@@ -71,7 +72,7 @@ export function CredentialSection() {
         onClearSearch={() => undefined}
         onRetry={list.reload}
       >
-        <div className="scroll-x">
+        <ScrollX>
           <table className="tt tt-fit">
             <thead>
               <tr>
@@ -90,7 +91,7 @@ export function CredentialSection() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollX>
       </ListBody>
     </Section>
   );

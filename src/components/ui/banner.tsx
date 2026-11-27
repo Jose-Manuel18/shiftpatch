@@ -57,19 +57,25 @@ export function Banner({ pinned = false }: { pinned?: boolean }) {
     };
   }, [pinned]);
 
+  const strip = banner && (
+    <div
+      key={`${banner.kind}:${banner.message}`}
+      className={`banner ${banner.kind === "ok" ? "banner-ok" : "banner-bad"}`}
+      data-testid="notification-banner"
+      role={banner.kind === "ok" ? "status" : "alert"}
+    >
+      {banner.kind === "ok" ? <CheckIcon /> : <AlertIcon />}
+      <span>{banner.message}</span>
+    </div>
+  );
+
+  // A success line is put into a polite live region that is in the page from the first paint: a `role="status"` that only
+  // appears with its text is skipped by some screen readers. A refusal is a `role="alert"`, which is announced the moment it
+  // is added, so it sits outside that region and is never read twice. The region's own `aria-live` never changes.
   return (
-    <div ref={wrapper} className={pinned ? "pin" : undefined} aria-live={banner?.kind === "bad" ? "assertive" : "polite"}>
-      {banner && (
-        <div
-          key={`${banner.kind}:${banner.message}`}
-          className={`banner ${banner.kind === "ok" ? "banner-ok" : "banner-bad"}`}
-          data-testid="notification-banner"
-          role={banner.kind === "ok" ? "status" : "alert"}
-        >
-          {banner.kind === "ok" ? <CheckIcon /> : <AlertIcon />}
-          <span>{banner.message}</span>
-        </div>
-      )}
+    <div ref={wrapper} className={pinned ? "pin" : undefined}>
+      <div aria-live="polite">{banner?.kind === "ok" && strip}</div>
+      {banner?.kind === "bad" && strip}
     </div>
   );
 }

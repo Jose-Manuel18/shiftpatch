@@ -152,7 +152,7 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
           {postButton}
         </BulkBar>
       ) : (
-      <ListBar label="Shifts">
+      <ListBar label="Shifts" filters={Number(state.filter !== ALL) + Number(hasWindow(range))}>
         <StatusFilter
           label="Filter shifts by status"
           current={state.filter}
@@ -164,7 +164,7 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
           ]}
         />
         {summary && summary.counts.cancelled > 0 && (
-          <a className="reopened" href="#cancellations">
+          <a className="reopened bar-more" href="#cancellations">
             {summary.counts.cancelled} reopened by a cancel
           </a>
         )}

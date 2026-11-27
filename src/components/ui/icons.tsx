@@ -56,3 +56,13 @@ export const BackIcon = () => (
     <path d="M13 8H3.5M7 4.25 3.25 8 7 11.75" />
   </Icon>
 );
+export const FilterIcon = () => (
+  <Icon>
+    <path d="M2.5 4.25h11M4.75 8h6.5M6.75 11.75h2.5" />
+  </Icon>
+);
+export const CloseIcon = () => (
+  <Icon>
+    <path d="m4 4 8 8M12 4l-8 8" />
+  </Icon>
+);

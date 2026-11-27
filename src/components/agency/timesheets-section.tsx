@@ -20,8 +20,9 @@ import { SortSelect } from "@/components/list/sort-select";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { usePageSync, useReportUpdated } from "@/components/list/sync";
 import { useListData, useListUrl } from "@/components/list/use-list";
-import { ShiftId } from "@/components/shifts/shift-cells";
+import { NextDay, ShiftId } from "@/components/shifts/shift-cells";
 import { DownloadIcon } from "@/components/ui/icons";
+import { ScrollX } from "@/components/list/scroll-x";
 
 const TIMESHEETS: ListConfig = {
   prefix: "times",
@@ -61,7 +62,7 @@ export function TimesheetsSection() {
 
   return (
     <Section id="timesheets" title="Timesheets" hint="One line per filled shift, up to today. The file holds every matching line, not only this page.">
-      <ListBar label="Timesheets">
+      <ListBar label="Timesheets" filters={Number(hasWindow(range))}>
         <SearchField name="times.q" label="Search timesheets" placeholder="Search nurse, role or shift id" value={state.q} onSearch={(q) => url.go({ q }, { replace: true })} />
         <DateWindowControl prefix="times" kind="timesheets" label="timesheets" window={dates.window} go={dates.go} />
         <SortSelect label="timesheets" name="times.sort" value={state.sort} options={SORTS} onSort={(sort) => url.go({ sort })} />
@@ -86,7 +87,7 @@ export function TimesheetsSection() {
         skeleton={<SkeletonRows widths={[6, 8, 3, 3, 7, 4]} />}
         empty={{ title: "No hours yet.", text: "A filled shift shows here from its date on." }}
       >
-        <div className="scroll-x">
+        <ScrollX>
           <table className="tt" data-testid="timesheet-table">
             <thead>
               <tr>
@@ -105,9 +106,7 @@ export function TimesheetsSection() {
                   <td className="m">
                     {row.startTime} – {row.endTime}
                     {shiftSpan(row.startTime, row.endTime).endsNextDay && (
-                      <span className="plus" title="Ends the next day">
-                        +1
-                      </span>
+                      <NextDay />
                     )}
                   </td>
                   <td className="num">{formatTimesheetHours(row.hours)}</td>
@@ -120,7 +119,7 @@ export function TimesheetsSection() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollX>
       </ListBody>
     </Section>
   );

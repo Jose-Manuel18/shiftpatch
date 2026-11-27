@@ -1,0 +1,214 @@
+import type { Page } from "@playwright/test";
+import { PEOPLE, expect, section, signIn, test } from "./support/fixtures";
+
+// Task F7, the phone and accessibility half (docs/DESIGN.md "Phone and accessibility check"): no page scrolls sideways at
+// phone and tablet widths, every touch target is 44 px, the pinned bar stays compact, and a keyboard keeps its place.
+
+/** The page itself is no wider than the window. A table may scroll inside its own box. */
+const fitsWindow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+
+/** Every control on the page that is smaller than 44 by 44 px, named, so a failure says which. */
+const smallTargets = (page: Page) =>
+  page.evaluate(() => {
+    const found: string[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>("a[href], button, select, input:not([type=hidden])")) {
+      // The skip link is off screen until it has focus. A radio or checkbox is as big as the label drawn around it.
+      if (element.classList.contains("skip-link")) continue;
+      const boxed = (element instanceof HTMLInputElement && ["radio", "checkbox"].includes(element.type) && element.closest("label")) || element;
+      const box = boxed.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0 || getComputedStyle(element).visibility === "hidden") continue;
+      if (box.width < 44 || box.height < 44) found.push(`${element.tagName} "${(element.getAttribute("aria-label") ?? element.textContent ?? "").trim().slice(0, 30)}" ${Math.round(box.width)}x${Math.round(box.height)}`);
+    }
+    return found;
+  });
+
+const ROLE_PAGES = [
+  { person: PEOPLE.nurse1, ready: (page: Page) => page.getByTestId("shift-claim-button").first(), records: ["/shifts/shift-1"] },
+  { person: PEOPLE.agencyA, ready: (page: Page) => page.getByTestId("agency-post-shift-button"), records: ["/shifts/shift-2"] },
+  { person: PEOPLE.admin, ready: (page: Page) => page.getByTestId("admin-shift-status-badge").first(), records: ["/shifts/shift-2", "/nurses/nurse-1", "/agencies/agency-a"] },
+];
+
+for (const width of [320, 375, 414]) {
+  test(`at ${width} px no page scrolls sideways and every target is 44 px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto("/");
+    await expect(page.getByTestId("login-submit-button")).toBeVisible();
+    expect(await fitsWindow(page), "sign in").toBe(true);
+    expect(await smallTargets(page), "sign in").toEqual([]);
+
+    for (const { person, ready, records } of ROLE_PAGES) {
+      await signIn(page, person);
+      await expect(ready(page)).toBeVisible();
+      await expect(page.locator(".skeleton-row")).toHaveCount(0);
+      expect(await fitsWindow(page), person.page).toBe(true);
+      expect(await smallTargets(page), person.page).toEqual([]);
+      for (const record of records) {
+        await page.goto(record);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expect(page.locator(".skeleton-row, .skeleton")).toHaveCount(0);
+        expect(await fitsWindow(page), record).toBe(true);
+        expect(await smallTargets(page), record).toEqual([]);
+      }
+    }
+  });
+}
+
+// A tablet upright and on its side. Between the two a shift list restacks instead of scrolling the page.
+for (const width of [768, 1024]) test(`at a tablet width (${width} px) no page scrolls sideways`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1024 });
+  await page.goto("/");
+  expect(await fitsWindow(page), "sign in").toBe(true);
+  for (const { person, ready, records } of ROLE_PAGES) {
+    await signIn(page, person);
+    await expect(ready(page)).toBeVisible();
+    expect(await fitsWindow(page), person.page).toBe(true);
+    for (const record of records) {
+      await page.goto(record);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(await fitsWindow(page), record).toBe(true);
+    }
+  }
+});
+
+test.describe("the bar on a phone", () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+
+  test("is compact while pinned, and opens its filters without pinning them", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    const open = section(page, "Open shifts");
+    const bar = open.getByRole("group", { name: "Open shifts" });
+    const filters = bar.getByRole("button", { name: "Filters" });
+    // By role too: once "Custom range" is on, its From and To group is named "Custom dates for open shifts".
+    const dates = bar.getByRole("combobox", { name: "Dates for open shifts" });
+    const height = async () => (await bar.boundingBox())?.height ?? 0;
+
+    // Closed: "Filters", the search, then the count. The filters are not on screen, and the bar pins.
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
+    await expect(bar.getByRole("searchbox")).toBeVisible();
+    await expect(dates).toBeHidden();
+    expect(await height()).toBeLessThanOrEqual(110);
+    await expect(bar).toHaveCSS("position", "sticky");
+
+    // Open: every filter shows, and the bar no longer pins, so it scrolls away with the list.
+    await filters.click();
+    await expect(filters).toHaveAttribute("aria-expanded", "true");
+    await expect(dates).toBeVisible();
+    await expect(bar).toHaveCSS("position", "static");
+
+    // A custom range is what made the bar 300 px tall. Set one, close the filters: the bar is compact again and names the dates.
+    await dates.selectOption("custom");
+    await bar.getByLabel("From", { exact: true }).fill("2026-10-01");
+    await bar.getByLabel("To", { exact: true }).fill("2026-10-31");
+    await expect(page).toHaveURL(/open\.from=2026-10-01/);
+    await filters.click();
+    await expect(dates).toBeHidden();
+    await expect(bar.getByRole("button", { name: "Filters, 1 on" })).toBeVisible();
+    await expect(bar).toContainText("dated 2026-10-01 to 2026-10-31");
+    expect(await height()).toBeLessThanOrEqual(110);
+    await expect(bar).toHaveCSS("position", "sticky");
+
+    // Escape closes open filters and gives focus back to the button.
+    await filters.click();
+    await dates.focus();
+    await page.keyboard.press("Escape");
+    await expect(filters).toHaveAttribute("aria-expanded", "false");
+    await expect(filters).toBeFocused();
+  });
+
+  test("the quick jump closes with its own button", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await page.getByRole("button", { name: /Search or jump to/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Search or jump to" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Close search" }).click();
+    await expect(dialog).toBeHidden();
+  });
+});
+
+test.describe("keyboard", () => {
+  test("the quick jump opens with Ctrl+K, closes with Escape, and gives focus back", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    const claim = page.getByTestId("shift-claim-button").first();
+    await claim.focus();
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Search or jump to" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("combobox")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(claim).toBeFocused();
+
+    // The same keys close it too.
+    await page.keyboard.press("Control+k");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Control+k");
+    await expect(dialog).toBeHidden();
+    await expect(claim).toBeFocused();
+  });
+
+  test("a slash puts the cursor in the search of the section being read", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await expect(page.getByTestId("shift-claim-button").first()).toBeVisible();
+    await page.keyboard.press("/");
+    await expect(section(page, "Open shifts").getByRole("searchbox")).toBeFocused();
+  });
+
+  test("a claim made from the keyboard leaves focus in the list, on a row and not on a button", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    const open = section(page, "Open shifts");
+    await open.getByTestId("shift-claim-button").first().focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift claimed");
+    await expect(open.getByTestId("shift-list-item")).toHaveCount(1);
+    await expect(open.getByTestId("shift-list-item")).toBeFocused();
+  });
+
+  test("a sorted column says so: aria-sort in a table, in the button's name on a shift list", async ({ page }) => {
+    await signIn(page, PEOPLE.admin);
+    const table = page.getByTestId("admin-dashboard-shift-table");
+    await table.getByRole("button", { name: "Role" }).click();
+    await expect(table.getByRole("columnheader", { name: "Role" })).toHaveAttribute("aria-sort", "ascending");
+    await expect(table.getByRole("button", { name: "Role" })).toBeFocused();
+
+    await signIn(page, PEOPLE.nurse1);
+    const open = section(page, "Open shifts");
+    await expect(open.getByRole("button", { name: "Date, sorted ascending" })).toBeVisible();
+    await open.getByRole("button", { name: "Role" }).click();
+    await expect(open.getByRole("button", { name: "Role, sorted ascending" })).toBeVisible();
+  });
+});
+
+test.describe("the banner is heard", () => {
+  test("a success is a status inside a polite live region that is always in the page", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await expect(page.locator('[aria-live="polite"]').first()).toBeAttached();
+    await page.getByTestId("shift-claim-button").first().click();
+    const banner = page.getByTestId("notification-banner");
+    await expect(banner).toHaveText("Shift claimed");
+    await expect(banner).toHaveAttribute("role", "status");
+    await expect(page.locator('[aria-live="polite"] > [data-testid="notification-banner"]')).toHaveCount(1);
+  });
+
+  test("a refusal is an alert with the server's exact words, outside the polite region", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse2);
+    await page.getByTestId("shift-claim-button").first().click();
+    const banner = page.getByTestId("notification-banner");
+    await expect(banner).toHaveText("Credential expired, cannot claim shift");
+    await expect(banner).toHaveAttribute("role", "alert");
+    await expect(page.locator('[aria-live] [data-testid="notification-banner"]')).toHaveCount(0);
+  });
+});
+
+test("with reduced motion nothing animates", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page, PEOPLE.nurse1);
+  await page.getByTestId("shift-claim-button").first().click();
+  await expect(page.getByTestId("notification-banner")).toHaveText("Shift claimed");
+  const moving = await page.evaluate(() =>
+    [...document.querySelectorAll("*")].filter((element) => {
+      const style = getComputedStyle(element);
+      return style.animationName !== "none" || style.transitionDuration.split(",").some((time) => parseFloat(time) > 0);
+    }).length,
+  );
+  expect(moving).toBe(0);
+});

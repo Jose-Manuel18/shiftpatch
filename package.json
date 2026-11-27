@@ -15,6 +15,7 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/db.mts migrate",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/db.mts seed",
     "db:check": "tsx --env-file-if-exists=.env.local scripts/db.mts check",
+    "db:volume": "tsx scripts/volume-seed.mts",
     "smoke": "tsx scripts/smoke.mts",
     "e2e": "tsx scripts/e2e.mts",
     "security": "scripts/security.sh",

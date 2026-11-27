@@ -20,6 +20,7 @@ import { usePageSync, useReportUpdated } from "@/components/list/sync";
 import { PersonName, usePeople } from "@/components/shell/names";
 import { ShiftId } from "@/components/shifts/shift-cells";
 import { Tag } from "@/components/ui/tag";
+import { ScrollX } from "@/components/list/scroll-x";
 
 const CANCELLATIONS: ListConfig = {
   prefix: "cancellations",
@@ -74,7 +75,7 @@ export function CancellationsSection() {
 
   return (
     <Section id="cancellations" title="Cancellations" hint="Each time one of your filled shifts was cancelled, and why. Times are on this device's clock.">
-      <ListBar label="Cancellations">
+      <ListBar label="Cancellations" filters={Number(state.filter !== ALL)}>
         <StatusFilter
           label="Filter cancellations by reason"
           current={state.filter}
@@ -99,7 +100,7 @@ export function CancellationsSection() {
         skeleton={<SkeletonRows widths={[9, 4, 4, 7, 6]} />}
         empty={{ title: "No cancellations yet.", text: "When a nurse cancels or does not show, the shift opens again and the cancellation is listed here." }}
       >
-        <div className="scroll-x">
+        <ScrollX>
           <table className="tt">
             <thead>
               <tr>
@@ -132,7 +133,7 @@ export function CancellationsSection() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollX>
       </ListBody>
     </Section>
   );

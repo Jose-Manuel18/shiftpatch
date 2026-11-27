@@ -19,7 +19,7 @@ import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { useNow } from "@/components/list/use-now";
 import { RecordLink } from "@/components/shifts/record-link";
-import { ShiftId } from "@/components/shifts/shift-cells";
+import { NextDay, ShiftId } from "@/components/shifts/shift-cells";
 import { DownloadIcon } from "@/components/ui/icons";
 import { TableFrame } from "./table-frame";
 
@@ -53,7 +53,7 @@ export function TimesheetsSection({ scope = {} }: { scope?: TimesheetsScope }) {
 
   return (
     <Section id="timesheets" title="Timesheets" hint="One line per filled shift, up to today. The file holds every matching line, not only this page.">
-      <ListBar label="Timesheets">
+      <ListBar label="Timesheets" filters={Number(hasWindow(range))}>
         <SearchField name="times.q" label="Search timesheets" placeholder="Search nurse, agency, role or shift id" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
         <DateWindowControl prefix="times" kind="timesheets" label="timesheets" window={dates.window} go={dates.go} />
         <BarSpacer />
@@ -84,9 +84,7 @@ export function TimesheetsSection({ scope = {} }: { scope?: TimesheetsScope }) {
                 <td className="m">
                   {row.startTime} – {row.endTime}
                   {shiftSpan(row.startTime, row.endTime).endsNextDay && (
-                    <span className="plus" title="Ends the next day">
-                      +1
-                    </span>
+                    <NextDay />
                   )}
                 </td>
                 <td className="num">{formatTimesheetHours(row.hours)}</td>
