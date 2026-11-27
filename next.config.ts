@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
   agentRules: false,
   // Tailwind v4 for Turbopack (dev and build): without this loader `@import "tailwindcss"` and `@theme` reach the browser unprocessed.
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
+  // PostHog's library sends to paths that end in a slash (`/ingest/i/v0/e/`). The default redirect would strip it, and a redirected
+  // POST is not delivered. The proxy itself is the route `src/app/ingest` (not a rewrite: see `src/lib/ingest.ts`).
+  skipTrailingSlashRedirect: true,
   headers: async () => [{ source: "/:path*", headers: securityHeaders }],
 };
 

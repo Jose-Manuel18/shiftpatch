@@ -45,9 +45,16 @@ sign-in does not work.
   (OWASP Top 10 and more) and `secrets` (gitleaks over the git history), all green. `pnpm security`
   runs the same locally. Actions are pinned to commits.
   Depends on: nothing.
-- [ ] **I4. PostHog (stretch).** Privacy-safe setup only: no session replay, no names, emails or
+- [x] **I4. PostHog (stretch).** Privacy-safe setup only: no session replay, no names, emails or
   document data in events.
   Depends on: F7.
+  Done 2026-11-27: `posthog-js` starts once in the app shell, only when `NEXT_PUBLIC_POSTHOG_KEY` is set (no key: nothing is
+  loaded or sent, locally, in tests, in e2e and on other previews). Events go through our own `/ingest` route, a small proxy with
+  fixed PostHog hosts and a short list of paths that forwards no cookie or token (a plain rewrite would have sent the session
+  cookie to PostHog). No recording, autocapture, heatmaps, identify or person profiles, no stored visitor id, Do Not Track
+  respected. Page views are sent by hand with the path only (`/shifts/:id`). Eleven typed events (`src/lib/client/analytics.ts`),
+  sent after the action succeeded, plus `claim_refused` with its status; a `before_send` allowlist drops anything else. The only
+  person-ish property is the viewer's role. Sign-out resets PostHog. `/spec-check`: both items NOT IN SPEC. README "Analytics" lists it all.
 - [ ] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
   Depends on: F7. Also I4, if PostHog is built.
 - [x] **I6. Production build in CI.** Done 2026-11-26: a `build` job runs `pnpm build` on every pull
@@ -143,6 +150,13 @@ sign-in does not work.
 - [x] **B11. Credential type.** License or TB test. Closed 2026-11-26, not built: it was only for
   the case where the founder picks "store less" (option E) in `ESCALATION.md`. No reply comes during
   the trial (rule 18), so the escalation stands as the answer and the follow-up stays in it.
+  Depends on: nothing.
+- [ ] **B16. Password hashing at OWASP's cost.** Asked by the owner 2026-11-27, built the same day (pull
+  request open; the owner merges). Two findings: the seed
+  hashed the password once, so all five users shared one salt and one hash; and scrypt ran at Node's
+  default cost (N=2^14, r=8, p=1), below OWASP's minimum. Now each user gets their own salt, and new
+  hashes use N=2^14, r=8, p=5 (OWASP's equal of N=2^17, r=8, p=1), with the cost written in the hash.
+  Old hashes still verify until the next seed. The seed password stays `Trial2026!`. README "Passwords".
   Depends on: nothing.
 
 ## Frontend

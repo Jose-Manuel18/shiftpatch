@@ -153,6 +153,9 @@ The spec defines none of these. `README.md` lists every route and its parameters
 46. Security headers on every answer. Deploys run migrations. Nothing seeds automatically.
 54. A nurse gets 403 for any credential that is not theirs, whether it exists or not (owner approved
     2026-11-26). The admin gets 404 for an unknown id.
+56. Analytics (task I4): PostHog, only when `NEXT_PUBLIC_POSTHOG_KEY` is set, with no recording, autocapture, identify or
+    stored visitor id, and no names, emails, ids, search text or file names in any event. The browser sends through our own
+    `/ingest` route (outside `/api`, no sign-in, no audit row, fixed PostHog hosts, no cookie or token forwarded). README, "Analytics".
 
 ## E. Branches, pull requests and tasks (owner's rules, 2026-11-26)
 

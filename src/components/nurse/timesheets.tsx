@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { track } from "@/lib/client/analytics";
 import { buildUrl } from "@/lib/client/api";
 import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
@@ -58,7 +59,7 @@ export function Timesheets() {
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
         <Pager state={state} total={list.total} label="timesheets" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
-        <a className="btn" href={exportHref}>
+        <a className="btn" href={exportHref} onClick={() => track.exportDownloaded("timesheets")}>
           <DownloadIcon />
           Export CSV
         </a>

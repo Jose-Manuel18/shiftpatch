@@ -6,6 +6,7 @@
 
 import { useCallback } from "react";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
+import { track } from "@/lib/client/analytics";
 import { exportHref } from "@/lib/client/export-url";
 import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
@@ -69,7 +70,11 @@ export function TimesheetsSection() {
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
         <Pager state={state} total={list.total} href={(page) => url.href({ page })} onRows={(rows) => url.go({ rows })} label="timesheets" />
-        <a className="btn" href={exportHref("/api/timesheets/export", { q: state.q, sort: state.sort, ...windowQuery(dates.window, localToday()) })}>
+        <a
+          className="btn"
+          href={exportHref("/api/timesheets/export", { q: state.q, sort: state.sort, ...windowQuery(dates.window, localToday()) })}
+          onClick={() => track.exportDownloaded("timesheets")}
+        >
           <DownloadIcon />
           Export CSV
         </a>

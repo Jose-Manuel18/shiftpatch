@@ -24,7 +24,9 @@ const failTimes = async (times: number, email = MARIA, ip: string | null = HOME)
   for (let i = 0; i < times; i++) expect((await fail(email, ip)).status).toBe(401);
 };
 
-describe("login attempt limit", () => {
+// Each test logs in 20 to 120 times, and every login runs a real scrypt check (about 100 ms at the B16 cost),
+// so the default 5 second timeout is too short on a CI runner.
+describe("login attempt limit", { timeout: 60_000 }, () => {
   it("keeps the owner-approved numbers", () => {
     expect([MAX_FAILURES_PER_EMAIL, MAX_FAILURES_PER_IP, WINDOW_MS]).toEqual([20, 100, 15 * 60_000]);
   });

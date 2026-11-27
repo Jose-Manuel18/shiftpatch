@@ -4,6 +4,7 @@
 // search and dates, sorts and pages; the CSV export carries the same search, sort and dates and holds every matching line.
 
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
+import { track } from "@/lib/client/analytics";
 import { exportHref } from "@/lib/client/export-url";
 import { fetchList } from "@/lib/client/fetch-list";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
@@ -59,7 +60,7 @@ export function TimesheetsSection({ scope = {} }: { scope?: TimesheetsScope }) {
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
         <Pager state={state} total={list.total} label="timesheets" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
-        <a className="btn" href={exportHref("/api/timesheets/export", { q: state.q, sort: state.sort, ...range, ...scope })}>
+        <a className="btn" href={exportHref("/api/timesheets/export", { q: state.q, sort: state.sort, ...range, ...scope })} onClick={() => track.exportDownloaded("timesheets")}>
           <DownloadIcon />
           Export CSV
         </a>
