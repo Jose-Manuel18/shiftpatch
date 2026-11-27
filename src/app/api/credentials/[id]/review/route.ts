@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { credentials } from "@/db/schema";
+import { reportAfterResponse } from "@/lib/analytics/server";
 import { audit } from "@/lib/audit";
 import { deny, requireUser } from "@/lib/auth";
 import { notifyCredentialReviewed } from "@/lib/email/notify";
@@ -35,6 +36,7 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
   });
   if (!reviewed) return deny(user, request, "Credential was already reviewed", 409);
   sendAfterResponse(toSend); // after the answer is out, and only now that the review has committed
+  reportAfterResponse(request, user, { name: "credential_reviewed", result: decision });
 
   const [credential] = await selectCredentials().where(eq(credentials.id, id));
   return json(credential);

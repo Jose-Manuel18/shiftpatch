@@ -26,6 +26,9 @@ importers:
       posthog-js:
         specifier: ^1.455.4
         version: 1.455.4(@types/react@19.3.3)(react@19.3.0)
+      posthog-node:
+        specifier: ^6.2.0
+        version: 6.2.0
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -2566,6 +2569,21 @@ packages:
       '@types/react':
         optional: true
       react:
+        optional: true
+
+  posthog-node@6.2.0:
+    resolution: {integrity: sha512-JCmtC5Uejbn47gNQqbyNx2YDueLMnsAQ/CIvUaHqghkmOSXGdy4OaQSSUv1Yx7hRZvKDmTKjGwAM+rdMLQ4qjw==}
+    engines: {node: ^20.20.0 || >=22.22.0}
+    peerDependencies:
+      '@opentelemetry/api': ^1.2.0
+      '@react-email/render': ^2.1.0
+      rxjs: ^7.0.0
+    peerDependenciesMeta:
+      '@opentelemetry/api':
+        optional: true
+      '@react-email/render':
+        optional: true
+      rxjs:
         optional: true
 
   preact@10.29.8:
@@ -5298,6 +5316,10 @@ snapshots:
       react: 19.3.0
     transitivePeerDependencies:
       - preact-render-to-string
+
+  posthog-node@6.2.0:
+    dependencies:
+      '@posthog/core': 1.69.2
 
   preact@10.29.8: {}
 

@@ -6,7 +6,6 @@
 
 import { useState } from "react";
 import { api } from "@/lib/client/api";
-import { track } from "@/lib/client/analytics";
 import { canReview, REVIEW_MESSAGES, type ReviewDecision } from "@/lib/client/admin";
 import { formatStamp } from "@/lib/client/shift-time";
 import type { Credential } from "@/lib/client/types";
@@ -160,11 +159,7 @@ function ReviewButtons({ id, nurse, onDone }: { id: string; nurse: string; onDon
 
   async function review(decision: ReviewDecision) {
     setDeciding(decision);
-    const result = await run(async () => {
-      const done = await api.post(`/api/credentials/${id}/review`, { decision });
-      track.credentialReviewed(decision);
-      return done;
-    }, REVIEW_MESSAGES[decision]);
+    const result = await run(() => api.post(`/api/credentials/${id}/review`, { decision }), REVIEW_MESSAGES[decision]);
     onDone(id, result !== undefined);
   }
 

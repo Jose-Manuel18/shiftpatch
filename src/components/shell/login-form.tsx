@@ -6,7 +6,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, type FormEvent } from "react";
-import { track } from "@/lib/client/analytics";
 import { api, ApiError } from "@/lib/client/api";
 import { homeFor, parseUser } from "@/lib/client/session";
 import { Banner, useAction } from "@/components/ui/banner";
@@ -44,7 +43,6 @@ export function LoginForm() {
       }
       return;
     }
-    track.signedIn(user.role);
     session.signedIn(user);
     // No banner: the page is the confirmation, and a leftover line must never be read as the result of a claim.
     router.push(homeFor(user.role));
@@ -88,6 +86,9 @@ export function LoginForm() {
       </form>
 
       <p className="foot">Nurses, agencies and the admin all sign in here. Times are 24-hour, local to the facility.</p>
+      <p className="foot-link">
+        <Link href="/privacy">Privacy</Link>
+      </p>
       {/* After the form in the tab order, so Email is still the first field a keyboard reaches. */}
       <ThemeControl labelled />
       </main>

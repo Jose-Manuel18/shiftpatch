@@ -6,7 +6,6 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
-import { track } from "@/lib/client/analytics";
 import {
   fieldError,
   POST_SHIFT_FIELDS,
@@ -67,7 +66,6 @@ export function PostShiftForm({ initial, onClose, onPosted }: Props) {
     }
     const shift = await run(async () => {
       const { data } = await api.post<Shift>("/api/shifts", toPostPayload(values));
-      track.shiftPosted();
       return data;
     }, "Shift posted");
     if (shift) onPosted(shift, values);

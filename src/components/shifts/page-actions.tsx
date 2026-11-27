@@ -4,7 +4,6 @@
 // that changed holds the marker (`usePageSync`). The nurse's page, the agency's and the shift's own page all use these.
 
 import { api } from "@/lib/client/api";
-import { refusalStatus, track } from "@/lib/client/analytics";
 import { NURSE_CANCEL_REASON } from "@/lib/client/nurse";
 import type { CancelReason, Shift } from "@/lib/client/types";
 import { useAction } from "@/components/ui/banner";
@@ -22,17 +21,7 @@ export function ClaimButton({ shift }: { shift: Shift }) {
   const { mark, refreshAll } = usePageSync();
 
   async function claim() {
-    const claimed = await run(async () => {
-      try {
-        const result = await api.post<Shift>(`/api/shifts/${shift.id}/claim`);
-        track.shiftClaimed();
-        return result;
-      } catch (error) {
-        const status = refusalStatus(error);
-        if (status !== undefined) track.claimRefused(status);
-        throw error;
-      }
-    }, "Shift claimed");
+    const claimed = await run(() => api.post<Shift>(`/api/shifts/${shift.id}/claim`), "Shift claimed");
     if (claimed) mark(shift.id);
     // A refusal refreshes too, so the row shows the truth (the shift may be gone).
     refreshAll();
