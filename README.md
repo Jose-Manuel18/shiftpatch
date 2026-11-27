@@ -61,7 +61,10 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | Path | What |
 |---|---|
 | `src/app/api/` | One folder per route |
-| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), the date window (`date-window`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`) |
+| `src/lib/` | Shared helpers: errors, paging, paging and sort (`http`), the date window (`date-window`), search (`search`), tokens and roles (`auth`), audit rows (`audit`), CSV files (`csv`). One file per list holds its filters, search, sort and scope (`shifts`, `credentials`, `audit-log`, `timesheets`, `cancellations`); `directory` holds who may see whom |
+| `src/app/(app)/` | The signed-in pages (`/nurse`, `/agency`, `/admin`). `/` (sign-in) is outside it on purpose |
+| `src/components/` | `ui/` (button, field, tag, banner), `shell/` (session, top bar, theme choice, sign-in form), `list/` (the pinned bar, search, paging, list states, URL and refresh hooks every list shares) |
+| `src/lib/client/` | Browser-side logic with no React in it: the API client, session and role routing, list state in the URL, list loading rules. `src/lib/theme.ts` is the theme choice |
 | `src/db/schema.ts` | Tables. `drizzle/` holds the SQL migrations |
 | `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
 | `drizzle/0002_search_indexes.sql` | `pg_trgm` and the trigram indexes behind search (`q`) |
@@ -69,6 +72,7 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | `drizzle/0004_list_indexes.sql` | The indexes that let every list read one page instead of the whole table (see Volume) |
 | `drizzle/0005_cancellation_agency.sql` | `cancellations.agency_id` (filled from the shift for rows that already exist) and the indexes behind search and an agency's cancellations |
 | `drizzle/0006_scoped_search_indexes.sql` | The `btree_gin` extension and the composite indexes that make a search inside an agency or a nurse read only that scope (see Volume) |
+| `drizzle/0007_directory_indexes.sql` | The two indexes behind the directory's "does this nurse hold, or did they cancel, a shift of this agency?" (`shifts (claimed_by, agency_id)`, replacing the plain `claimed_by` index, and `cancellations (previous_nurse_id, agency_id)`) |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
 | `tests/volume.test.ts` | The volume test (see Volume) |
 
@@ -102,6 +106,13 @@ VOLUME_SCALE=10 pnpm vitest run tests/volume.test.ts --reporter=verbose
 At that size a page without `q` is a median of 8 ms (slowest 224 ms), a page with `q` a median of 13 ms (slowest
 1.6 s: a deep page of `q=shift`, which matches 416,667 audit rows), the full spec lists 774 to 780 ms, and the
 largest export (48,573 timesheet rows) 4.2 s. The default reporter hides the table of times; `--reporter=verbose` prints it.
+
+The directory (`GET /api/directory`, B14) is in the volume test with 10,000 more nurses on top of the volume (12,000 at the
+default size, 30,000 at ten times), counting `users` as a big table for its requests only. A name search finds the people
+by the trigram index on `users.name`, then checks each one's visibility with one index-only probe on `shifts (claimed_by,
+agency_id)` or `cancellations (previous_nurse_id, agency_id)` (migration 0007). So a search costs about as many probes as
+people match the name, however many shifts the agency or the nurse has, and a request by `ids` costs at most 100. At ten times
+the slowest request was 43 ms (`q=Volume` as agency-a, 20,048 name matches); `GET /api/shifts/:id` reads one row.
 
 A search inside a small scope (one agency's shifts, one nurse's credentials or timesheets, an agency's
 cancellations) for text that many rows outside the scope match, such as `q=lpn` inside agency-a, used to read every match in
@@ -164,6 +175,8 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift up to today, with `hours`. Optional `from` and `to` |
 | `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export"). Same `from` and `to` |
 | `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason` |
+| `GET /api/shifts/:id` | any role | One shift in the spec's shape (the same object the lists return), so a shift page can load on its own. 404 `Shift not found`. Never cached |
+| `GET /api/directory` | any role, scoped | `{ people: [{ id, name, role }] }` (`role` is `nurse`, `agency` or `admin`), sorted by name then id, total in `X-Total-Count`. Give **either** `ids` (a comma list of up to 100, which turns the ids the shapes carry into names) **or** `q` (part of a name, any case, at most 100 characters); neither, or both, is a 400. Optional: `role`, `limit` (1 to 100; default 50 with `q`, 100 with `ids`), `offset`. Never cached. Who sees whom: the admin sees everyone; an agency sees every agency and the nurses who hold one of its shifts or held one and cancelled; a nurse sees every agency and themself. A person the caller may not see is left out, like an unknown id: no 403, no hint they exist |
 | `GET /api/shifts/counts` | any role | `{ counts: { open, filled, cancelled }, total }` across every agency. Optional `from` and `to` |
 | `GET /api/agencies/:agencyId/shifts/counts` | that agency, admin | `{ agencyId, counts: { open, filled, cancelled }, total }`. Optional `from` and `to` |
 

@@ -1,0 +1,41 @@
+import type { ButtonHTMLAttributes } from "react";
+
+type Variant = "primary" | "secondary" | "danger" | "quiet";
+
+const VARIANT_CLASS: Record<Variant, string> = {
+  primary: "btn btn-primary",
+  secondary: "btn",
+  danger: "btn btn-danger",
+  quiet: "btn btn-quiet",
+};
+
+type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "disabled"> & {
+  variant?: Variant;
+  /** The action is running. The button keeps its label and width, and a click does nothing. */
+  busy?: boolean;
+  /** An icon-only button (the paging arrows). It needs an `aria-label`. */
+  icon?: boolean;
+};
+
+/**
+ * A button is never `disabled` (AGENTS.md rule 32 for claim, and the same everywhere: nothing guesses the server's
+ * answer). While busy it says so with `aria-busy` and ignores clicks, so a second one cannot start a second request.
+ */
+export function Button({ variant = "secondary", busy = false, icon = false, className, onClick, type = "button", ...rest }: Props) {
+  return (
+    <button
+      {...rest}
+      type={type}
+      aria-busy={busy || undefined}
+      className={[VARIANT_CLASS[variant], icon ? "btn-icon" : "", className ?? ""].filter(Boolean).join(" ")}
+      onClick={(event) => {
+        if (busy) {
+          // A busy submit button must not submit the form a second time either.
+          event.preventDefault();
+          return;
+        }
+        onClick?.(event);
+      }}
+    />
+  );
+}

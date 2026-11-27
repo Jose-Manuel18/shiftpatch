@@ -6,6 +6,8 @@ import { GET as auditExport } from "@/app/api/audit-log/export/route";
 import { GET as auditLogList } from "@/app/api/audit-log/route";
 import { GET as cancellationList } from "@/app/api/cancellations/route";
 import { GET as credentialList } from "@/app/api/credentials/route";
+import { GET as directoryList } from "@/app/api/directory/route";
+import { GET as shiftById } from "@/app/api/shifts/[id]/route";
 import { GET as shiftCounts } from "@/app/api/shifts/counts/route";
 import { GET as shiftList } from "@/app/api/shifts/route";
 import { GET as timesheetExport } from "@/app/api/timesheets/export/route";
@@ -91,6 +93,8 @@ let slowness = 1;
 /** Rows a page may look at: a page read from an index looks at about `offset + limit`; this leaves room for filters. */
 const readBudget = (offset: number, limit: number) => 10 * (offset + limit) + 1_000;
 const BIG_TABLES = new Set(["shifts", "audit_log", "credentials", "cancellations"]);
+// The directory (B14) reads `users`, which the other routes only join by primary key, so only its probes count it as a big table.
+const BIG_TABLES_WITH_USERS = new Set([...BIG_TABLES, "users"]);
 
 // The nurse pool is the 2 seed nurses plus `NURSES - 2` more, so the seed users own real rows.
 const nurseId = (n: string) => `case when ${n} = 1 then 'nurse-1' when ${n} = 2 then 'nurse-2' else 'vol-nurse-' || ${n} end`;
@@ -206,12 +210,12 @@ const isTrigramBitmap = (node: PlanNode) =>
   node["Node Type"] === "Bitmap Heap Scan" && walk(node).some((n) => n["Index Name"]?.endsWith("_trgm_idx"));
 
 /** Rows looked at per big table. A trigram bitmap scan is not counted (e). */
-function rowsLooked(plan: PlanNode): Map<string, number> {
+function rowsLooked(plan: PlanNode, tables = BIG_TABLES): Map<string, number> {
   const totals = new Map<string, number>();
   const skip = new Set(walk(plan).filter(isTrigramBitmap).flatMap(walk));
   for (const node of walk(plan)) {
     const table = node["Relation Name"];
-    if (!table || !BIG_TABLES.has(table) || skip.has(node)) continue;
+    if (!table || !tables.has(table) || skip.has(node)) continue;
     totals.set(table, (totals.get(table) ?? 0) + looked(node));
   }
   return totals;
@@ -241,6 +245,10 @@ type Probe = {
   total?: number;
   /** The rows in the caller's scope (an agency's shifts, a nurse's credentials), for a scoped `q` (B13). Counted with a plain `count(*)`. */
   scopeRows?: number;
+  /** Counts `users` as a big table too (the directory). */
+  countUsers?: boolean;
+  /** The rows `q` finds alone, when the route's own total leaves some out (the directory hides the people a caller may not see). */
+  matches?: number;
 };
 
 /** Above this many rows in its scope, a `q` search must use the composite GIN index and may not read the scope in full. */
@@ -307,7 +315,7 @@ async function check(requests: Probe[]): Promise<string[]> {
     let matches = 0;
     if (searched) {
       const onlyQ = await request.runAt?.(`${url.pathname}?${new URLSearchParams({ q: url.searchParams.get("q")!, limit: "1" })}`);
-      matches = Number((onlyQ ?? response).headers.get("X-Total-Count") ?? 0);
+      matches = request.matches ?? Number((onlyQ ?? response).headers.get("X-Total-Count") ?? 0);
     }
 
     // (g) A window request may read the rows its window matches (the count touches them anyway).
@@ -322,8 +330,9 @@ async function check(requests: Probe[]): Promise<string[]> {
       const scopeBound = searched && request.scopeRows !== undefined ? Math.min(request.scopeRows, SMALL_SCOPE) : 0;
       const budget = Math.max(queryBudget(text, params, matches + windowMatches), scopeBound);
       const plan = await explain(text, params);
-      const over = [...rowsLooked(plan)].filter(([, rows]) => rows > budget);
-      read = Math.max(read, ...[...rowsLooked(plan).values()]);
+      const looked = rowsLooked(plan, request.countUsers ? BIG_TABLES_WITH_USERS : BIG_TABLES);
+      const over = [...looked].filter(([, rows]) => rows > budget);
+      read = Math.max(read, ...looked.values());
       if (over.length > 0 && !allow.full && !allow.topN) {
         failures.push(`${request.name}: looked at ${over.map(([table, rows]) => `${rows} rows of ${table}`).join(", ")}, budget ${budget}\n${describePlan(plan)}`);
       }
@@ -687,6 +696,59 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       ...sortRequests("timesheets week window", "limit=50&from=2026-11-10&to=2026-11-16", TIMESHEET_SORT_FIELDS, topN, admin),
       ...["nurse-1", "agency-a"].map((as) => make(as as SeedUser)("limit=50&from=2026-11-10&to=2026-11-16", "timesheets window")),
     );
+    expect(await check(requests)).toEqual([]);
+  });
+
+  it("one-record routes (B14): GET /api/shifts/:id and GET /api/directory", async () => {
+    const requests: Probe[] = [];
+    for (const [as, id] of [["nurse-1", "shift-777"], ["agency-a", "shift-3"], ["admin-1", `shift-${SHIFTS}`]] as const) {
+      requests.push({ name: `shift by id (${id}) as ${as}`, ...get(shiftById, `/api/shifts/${id}`, as, { id }) });
+    }
+
+    // The roster outgrows the nurses above: 10,000 more people who hold no shifts, so the name search runs on a table big enough
+    // for the planner to prefer its trigram index to reading it. Nothing else reads them, so the other tests do not change.
+    const ROSTER = 10_000;
+    await db.execute(sql`insert into users (id, email, name, role, password_hash)
+      select 'roster-' || i, 'roster' || i || '@volume.example', 'Roster Person ' || i || ' Clinical', 'nurse', 'x'
+      from generate_series(1, ${ROSTER}) i`);
+    await db.execute(sql`vacuum analyze users`);
+
+    // The visible set of an agency is the nurses who hold or held its shifts, so test the biggest ones (a and b own about 8% of
+    // the shifts each) and a small one. Every caller also asks by id for 100 people it can and cannot see.
+    const hundred = Array.from({ length: 100 }, (_, i) => (i % 20 === 0 ? "admin-1" : i % 10 === 0 ? `vol-agency-${i / 10}` : `vol-nurse-${i * 7 + 3}`)).join(",");
+    const visibleToA = await countRows("users u", "u.role = 'nurse' and (exists (select 1 from shifts s where s.claimed_by = u.id and s.agency_id = 'agency-a') or exists (select 1 from cancellations c where c.previous_nurse_id = u.id and c.agency_id = 'agency-a'))");
+    expect(await countRows("users", "role = 'nurse'")).toBe(NURSES + ROSTER);
+    expect(visibleToA).toBeGreaterThan(300); // a large visible set, not the whole roster
+
+    // `matches` is what the name search finds before the caller's visibility cuts it down: the probes run for each of those.
+    const named = (like: string) => countRows("users", `name ilike '%${like}%'`);
+    const make = (as: SeedUser) => async (query: string, name: string, like?: string, total?: number): Promise<Probe> => ({
+      name: `${name} as ${as}`,
+      ...get(directoryList, `/api/directory?${query}`, as),
+      total,
+      countUsers: true,
+      matches: like === undefined ? undefined : await named(like),
+    });
+    for (const as of ["admin-1", "agency-a", "agency-b", "nurse-1"] as const) {
+      const at = make(as);
+      requests.push(
+        await at(`ids=${hundred}`, "directory 100 ids"),
+        await at("ids=nurse-1", "directory 1 id"),
+        await at("q=Nurse 77", "directory q=Nurse 77", "Nurse 77"),
+        await at("q=Volume", "directory q=Volume (every volume person)", "Volume"),
+        await at(`q=Volume&limit=50&offset=${deep(NURSES)}`, "directory q=Volume deep", "Volume"),
+        await at("q=Volume&role=nurse", "directory q+role=nurse", "Volume"),
+        await at("q=Staffing", "directory q=Staffing (agencies)", "Staffing"),
+        await at("q=maria", "directory q=maria (seed nurse)", "maria"),
+        await at("q=zzzz", "directory q=zzzz (no match)", "zzzz"),
+        // 10,000 matches, and none of them visible to a caller who can only see agencies and the nurses of its own shifts.
+        await at("q=Roster", "directory q=Roster (10,000 matches)", "Roster"),
+        await at("q=Roster Person 7777", "directory q=Roster Person 7777", "Roster Person 7777"),
+      );
+    }
+    // The biggest answer, to name the volume: the admin sees the whole roster.
+    requests.push(await make("admin-1")("q=Roster&limit=50", "directory admin q=Roster (whole roster)", "Roster", ROSTER));
+    requests.push(await make("admin-1")(`q=Roster&limit=50&offset=${ROSTER - 50}`, "directory admin q=Roster last page", "Roster", ROSTER));
     expect(await check(requests)).toEqual([]);
   });
 

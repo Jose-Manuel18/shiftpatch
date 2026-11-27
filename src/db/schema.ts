@@ -60,7 +60,9 @@ export const shifts = pgTable(
   (t) => [
     check("shifts_filled_has_nurse", sql`(${t.status} = 'filled') = (${t.claimedBy} is not null)`),
     index("shifts_status_date_idx").on(t.status, t.date),
-    index("shifts_claimed_by_idx").on(t.claimedBy),
+    // B14: `(claimed_by)` and `(claimed_by, agency_id)` in one index. "Does this nurse hold a shift of this agency?" (the directory's
+    // visibility check) is one index-only probe, and `claimedBy=` on the lists still reads it by its first column.
+    index("shifts_claimed_by_agency_idx").on(t.claimedBy, t.agencyId),
     // B5: the lists page in creation order, `length(id), id` ("shift-2" before "shift-10"), so Postgres can
     // read one page from the index instead of sorting every shift. Plain, then per agency and per status.
     index("shifts_order_idx").on(sql`length(${t.id})`, t.id),
@@ -126,6 +128,8 @@ export const cancellations = pgTable(
   },
   (t) => [
     index("cancellations_shift_idx").on(t.shiftId, t.createdAt),
+    // B14: "did this nurse cancel a shift of this agency?" (the directory's visibility check) in one index-only probe.
+    index("cancellations_nurse_agency_idx").on(t.previousNurseId, t.agencyId),
     index("cancellations_nurse_idx").on(t.previousNurseId, t.createdAt, t.id),
     // B5: newest first is `created_at, id` read backwards.
     index("cancellations_created_idx").on(t.createdAt, t.id),

@@ -1,0 +1,14 @@
+import type { ReactNode } from "react";
+
+/** One section of a role page: a heading, one sentence that says what the heading does not, then its bar and list. */
+export function Section({ id, title, hint, children }: { id: string; title: string; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="section" id={id} aria-labelledby={`${id}-h`}>
+      <div className="section-head">
+        <h2 id={`${id}-h`}>{title}</h2>
+        {hint && <p>{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
