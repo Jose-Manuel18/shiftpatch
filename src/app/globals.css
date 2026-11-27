@@ -641,8 +641,20 @@
   .shifts > li:hover {
     background: var(--surface);
   }
-  .shifts > li.is-new {
+  .shifts > li.is-new,
+  .tt tbody tr.is-new {
     background: color-mix(in oklch, var(--marker) 35%, var(--paper));
+    animation: row-settle 1.2s var(--ease-out) forwards;
+  }
+  /* A row that just changed holds the marker for a moment, then settles to plain. With reduced motion the screen drops the class after 1.2 s. */
+  @keyframes row-settle {
+    0%,
+    25% {
+      background: color-mix(in oklch, var(--marker) 35%, var(--paper));
+    }
+    100% {
+      background: transparent;
+    }
   }
   .shifts .when,
   .shifts .what {
@@ -1078,6 +1090,56 @@
   }
   .login {
     padding-top: 2rem;
+  }
+}
+
+/* ---------- Nurse page ---------- */
+@layer components {
+  #open-shifts {
+    --cols: 9.75rem 13.25rem 4rem minmax(8rem, 1fr) 5rem 5rem;
+  }
+  #my-shifts {
+    --cols: 9.75rem 13.25rem 4rem minmax(8rem, 1fr) 5rem 14.5rem;
+  }
+  .toolbar .range {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    font-size: var(--text-label);
+    font-weight: 600;
+  }
+  .toolbar .range .input {
+    width: 9.5rem;
+    font-size: var(--text-data);
+  }
+  .toolbar .range .field-error {
+    flex-basis: 100%;
+  }
+  .upload {
+    display: grid;
+    grid-template-columns: minmax(0, 20rem) 11rem max-content;
+    justify-content: start;
+    gap: 0.75rem;
+    align-items: end;
+  }
+  .panel .field-hint {
+    margin-top: 0.5rem;
+  }
+}
+@media (max-width: 719px) {
+  .upload {
+    grid-template-columns: 1fr;
+  }
+  .toolbar .range {
+    flex: 1 1 100%;
+  }
+  .toolbar .range .input {
+    flex: 1 1 8rem;
+    width: auto;
+  }
+  .tt .hide-phone {
+    display: none;
   }
 }
 
