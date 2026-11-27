@@ -139,37 +139,54 @@ The design lead is a Fable agent using the `impeccable` skill: it decides the lo
 follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search, filters and paging,
 "showing X of N", filters in the URL). Routes and parameters are in `README.md`.
 
-- [ ] **F0. Design direction.** The Fable design lead writes `docs/PRODUCT.md` and `docs/DESIGN.md`
-  (colors, type, spacing, components, states, copy), the shape of each screen (login, nurse, agency,
-  admin: sections, where each test ID sits, empty, loading and error states), and one static mockup
-  per screen. No app code.
+- [x] **F0. Design direction.** Done 2026-11-26: `docs/PRODUCT.md`, `docs/DESIGN.md` ("The Duty
+  Roster": ink on paper, one marker yellow for open shifts, Atkinson Hyperlegible, no cards, light and
+  dark) with the shape of every screen and where each test ID sits, and six static mockups in
+  `docs/design/mockups/`. It calls for record pages, so B14 is needed. No app code.
   Depends on: nothing.
 - [ ] **F1. App shell and sign-in.** The login form at `/` (`login-email-input`,
   `login-password-input`, `login-submit-button`), cookie sign-in (`X-Auth-Mode: cookie`), staying
   signed in after a reload (`GET /api/me`), logout, sending each role to its page, the
   `notification-banner` (stays until the next action, shows the server's exact message), one shared API
-  client, and the design tokens and base components from F0.
+  client, and the design tokens and base components from F0. `/` shows the form even when signed in.
+  Also the list pieces F2 to F4 share (`docs/DESIGN.md` section 7, "What every screen shares"): the
+  pinned bar with filter, search, count and paging, state in the URL, the 15-second refresh, and the
+  loading, empty and failed states.
   Depends on: F0, B1, B7.
 - [ ] **F2. Nurse page.** Open shifts (`shift-list-item`, `shift-claim-button`: one click, never
   disabled), my shifts with cancel (`shift-cancel-button`), credential upload with expiry date
   (`credential-upload-input`, `credential-expiry-date-input`) and its review status, my timesheets
-  (`timesheet-table`).
+  (`timesheet-table`). Shape: `docs/DESIGN.md` section 7, "Nurse".
   Depends on: F1.
 - [ ] **F3. Agency page.** Post a shift (`agency-post-shift-button` opens the form,
-  `agency-post-shift-submit-button`), its own shifts with counts per status, cancel
-  (`shift-cancel-button`), its cancellations, its timesheets with CSV export.
+  `agency-post-shift-submit-button`), its own shifts (`shift-list-item`) with counts per status, cancel
+  (`shift-cancel-button`), its cancellations, its timesheets (`timesheet-table`) with CSV export.
+  Shape: `docs/DESIGN.md` section 7, "Agency".
   Depends on: F1.
 - [ ] **F4. Admin page.** The shift table (`admin-dashboard-shift-table`, `admin-shift-status-badge`
   with the "cancelled" marker from `PENDING.md` item 3), counts per status, credential review (approve,
-  reject, open the file), the audit log (`audit-log-table`) with filters and CSV export, all timesheets
-  with export, cancel.
+  reject, open the file), every cancellation, the audit log (`audit-log-table`) with filters and CSV
+  export, all timesheets (`timesheet-table`) with export, cancel (`shift-cancel-button`).
+  Shape: `docs/DESIGN.md` section 7, "Admin".
   Depends on: F1.
-- [ ] **F5. Tools for all-day screens.** A quick jump (Cmd+K) to any shift, nurse, agency or record;
-  a page with its own URL for each record; bulk actions where the backend supports them.
-  Depends on: F2, F3, F4. Also B14, if F0 calls for record pages.
-- [ ] **B14. One-record routes.** For example `GET /api/shifts/:id` (the spec's shift shape), so a
-  record page can load on its own. Outside the spec: needs the owner's OK and a `/spec-check`.
-  Depends on: F0, and only if F0 calls for record pages.
+- [ ] **F5. Tools for all-day screens.** A quick jump (Cmd+K) to any shift, nurse or agency and to a
+  section of the page; record pages `/shifts/[id]` (any role), `/nurses/[id]` and `/agencies/[id]`
+  (admin); nurse names in place of ids; selecting filled shifts to cancel several with one reason. No
+  bulk approve of credentials: each one means somebody read the document.
+  Shape: `docs/DESIGN.md` section 7, "Record pages".
+  Depends on: F2, F3, F4, B14.
+- [ ] **B14. One-record routes.** F0 calls for record pages, so this is needed. Two routes
+  (`docs/DESIGN.md` section 8): `GET /api/shifts/:id` (the spec's shift shape, 404 `Shift not found`),
+  so a shift page can load on its own; and `GET /api/directory` (`ids` or `q`, answering
+  `{ people: [{ id, name, role }] }`), so screens show names where the spec's shapes give ids, and the
+  quick jump can find people. Outside the spec: needs the owner's OK and a `/spec-check`.
+  Depends on: F0.
+- [ ] **B15. Date window on lists (optional).** `from` and `to` on the two shift lists, timesheets and
+  the timesheet export, so a list can show "today", "this week" or a pay period. Asked for by F0: with
+  no date filter no screen can open on "today". Default views stay on every date either way, because
+  the seed shifts are in the past and the checks must see them. Outside the spec: needs the owner's OK
+  and a `/spec-check`.
+  Depends on: the owner's OK.
 - [ ] **F6. End-to-end tests.** A browser test (Playwright) that drives the 15 test IDs through the
   spec's flows: each role logs in, a claim succeeds, the expired credential shows its error in the
   banner, an agency posts a shift, a cancel reopens a shift. It runs on a local app with its own

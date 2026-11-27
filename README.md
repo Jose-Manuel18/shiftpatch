@@ -6,6 +6,8 @@ watches everything live. Built as a trial project.
 - Project rules: [AGENTS.md](AGENTS.md)
 - The spec we were given: [docs/ShiftPatch-Technical-Spec.md](docs/ShiftPatch-Technical-Spec.md)
 - Open questions: [PENDING.md](PENDING.md)
+- Frontend design: [docs/PRODUCT.md](docs/PRODUCT.md) (who it is for), [docs/DESIGN.md](docs/DESIGN.md) (how it looks, and the
+  shape of each screen), static mockups in [docs/design/mockups/](docs/design/mockups/)
 
 ## Stack
 
