@@ -84,6 +84,7 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | `src/app/(app)/` | The signed-in pages (`/nurse`, `/agency`, `/admin`). `/` (sign-in) is outside it on purpose |
 | `src/components/` | `ui/` (button, field, tag, banner), `shell/` (session, top bar, theme choice, sign-in form, names from the directory, the quick jump), `list/` (the pinned bar, search, paging, list states, the date window, URL and refresh hooks every list shares, and the one page sync: refresh, changed-row marker, "Updated"), `shifts/` (the shift line's cells, the cancel pair, claim, selecting shifts and the bulk cancel bar), `nurse/`, `agency/` and `admin/` (the sections of each role page; the admin's shift, credential and timesheet sections also serve the record pages), `records/` (`/shifts/[id]`, `/nurses/[id]`, `/agencies/[id]`) |
 | `src/lib/client/` | Browser-side logic with no React in it: the API client, session and role routing, list state in the URL, list loading rules. `src/lib/theme.ts` is the theme choice |
+| `src/proxy.ts`, `src/lib/csp.ts` | The Content-Security-Policy on every answer: the proxy sets it, `csp.ts` builds it (see Security headers) |
 | `src/db/schema.ts` | Tables. `drizzle/` holds the SQL migrations |
 | `drizzle/0001_no_overlap.sql` | The database rule that stops a nurse holding overlapping shifts |
 | `drizzle/0002_search_indexes.sql` | `pg_trgm` and the trigram indexes behind search (`q`) |
@@ -430,6 +431,73 @@ count. Bad input is a normal JSON error. The answer is `text/csv; charset=utf-8`
   rows already sent, with `complete: false`. Refusals are logged like any other.
 - The routes need the `Authorization` header, so a browser downloads the file with `fetch` and saves
   the blob. With the cookie (see "Cookie sign-in"), a plain download link also works for these `GET` routes.
+
+## Security headers
+
+Every answer carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`
+(`next.config.ts`), and, except for the build's static files in `/_next/static`, `/_next/image` and `/favicon.ico`, an enforced
+`Content-Security-Policy` (task I5). It is built in `src/lib/csp.ts` and set by `src/proxy.ts`, with two policies.
+
+**Pages** (every address that is not under `/api` or `/ingest`, the 404 page included), in production. The proxy makes a new nonce
+(16 random bytes) for every request and puts the policy on the request too, so Next reads the nonce from it and puts it on its own
+inline scripts and script tags. Pages already render on demand because of the theme cookie, which is what a nonce needs.
+
+```
+default-src 'self';
+script-src 'self' 'nonce-<new for every request>' 'strict-dynamic';
+style-src 'self' 'nonce-<same>' 'sha256-Z5XTK23DFuEMs0PwnyZDO9SWxemQ5HxcpVaBNuUJyWY=';
+style-src-attr 'unsafe-inline';
+img-src 'self' data: blob:;
+font-src 'self';
+connect-src 'self';
+object-src 'none';
+base-uri 'none';
+form-action 'self';
+frame-ancestors 'none';
+upgrade-insecure-requests
+```
+
+**API answers** (`/api/*` and `/ingest/*`: JSON, errors, CSV files, credential files, the PostHog proxy): `default-src 'none'; frame-ancestors 'none'`.
+None of them is shown as a page. The credential file is sent as a download (`Content-Disposition: attachment`; the screen links to it with
+`target="_blank"`), so it needs no `frame-src`, `object-src` or `img-src`.
+
+Why each choice, and every exception:
+
+- **No `'unsafe-inline'` and no `'unsafe-eval'` for scripts.** A script put into the page by an attacker has no nonce and does not run;
+  an inline `onclick` or `onerror` does not run either. `'strict-dynamic'` lets a script that has the nonce add more scripts (the way
+  Next loads its chunks); hosts in the list are ignored by browsers that understand it. Production never has `'unsafe-eval'`.
+- **`style-src-attr 'unsafe-inline'`** is the one loosening. A few components set `style="..."` (the loading skeletons' widths and one
+  spacer) and the server writes those attributes into the HTML. An attribute cannot run script or load anything. Style elements and
+  style sheets stay strict (`style-src`: our own files and the nonce), so a `<style>` injected into the page is refused.
+- **The `sha256-...` in `style-src`** is for one thing: Next's own 404 page (an address that is not a page) has an inline `<style>` that
+  React renders with no nonce. Allowing that exact text by hash keeps the page looking right. It is the hash of the text in Next 16.4.6;
+  if an upgrade changes it, `e2e/csp.e2e.ts` fails on the 404 page and the console line has the new hash (or the app gets its own
+  `not-found.tsx` and the hash goes).
+- **`img-src 'self' data: blob:`** and **`font-src 'self'`**: the app's own images and fonts (`next/font` serves its fonts from our own
+  address), and the `data:` and `blob:` forms the browser makes itself.
+- **`connect-src 'self'`**: the browser talks only to this app. PostHog goes through our own `/ingest` route (see Analytics), so PostHog's
+  hosts are not in the policy. With `disable_external_dependency_loading` on, PostHog loads nothing from `/ingest/static`; if it did, the
+  address is ours and `'strict-dynamic'` covers a script our own script adds.
+- **`object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`**: no plug-ins, no `<base>` to redirect relative
+  links, forms post only to us, nobody can frame the app (`X-Frame-Options: DENY` stays for browsers that only know that one).
+- **`upgrade-insecure-requests`**: on the live sites every request is HTTPS. Browsers leave `localhost` alone, so `pnpm dev`, `pnpm e2e`
+  and `*.localhost` still work over `http`.
+
+**Development.** `next dev` is the one place that differs, and `tests/csp.test.ts` pins the difference: the page policy gets
+`'unsafe-eval'` in `script-src` (React's debug tooling and Next's overlay use `eval`) and `style-src 'self' 'unsafe-inline'` (Next adds
+style tags with no nonce while it hot-reloads; a nonce would switch `'unsafe-inline'` off). Nothing else changes. A production build,
+`pnpm start` and every deploy get the strict policy.
+
+**Vercel's preview toolbar** (the comment and feedback bar on the QA site, which only shows to someone signed in to Vercel) loads a script
+from Vercel and talks to Vercel's hosts, so this policy blocks it. That is accepted: the policy is not opened for it. It does not touch
+the app, and the production site has no toolbar.
+
+**How it is checked.** `tests/csp.test.ts` covers the builders and the proxy: nonce present and new each time, no `'unsafe-eval'` in
+production, the API policy, which addresses the proxy skips. `e2e/csp.e2e.ts` runs against the production build: every page answer has the
+policy with its own nonce; an inline handler put into the page is refused; and the sign-in page, the three role pages and a record page
+and the 404 page in light and dark, the quick jump, claim, cancel, credential upload, opening a credential file as the admin, both CSV
+exports and the post-a-shift form all run with no `securitypolicyviolation` event and no CSP line in the console. Also checked by hand
+in a browser with `NEXT_PUBLIC_POSTHOG_KEY=phc_test`: PostHog starts and sends to `/ingest/e/`, with no violation.
 
 ## Analytics
 

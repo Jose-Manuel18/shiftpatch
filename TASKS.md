@@ -55,8 +55,17 @@ sign-in does not work.
   respected. Page views are sent by hand with the path only (`/shifts/:id`). Eleven typed events (`src/lib/client/analytics.ts`),
   sent after the action succeeded, plus `claim_refused` with its status; a `before_send` allowlist drops anything else. The only
   person-ish property is the viewer's role. Sign-out resets PostHog. `/spec-check`: both items NOT IN SPEC. README "Analytics" lists it all.
-- [ ] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
+- [x] **I5. Content-Security-Policy header.** It must cover the real scripts and styles.
   Depends on: F7. Also I4, if PostHog is built.
+  Done 2026-11-27: an enforced policy on every answer except the build's static files, set by `src/proxy.ts` and built in
+  `src/lib/csp.ts`. Pages: `default-src 'self'`, scripts only with a fresh per-request nonce plus `'strict-dynamic'` (no
+  `'unsafe-inline'`, no `'unsafe-eval'` in production), style elements with the nonce, `style-src-attr 'unsafe-inline'` for the
+  `style=""` attributes only, `connect-src 'self'` (PostHog goes through `/ingest`), `object-src 'none'`, `base-uri 'none'`,
+  `frame-ancestors 'none'`, `upgrade-insecure-requests`. API and `/ingest` answers: `default-src 'none'; frame-ancestors 'none'`
+  (the credential file is a download, so it needs nothing more). One hash exception, for Next's own 404 page style. Development
+  alone adds `'unsafe-eval'` and un-nonced styles, pinned in `tests/csp.test.ts`. Vercel's preview toolbar on QA is blocked on
+  purpose. `e2e/csp.e2e.ts` fails on any `securitypolicyviolation` across the main flows in light and dark; PostHog checked by hand
+  with `phc_test`. README "Security headers" lists every exception and why.
 - [x] **I6. Production build in CI.** Done 2026-11-26: a `build` job runs `pnpm build` on every pull
   request. B4 passed CI but failed on Vercel: two files imported each other, and only the production
   build loads them in the order that crashes. This job catches that before Vercel does.
