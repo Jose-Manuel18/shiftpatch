@@ -150,7 +150,9 @@ The spec defines none of these. `README.md` lists every route and its parameters
 43. A credential is judged on the day of the shift, and counts through its expiry date.
 44. A new upload replaces the nurse's earlier unreviewed upload.
 45. Timesheets: one row per filled shift dated today or earlier. Hours come from the shift times.
-46. Security headers on every answer. Deploys run migrations. Nothing seeds automatically.
+46. Security headers on every answer, including an enforced Content-Security-Policy (task I5): pages get a nonce and no
+    `'unsafe-eval'` in production, API answers get `default-src 'none'`. Any new script, style, font, image or outside host
+    needs the policy changed in `src/lib/csp.ts` first (README, "Security headers"). Deploys run migrations. Nothing seeds automatically.
 54. A nurse gets 403 for any credential that is not theirs, whether it exists or not (owner approved
     2026-11-26). The admin gets 404 for an unknown id.
 56. Analytics (task I4): PostHog, only when `NEXT_PUBLIC_POSTHOG_KEY` is set, with no recording, autocapture, identify or
