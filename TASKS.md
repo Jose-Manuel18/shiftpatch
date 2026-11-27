@@ -219,10 +219,22 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   banner, an agency posts a shift, a cancel reopens a shift. It runs on a local app with its own
   Postgres, in CI too. Heavy local runs go to the Windows PC.
   Depends on: F2, F3, F4.
-- [ ] **F7. Accessibility, phone and volume pass.** Keyboard use, contrast, phone widths, and every
+- [x] **F7. Accessibility, phone and volume pass.** Keyboard use, contrast, phone widths, and every
   screen checked with 10,000+ seeded rows on a local database (never the shared `dev` one). The report
   names the volume tested.
   Depends on: F5, F6.
+  Done 2026-11-27 in two pull requests. Phone and accessibility (#34, the design lead with `impeccable`): on a
+  phone the pinned bar keeps "Filters", the search and the paging arrows, and the open filters scroll away with
+  the list (pinned height 239 px to 169 px at 375 px wide, 391 px to 169 px with a custom range); no sideways
+  scroll from 320 px to desk widths; 44 px tap targets on phones; focus stays on the row after a claim, cancel or
+  review; the banner is heard once by screen readers; valid sort labels; axe-core clean in light and dark on the
+  role pages and the shift page; `e2e/phone.e2e.ts`. Volume (#35): `pnpm db:volume` loads 10,000 nurses, 20 more
+  agencies, 50,003 shifts, 12,037 credentials, 5,000 cancellations, 100,000 audit rows and 24,385 timesheet
+  lines into a local Postgres (17.5) only. Every screen and route was checked at that volume: paged requests
+  median 17 ms, slowest screen `/admin` at 100 rows 566 ms; deep pages and exports now pick the page before
+  joining names (audit export 15 s to 3.3 s, timesheet export 4.2 s to 0.6 s, counts 98 ms to 26 ms). No new
+  routes, parameters or migrations. Not checked: the sign-in page's axe scan, and the admin's nurse and agency
+  record pages at 375 px.
 
 ## Delivery
 
