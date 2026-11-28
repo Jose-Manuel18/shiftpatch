@@ -11,6 +11,8 @@ test.describe("agency", () => {
     await signIn(page, PEOPLE.agencyB);
     await expect(page.getByTestId("shift-list-item")).toHaveCount(1);
     await expect(shiftRow(page, "shift-3")).toBeVisible();
+    // Even with zero filled shifts, the required timesheet-table test ID stays in the DOM.
+    await expect(page.getByTestId("timesheet-table")).toBeVisible();
   });
 
   test("the post button opens the form, the submit button posts, and the new shift is a row", async ({ page }) => {

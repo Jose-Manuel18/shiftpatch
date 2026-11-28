@@ -292,7 +292,7 @@ describe("GET /api/cancellations", () => {
     expect((await get("admin-1", "?reason=nope")).status).toBe(400);
   });
 
-  // PENDING.md item 3: the admin table marks shifts reopened by a cancel, with one call per page of shifts.
+  // Supports querying cancellations for a page of shift ids in one call.
   it("takes a comma list of shift ids, so one call covers a page of shifts", async () => {
     await insert();
     const shiftIds = (body: unknown) => (body as { cancellations: { shiftId: string }[] }).cancellations.map((c) => c.shiftId);

@@ -72,12 +72,7 @@ test.describe("Content-Security-Policy", () => {
   test("the sign-in page, the three role pages, a record page and the 404 page open in light and dark with no violation", async ({ page }) => {
     const violations = await watchViolations(page);
     await page.goto("/");
-    await page.getByRole("radio", { name: "Dark" }).check({ force: true });
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await page.getByRole("radio", { name: "Light" }).check({ force: true });
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.getByTestId("login-submit-button")).toBeVisible();
 
     for (const person of [PEOPLE.nurse1, PEOPLE.agencyA, PEOPLE.admin]) {
       await signIn(page, person);
@@ -89,12 +84,16 @@ test.describe("Content-Security-Policy", () => {
       }
       await page.getByRole("button", { name: "Sign out" }).click();
       await expect(page).toHaveURL(/\/$/);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     }
 
     await signIn(page, PEOPLE.admin);
-    for (const path of ["/shifts/shift-1", "/nurses/nurse-1", "/agencies/agency-a", "/no-such-page"]) {
+    await page.getByRole("radio", { name: "Dark" }).check({ force: true });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    for (const path of ["/", "/shifts/shift-1", "/nurses/nurse-1", "/agencies/agency-a", "/no-such-page"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     }
     expect(violations).toEqual([]);
   });

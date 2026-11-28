@@ -17,10 +17,11 @@ import { CancelPair } from "./cancel-pair";
  * goes, the button turns busy, then the banner shows "Shift claimed" or the server's exact words, and every list asks again.
  */
 export function ClaimButton({ shift }: { shift: Shift }) {
-  const { run, busy } = useAction();
+  const { run, busy, active } = useAction();
   const { mark, refreshAll } = usePageSync();
 
   async function claim() {
+    if (active()) return;
     const claimed = await run(() => api.post<Shift>(`/api/shifts/${shift.id}/claim`), "Shift claimed");
     if (claimed) mark(shift.id);
     // A refusal refreshes too, so the row shows the truth (the shift may be gone).

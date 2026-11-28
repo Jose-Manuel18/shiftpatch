@@ -9,17 +9,20 @@ import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
 import { clearLoginFailures, loginKeys, loginRetryAfter, recordLoginFailure } from "@/lib/login-limit";
 import { hashPassword, verifyPassword } from "@/lib/password";
 
-// A missing field counts as a wrong one, so every failed login gets the spec's single 401.
+// Missing or over-long fields count as wrong credentials, so every failed login gets the spec's single 401 (rule 42).
 const Body = z.object({
-  email: z.string().max(254).trim().toLowerCase().default(""),
-  password: z.string().max(200).default(""),
+  email: z.string().trim().toLowerCase().default(""),
+  password: z.string().default(""),
 });
 
 // Verified when the email is unknown, so a wrong email takes as long as a wrong password.
 const decoyHash = hashPassword("decoy");
 
 export const POST = route(async (request) => {
-  const { email, password } = await readBody(request, Body);
+  const { email: rawEmail, password: rawPassword } = await readBody(request, Body);
+  const tooLong = rawEmail.length > 254 || rawPassword.length > 200;
+  const email = tooLong ? "" : rawEmail;
+  const password = tooLong ? "" : rawPassword;
   const keys = loginKeys(request, email);
   // Checked before the password, and the same answer for a known and an unknown email, so it reveals nothing.
   const retryAfter = await loginRetryAfter(keys);

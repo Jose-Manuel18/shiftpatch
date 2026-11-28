@@ -92,9 +92,11 @@ export function ListBody<Row>({ data, children, skeleton, subject, empty, noun, 
           </Button>
         </p>
       )}
-      <div className="list-body" aria-busy={data.refreshing || undefined}>
-        {children}
-      </div>
+      {children !== null && (
+        <div className="list-body" aria-busy={data.refreshing || undefined}>
+          {children}
+        </div>
+      )}
     </>
   );
 }

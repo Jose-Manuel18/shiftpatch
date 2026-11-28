@@ -21,7 +21,8 @@ type Props = {
 
 export function useFilterCounts({ path, param, values, q, tick, extra }: Props): Record<string, number> | undefined {
   const counts = useListData<Record<string, number>>({
-    queryKey: JSON.stringify([path, param, values, q, tick, extra]),
+    queryKey: JSON.stringify([path, param, values, q, extra]),
+    refreshKey: tick,
     load: async (signal) => {
       const record = await countByValue(values, async (value) => {
         const { total } = await api.get(path, { ...extra, [param]: value, q: q.trim(), limit: 1 }, { signal });

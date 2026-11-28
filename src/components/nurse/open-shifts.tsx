@@ -31,9 +31,10 @@ export function OpenShifts() {
   const { tick } = usePageSync();
 
   const query = useMemo(() => toApiQuery(state, OPEN_LIST), [state]);
-  const queryKey = JSON.stringify([query, dates.window, tick]);
+  const queryKey = JSON.stringify([query, dates.window]);
   const list = useListData<Shift>({
     queryKey,
+    refreshKey: tick,
     // A preset is worked out again on each ask, so "Today" rolls over at midnight by itself.
     load: (signal) => fetchList<Shift>("/api/shifts", "shifts", { ...query, status: "open", ...windowQuery(dates.window, localToday()) }, signal),
   });
@@ -53,7 +54,6 @@ export function OpenShifts() {
         <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
         <Pager state={state} total={list.total} label="open shifts" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
       </ListBar>
-      <ShiftsHead sort={state.sort} onSort={(sort) => go({ sort })} />
       <ListBody
         data={list}
         subject="shifts"
@@ -67,6 +67,7 @@ export function OpenShifts() {
         onClearSearch={() => go({ q: "" })}
         onRetry={list.reload}
       >
+        <ShiftsHead sort={state.sort} onSort={(sort) => go({ sort })} />
         <ul className="shifts" aria-labelledby="open-shifts-h">
           {list.rows.map((shift) => (
             <ShiftLine key={shift.id} shift={shift} testId="shift-list-item" marked={marked.has(shift.id)}>

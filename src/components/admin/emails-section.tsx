@@ -64,7 +64,8 @@ export function EmailsSection() {
 
   const query = { ...toApiQuery(state, EMAILS_LIST), ...(status === ALL ? {} : { status }) };
   const list = useListData<EmailRow>({
-    queryKey: JSON.stringify([query, tick]),
+    queryKey: JSON.stringify(query),
+    refreshKey: tick,
     load: async (signal) => {
       const { data, total } = await api.get<{ emails?: EmailRow[]; mode?: EmailMode }>("/api/emails", query, { signal });
       setMode(data.mode);
@@ -130,7 +131,7 @@ export function EmailsSection() {
                   <span className="sub mono">{row.recipientAddress}</span>
                 </td>
                 <td>
-                  <Tag>{EMAIL_KIND_LABELS[row.kind] ?? row.kind}</Tag>
+                  <Tag tone="neutral">{EMAIL_KIND_LABELS[row.kind] ?? row.kind}</Tag>
                 </td>
                 <td className="mail-cell">
                   <details className="mail">

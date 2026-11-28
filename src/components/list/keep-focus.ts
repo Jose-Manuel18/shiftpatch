@@ -22,9 +22,14 @@ export function useKeepFocus(section: RefObject<HTMLElement | null>) {
       const rows = row?.parentElement ?? null;
       last = { element, row, rows, index: row && rows ? Array.prototype.indexOf.call(rows.children, row) : -1 };
     };
-    // Focus that moves on by itself (Tab, a click elsewhere) is not lost focus.
+    // Focus that moves on by itself (Tab, a click elsewhere or on blank page space) is not lost focus.
     const forget = (event: FocusEvent) => {
       if (event.relatedTarget) last = undefined;
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!last) return;
+      const target = event.target instanceof Node ? event.target : null;
+      if (!target || !root.contains(target) || (last.row && !last.row.contains(target))) last = undefined;
     };
 
     const restore = () => {
@@ -46,10 +51,12 @@ export function useKeepFocus(section: RefObject<HTMLElement | null>) {
     observer.observe(root, { childList: true, subtree: true });
     root.addEventListener("focusin", remember);
     root.addEventListener("focusout", forget);
+    document.addEventListener("pointerdown", onPointerDown);
     return () => {
       observer.disconnect();
       root.removeEventListener("focusin", remember);
       root.removeEventListener("focusout", forget);
+      document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [section]);
 }

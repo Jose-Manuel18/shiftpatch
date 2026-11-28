@@ -37,14 +37,15 @@ const SORTS = sortOptions([
   { field: "reason", asc: "Reason A to Z", desc: "Reason Z to A" },
 ]);
 
-const REASONS = [ALL, "no-show", "advance"] as const;
+const REASON_VALUES = ["no-show", "advance"] as const;
+const REASONS = [ALL, ...REASON_VALUES] as const;
 
 export function CancellationsSection() {
   const { tick } = usePageSync();
   const url = useListUrl(CANCELLATIONS);
   const { state } = url;
   const apiQuery = toApiQuery(state, CANCELLATIONS);
-  const queryKey = JSON.stringify([apiQuery, tick]);
+  const queryKey = JSON.stringify(apiQuery);
 
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -53,20 +54,25 @@ export function CancellationsSection() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [queryKey],
   );
-  const list = useListData<Cancellation>({ load, queryKey });
+  const list = useListData<Cancellation>({ load, queryKey, refreshKey: tick });
   useClampPage(list, state, url.go);
 
-  // One tiny request per reason, for the numbers in the filter. The server counts.
-  const loadCounts = useCallback(async (signal: AbortSignal) => {
-    const totals = await Promise.all(
-      REASONS.map(async (reason) => {
-        const { total } = await api.get("/api/cancellations", { limit: 1, reason: reason === ALL ? undefined : reason }, { signal });
-        return total ?? 0;
-      }),
-    );
-    return { rows: [totals], total: 1 };
-  }, []);
-  const counts = useListData<number[]>({ load: loadCounts, queryKey: `reasons|${tick}` });
+  // One tiny request per reason (matching the search `q`), summed for "all" so counts never disagree with the list.
+  const searchTerm = state.q.trim();
+  const loadCounts = useCallback(
+    async (signal: AbortSignal) => {
+      const perReason = await Promise.all(
+        REASON_VALUES.map(async (reason) => {
+          const { total } = await api.get("/api/cancellations", { limit: 1, reason, q: searchTerm }, { signal });
+          return total ?? 0;
+        }),
+      );
+      const all = perReason.reduce((sum, n) => sum + n, 0);
+      return { rows: [[all, ...perReason]], total: 1 };
+    },
+    [searchTerm],
+  );
+  const counts = useListData<number[]>({ load: loadCounts, queryKey: `reasons|${searchTerm}`, refreshKey: tick });
   const totals = counts.rows[0];
 
   useReportUpdated(list.updatedAt);

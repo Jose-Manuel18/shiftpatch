@@ -113,10 +113,11 @@ test.describe("a measured person", () => {
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/$/);
     clearCapture();
-    await page.getByRole("radio", { name: "Dark" }).check({ force: true });
-    await expect.poll(() => names(browserEvents()), { timeout: 20_000 }).toContain("theme_changed");
+    await page.getByRole("link", { name: "Privacy" }).click();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await expect.poll(() => browserEvents().some((event) => event.event === "$pageview" && event.properties.$pathname === "/privacy"), { timeout: 20_000 }).toBe(true);
     expect(browserEvents().every((event) => event.distinctId !== pseudonym)).toBe(true);
-    expect(browserEvents().find((event) => event.event === "theme_changed")!.properties.role).toBeUndefined();
+    expect(browserEvents().find((event) => event.event === "$pageview" && event.properties.$pathname === "/privacy")!.properties.role).toBeUndefined();
   });
 });
 

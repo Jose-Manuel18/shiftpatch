@@ -191,6 +191,13 @@ into the section named here.
 8. **Nurse cancel:** on the nurse's page the reason is preset to `advance` (section 5, "The cancel
    pair").
 
+**Owner decisions, 2026-11-27 (tasks F8, F9, F10).** Applied in `src/app/globals.css` and the role pages:
+
+1. **Theme choice (F8):** shown inside the signed-in top bar only, not on `/`. The `theme` cookie still styles `/`.
+2. **Single shift status badge (F9):** every shift row (agency, admin `admin-shift-status-badge`, `/shifts/[id]`) shows only the real status (`open` or `filled`), never `open` and `cancelled` together.
+3. **Stitch visual polish (F10):** clinical teal primary (`--brand: #0f6b5e` light, `#2dd4bf` dark), blue `open` tag (`--marker`), green `filled`/`approved`/`sent`/`ok` and amber `pending`/`held` pill tags (`999px` radius), single-border paper containers (`--paper` on `--canvas`, no card shadows), plain borderless pinned bars (`.banner`, `.sectionbar`, `.toolbar`), centered `.login-card` with password visibility toggle, and WCAG 3:1 control borders (`--rule-strong: #8a94a6` light, `#64748b` dark). Typography remains Atkinson Hyperlegible Next and Mono with 16 px inputs.
+4. **Silent background refresh (F10):** the 15-second refresh, tab-focus refresh, and post-action syncs (`refreshKey`) update rows and `"Updated HH:MM:SS"` silently in place with no dimming or skeleton flicker. Only slow (>200 ms) user-triggered filter, search, sort or page changes dim old rows (`opacity: 0.65`).
+
 **Design lead decisions, 2026-11-27 (task F7, the phone and accessibility pass).** Each one is written
 into the section named here. None changes what a screen asks, captures, shows or enforces.
 
@@ -450,7 +457,7 @@ which also shows every state side by side.
 
 ### Theme choice
 
-One small group of three, on every page: **System**, **Light**, **Dark**, in that order.
+One small group of three, in the signed-in top bar: **System**, **Light**, **Dark**, in that order.
 
 - **Shape:** three segments side by side inside one 1 px field edge, 6 px radius. Each is a word in the
   label size (0.8125rem, 600). 28 px tall on a desk, 44 px on a phone. The chosen segment is an ink
@@ -459,12 +466,12 @@ One small group of three, on every page: **System**, **Light**, **Dark**, in tha
 - **Markup:** a `<fieldset>` with `<legend>Theme</legend>` and three native
   `<input type="radio" name="theme">` with the values `system`, `light` and `dark`, each inside its
   `<label>`. The inputs are hidden from sight only, never with `display: none`. It has no test ID.
-- **Label:** the legend. It is visually hidden in the top bar, where "System, Light, Dark" explain
-  themselves, and visible ("Theme", label style, faded ink) on the sign-in page.
-- **Where:** in the top bar, between the quick jump and the signed-in name. Under 720 px the top bar
+- **Label:** the legend, visually hidden in the top bar where "System, Light, Dark" explain
+  themselves.
+- **Where:** in the top bar, between the quick jump and the signed-in name (owner decision,
+  2026-11-27: shown inside the signed-in app only, not on the sign-in page). Under 720 px the top bar
   is two lines: the wordmark and the group, then the name and "Sign out". What you see and the Tab
-  order stay the same at every width. The sign-in page has no top bar, so the group sits under the
-  foot line of the form's column. It is never inside a menu.
+  order stay the same at every width. It is never inside a menu.
 - **Keyboard:** one Tab stop. Left and Right (or Up and Down) move between the three and choose at
   once, as native radios do. The focus ring is the usual 2 px ink ring around the focused segment.
 - **Screen reader:** it is read as "Theme, group", then "System, radio button, 1 of 3, selected". The
@@ -771,9 +778,9 @@ always shows: "Showing 3 of 3", or "Showing 26–50 of 6,002".
 
 **Fresh data.** Every list on a role page asks again every 15 seconds while the tab is visible, and
 when the tab gets focus (kept by the owner, 2026-11-26). The agency and admin page heads say when ("Updated 14:07:19", the viewer's
-clock). A refresh
-never moves focus, never scrolls, never clears the banner, and waits while rows are selected or a
-request for that list is running. A row that changed is marked for a moment.
+clock). Background 15-second polls, focus refreshes and post-action syncs run silently in place so the page never flickers or dims
+(owner decision, 2026-11-27, F10). A refresh never moves focus, never scrolls, never clears the banner, and waits while rows are
+selected or a request for that list is running. A row that changed is marked for a moment.
 
 **Counts.** The numbers in a shift filter come from the two counts routes. The numbers in the other
 filters (credential status, cancel reason, audit outcome) come from `X-Total-Count` on a `limit=1`
@@ -797,15 +804,14 @@ cancellations of a shift sees an agency by name and another nurse or the admin b
 `admin-1` when the admin cancelled one of its shifts. The directory simply leaves out the ids the
 viewer may not see, and the component keeps showing the id it already has.
 
-**Theme.** Every page carries the theme choice (section 5): in the top bar on the role and record
-pages, under the form on the sign-in page. It works the same signed in or not.
+**Theme.** Signed-in role and record pages carry the theme choice in the top bar (section 5, F8). The `theme` cookie still styles `/` and `/privacy` once chosen.
 
 **States of every list.**
 
 | State | What shows |
 |---|---|
 | Loading (first load) | Three skeleton rows in the list's own columns. The bar is already usable |
-| Refreshing | The old rows stay, at 60% opacity, with `aria-busy`. No skeleton, no jump |
+| Refreshing | Silent for background 15-second polls and post-action syncs (no dimming, no flicker). User-driven filter, search, sort or page changes keep old rows and dim to 65% opacity (`aria-busy`) only if the answer takes over 200 ms |
 | Empty | One bold line and one sentence that says what will appear here and when |
 | Empty because of a search or filter | "No open shifts match "icu"." and a "Clear search" button |
 | Failed to load | "These shifts did not load." then "The server answered: {message}" and "Try again". In the list, not in the banner: no action was taken |
@@ -848,8 +854,6 @@ One narrow column, 23rem wide, centered, starting a sixth of the way down the wi
 4. A foot line: "Nurses, agencies and the admin all sign in here. Times are 24-hour, local to the
    facility."
 5. A "Privacy" link on its own line under the foot line (task I7), in the label size. It opens `/privacy`.
-6. The theme choice, with its "Theme" label showing, on its own line under the link. It comes
-   after the form in the tab order, so Email is still the first field a keyboard reaches.
 
 | Test ID | Element |
 |---|---|
@@ -1044,7 +1048,7 @@ updated.
   `pending`: "Nothing to review. A new upload from a nurse shows here." Audit log: "Nothing logged
   yet." Timesheets and Cancellations: as on the agency page.
 - **On a phone:** every table scrolls sideways inside its own box. The page itself never scrolls
-  sideways. Each bar is compact, with its status filter behind "Filters". Five section links do not
+  sideways. Each bar is compact, with its status filter behind "Filters". Six section links do not
   fit one row, so the row scrolls sideways. This screen is for a desk, and it stays usable, not
   comfortable, on a phone.
 

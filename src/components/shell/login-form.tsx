@@ -5,24 +5,26 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { homeFor, parseUser } from "@/lib/client/session";
 import { Banner, useAction } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { EyeIcon, EyeOffIcon } from "@/components/ui/icons";
 import { Wordmark } from "@/components/ui/wordmark";
 import { useSession } from "./session";
-import { ThemeControl } from "./theme-control";
 
 export function LoginForm() {
   const router = useRouter();
   const session = useSession();
-  const { run, busy } = useAction();
+  const { run, busy, active } = useAction();
   const password = useRef<HTMLInputElement>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (active()) return;
     const form = new FormData(event.currentTarget);
     const user = await run(async () => {
       const { data } = await api.post<{ user?: unknown }>(
@@ -37,6 +39,7 @@ export function LoginForm() {
     });
     if (user === undefined) {
       // Refused: the email stays, the password clears, focus goes to the password.
+      setShowPassword(false);
       if (password.current) {
         password.current.value = "";
         password.current.focus();
@@ -49,48 +52,67 @@ export function LoginForm() {
   }
 
   return (
-    <main className="login" id="content">
-      <Wordmark />
-      <p className="lede">Agencies post nursing shifts. Nurses claim them.</p>
+    <div className="login-shell">
+      <main className="login" id="content">
+        <div className="login-card">
+          <div className="login-brand">
+            <Wordmark />
+            <p className="lede">Agencies post nursing shifts. Nurses claim them.</p>
+          </div>
 
-      {session.user && (
-        <p className="already" role="status">
-          Signed in as <strong>{session.user.name}</strong>. <Link href={homeFor(session.user.role)}>Go to your page.</Link>
-        </p>
-      )}
+          {session.user && (
+            <p className="already" role="status">
+              Signed in as <strong>{session.user.name}</strong>. <Link href={homeFor(session.user.role)}>Go to your page.</Link>
+            </p>
+          )}
 
-      <form onSubmit={submit} method="post" aria-labelledby="sign-in">
-        <h1 id="sign-in">Sign in</h1>
-        <Banner />
-        <Field
-          label="Email"
-          type="email"
-          name="email"
-          autoComplete="username"
-          spellCheck={false}
-          required
-          data-testid="login-email-input"
-        />
-        <Field
-          label="Password"
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          required
-          ref={password}
-          data-testid="login-password-input"
-        />
-        <Button variant="primary" type="submit" busy={busy} data-testid="login-submit-button">
-          Sign in
-        </Button>
-      </form>
+          <form onSubmit={submit} method="post" aria-labelledby="sign-in">
+            <h1 id="sign-in" className="sr-only">
+              Sign in
+            </h1>
+            <Banner />
+            <Field
+              label="Email"
+              type="email"
+              name="email"
+              autoComplete="username"
+              placeholder="name@example.com"
+              spellCheck={false}
+              required
+              data-testid="login-email-input"
+            />
+            <Field
+              label="Password"
+              type={showPassword ? "text" : "password"}
+              name="password"
+              autoComplete="current-password"
+              required
+              ref={password}
+              data-testid="login-password-input"
+              endAdornment={
+                <button
+                  type="button"
+                  className="input-toggle"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                >
+                  {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                </button>
+              }
+            />
+            <Button variant="primary" type="submit" busy={busy} data-testid="login-submit-button">
+              Sign in
+            </Button>
+          </form>
 
-      <p className="foot">Nurses, agencies and the admin all sign in here. Times are 24-hour, local to the facility.</p>
-      <p className="foot-link">
-        <Link href="/privacy">Privacy</Link>
-      </p>
-      {/* After the form in the tab order, so Email is still the first field a keyboard reaches. */}
-      <ThemeControl labelled />
+          <p className="foot">Nurses, agencies and the admin all sign in here. Times are 24-hour, local to the facility.</p>
+        </div>
       </main>
+      <footer className="login-footer">
+        <p className="foot-link">
+          <Link href="/privacy">Privacy</Link>
+        </p>
+      </footer>
+    </div>
   );
 }

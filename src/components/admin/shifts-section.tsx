@@ -7,6 +7,7 @@
 // The same table is the "Shifts held" of a nurse's page and the "Shifts" of an agency's page (`scope`): the server's own
 // filters (`claimedBy`, the agency's list and counts) do the narrowing, never the browser.
 
+import { useMemo } from "react";
 import { api } from "@/lib/client/api";
 import type { BulkOutcome } from "@/lib/client/bulk-cancel";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
@@ -45,9 +46,9 @@ export const SHIFTS_LIST: ListConfig = {
 };
 
 /** An agency's own list has no `agencyName` sort (every row is the same agency), and a nurse's shifts are all filled. */
-function configFor(scope: ShiftsScope): ListConfig {
-  if (scope.kind === "agency") return { ...SHIFTS_LIST, sorts: ALL_SORTS.filter((field) => field !== "agencyName") };
-  if (scope.kind === "nurse") return { ...SHIFTS_LIST, filters: [], sorts: ALL_SORTS.filter((field) => field !== "status") };
+function configFor(kind: ShiftsScope["kind"]): ListConfig {
+  if (kind === "agency") return { ...SHIFTS_LIST, sorts: ALL_SORTS.filter((field) => field !== "agencyName") };
+  if (kind === "nurse") return { ...SHIFTS_LIST, filters: [], sorts: ALL_SORTS.filter((field) => field !== "status") };
   return SHIFTS_LIST;
 }
 
@@ -78,7 +79,7 @@ const COPY: Record<ShiftsScope["kind"], { title: string; hint: string; search: s
 };
 
 export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope }) {
-  const config = configFor(scope);
+  const config = useMemo(() => configFor(scope.kind), [scope.kind]);
   const copy = COPY[scope.kind];
   const { state, href, go } = useListUrl(config);
   const dates = useDateWindow("shifts", "shifts");
@@ -88,12 +89,13 @@ export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope
   const query = toApiQuery(state, config);
   const listPath = scope.kind === "agency" ? `/api/agencies/${scope.id}/shifts` : "/api/shifts";
   const scopeQuery = scope.kind === "nurse" ? { claimedBy: scope.id } : {};
-  const queryKey = JSON.stringify([listPath, scopeQuery, query, dates.window, tick]);
-  // The selection is this page of this query. While rows are ticked the list does not refresh under them.
-  const selection = useSelection(JSON.stringify([listPath, scopeQuery, query, dates.window]));
+  const queryKey = JSON.stringify([listPath, scopeQuery, query, dates.window]);
+  // The selection is this page of this query. Any action (`tick`) or query change clears it so ghost IDs never freeze polling.
+  const selection = useSelection(JSON.stringify([listPath, scopeQuery, query, dates.window, tick]));
 
   const list = useListData<Shift>({
     queryKey,
+    refreshKey: tick,
     paused: selection.selected.size > 0,
     load: (signal) => fetchList<Shift>(listPath, "shifts", { ...query, ...scopeQuery, ...windowQuery(dates.window, localToday()) }, signal),
   });
@@ -102,7 +104,9 @@ export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope
   // The numbers beside the filter, for the same dates as the list (B15). A nurse's shifts have no status filter, so no counts.
   const countsPath = scope.kind === "agency" ? `/api/agencies/${scope.id}/shifts/counts` : "/api/shifts/counts";
   const counts = useListData<Counts>({
-    queryKey: JSON.stringify([countsPath, dates.window, tick]),
+    queryKey: JSON.stringify([countsPath, dates.window]),
+    refreshKey: tick,
+    paused: scope.kind === "nurse" || selection.selected.size > 0,
     load: async (signal) => {
       if (scope.kind === "nurse") return { rows: [], total: 0 };
       const { data } = await api.get<Counts>(countsPath, windowQuery(dates.window, localToday()), { signal });

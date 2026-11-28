@@ -65,12 +65,14 @@ function ShiftBody({ shift }: { shift: Shift }) {
   // The table's page, and the newest cancellation on its own (it names who held the shift last and why it reopened).
   const query = { ...toApiQuery(state, CANCELLATIONS), shiftId: shift.id };
   const list = useListData<Cancellation>({
-    queryKey: JSON.stringify([query, tick]),
+    queryKey: JSON.stringify(query),
+    refreshKey: tick,
     load: (signal) => fetchList<Cancellation>("/api/cancellations", "cancellations", query, signal),
   });
   useClampPage(list, state, go);
   const latestList = useListData<Cancellation>({
-    queryKey: JSON.stringify([shift.id, tick]),
+    queryKey: shift.id,
+    refreshKey: tick,
     load: (signal) => fetchList<Cancellation>("/api/cancellations", "cancellations", { shiftId: shift.id, limit: 1 }, signal),
   });
   const latest = latestList.rows[0];
