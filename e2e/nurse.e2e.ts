@@ -106,7 +106,7 @@ test.describe("nurse", () => {
   test("another nurse's credential reads as not found, never as someone else's", async ({ page }) => {
     await signIn(page, PEOPLE.nurse1);
     await page.goto("/credentials/cred-2");
-    await expect(page.getByRole("alert")).toContainText("Credential not found");
+    await expect(page.locator(".empty[role=alert]")).toContainText("Credential not found");
     await expect(page.getByText("James Cook")).toHaveCount(0);
   });
 
