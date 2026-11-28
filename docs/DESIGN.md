@@ -924,8 +924,8 @@ below." That line is information only. It never disables a claim button.
   words in the banner, for example "File must be a PDF, JPG or PNG under 4 MB". The fields keep what
   they held so the person can change one. No answer: "Could not reach the server. Check the list
   before trying again."
-- **Credential list:** id, file name (a link that opens the nurse's own file) or "No file on record"
-  for a seed credential, expiry date (with an `expired` tag when the date has passed), the server's
+- **Credential list:** id (a link to the credential's page, task F11), file name (a link that opens the
+  nurse's own file) or "No file (seed data)" for a seed credential, expiry date (with an `expired` tag when the date has passed), the server's
   status (`pending`, `approved`, `rejected`), and when it was uploaded.
 - **Empty states:** Open shifts: "No open shifts right now. New shifts appear here as agencies post
   them." My shifts: "You hold no shifts. Claim one above and it shows here." Credentials: "No
@@ -1012,8 +1012,8 @@ updated.
 - **A row of Shifts** prints: checkbox (filled rows), weekday, date, times, role, agency (a link to
   `/agencies/[id]`), the badge, the nurse (a link to `/nurses/[id]`) or "Nobody yet", shift id (a
   link), and the cancel pair on filled rows.
-- **Credentials:** nurse (name, with nurse id and credential id under it), file name (opens
-  `GET /api/credentials/{id}/file` in a new tab; "No file on record" for seed rows), expiry date,
+- **Credentials:** nurse (name, with nurse id and credential id under it; the credential id links to its
+  page), file name (opens `GET /api/credentials/{id}/file` in a new tab; "No file (seed data)" for seed rows), expiry date,
   uploaded at, status, then "Approve" and "Reject" on pending rows. One click each. Success:
   "Credential approved" or "Credential rejected". Refused: the server's words, for example
   "Credential was already reviewed". **There is no bulk approve.** Approving means someone looked at
@@ -1091,8 +1091,24 @@ approve and reject), Shifts held (`claimedBy`), Timesheets (`nurseId`).
 **Agency (`/agencies/[id]`), admin only.** Title: the agency's name and id. Sections, built from the
 agency page's components without the post form: Shifts with counts, Timesheets (`agencyId`).
 
-A credential, a cancellation, a timesheet line and an audit row have no page of their own. A
-credential lives on its nurse's page. A cancellation and a timesheet line live on their shift's page.
+**Credential (`/credentials/[id]`), the nurse it belongs to and the admin (task F11, owner 2026-11-28).**
+An agency goes to its own page. Loads from `GET /api/credentials/:id`. Title: the credential id in the
+mono cut, with its status tag. One line under it: "Your credential." (the admin: "Maria Lopez's
+credential.") and where it stands: "Approved. It covers shifts dated through 2027-01-01.", "Expired on
+2026-06-01. It covers only shifts dated through that day.", "Waiting for an admin. It allows no claims
+until it is approved." or "Rejected. It allows no claims."
+
+1. A pinned bar: "Open file" when there is one; "Approve" and "Reject" for the admin on a pending
+   credential (the same buttons and banner lines as the Credentials list); the admin's audit log link.
+2. Credential: a two-column list of facts. Nurse, expires (with the `expired` tag), file (its name, or
+   "No file. This credential comes from the seed data, which gives only its expiry date."), status,
+   review ("Approved by Alex Kim on ...", "Waiting for an admin to open the file and approve or reject
+   it.", or "Approved in the seed data. Nobody reviewed it in the app."), uploaded (seed: loaded).
+
+A nurse who opens a credential that is not theirs, and anyone who opens an unknown id, sees
+"Credential not found" and the back link: the page never says that someone else's credential exists.
+
+A cancellation, a timesheet line and an audit row have no page of their own. A cancellation and a timesheet line live on their shift's page.
 An audit row is reached by the audit log's URL with its search.
 
 ### Phone and accessibility check (task F7, 2026-11-27)

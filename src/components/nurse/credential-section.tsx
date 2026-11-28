@@ -6,10 +6,12 @@
 //    two inputs and none to a button, so a check may fill only those two);
 //  - by the button or Enter, at once, with whatever is in the fields.
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/client/api";
 import { fetchList } from "@/lib/client/fetch-list";
 import { localToday } from "@/lib/client/date-window";
+import { recordHref } from "@/lib/client/links";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import {
   AUTO_UPLOAD_MS,
@@ -102,14 +104,16 @@ function CredentialRow({ credential, marked }: { credential: Credential; marked:
   const expired = credential.expiresOn < localToday();
   return (
     <tr className={marked ? "is-new" : undefined}>
-      <td className="m">{credential.id}</td>
+      <td className="m">
+        <Link href={recordHref("credential", credential.id)}>{credential.id}</Link>
+      </td>
       <td className={credential.hasFile ? undefined : "muted"}>
         {credential.hasFile ? (
           <a href={`/api/credentials/${credential.id}/file`} target="_blank" rel="noopener">
             {credential.fileName ?? "File"}
           </a>
         ) : (
-          "No file on record"
+          "No file (seed data)"
         )}
       </td>
       <td className="m strong">

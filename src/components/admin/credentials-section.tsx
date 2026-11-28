@@ -96,14 +96,19 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
               <tr key={credential.id} className={marked.has(credential.id) ? "is-new" : undefined}>
                 <td>
                   {nurseId ? (
-                    <span className="mono">{credential.id}</span>
+                    <RecordLink kind="credential" id={credential.id}>
+                      <span className="mono">{credential.id}</span>
+                    </RecordLink>
                   ) : (
                     <>
                       <RecordLink kind="nurse" id={credential.nurseId}>
                         {credential.nurseName}
                       </RecordLink>
                       <span className="sub mono">
-                        {credential.nurseId} · {credential.id}
+                        {credential.nurseId} ·{" "}
+                        <RecordLink kind="credential" id={credential.id}>
+                          {credential.id}
+                        </RecordLink>
                       </span>
                     </>
                   )}
@@ -115,7 +120,7 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
                       {credential.fileName ?? "Open file"}
                     </a>
                   ) : (
-                    <span className="muted">No file on record</span>
+                    <span className="muted">No file (seed data)</span>
                   )}
                 </td>
                 <td className="m strong">{credential.expiresOn}</td>
@@ -154,7 +159,7 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
 }
 
 /** "Approve" and "Reject": one click each, no dialog. Success is a fixed line, a refusal is the server's own words. */
-function ReviewButtons({ id, nurse, onDone }: { id: string; nurse: string; onDone: (id: string, ok: boolean) => void }) {
+export function ReviewButtons({ id, nurse, onDone }: { id: string; nurse: string; onDone: (id: string, ok: boolean) => void }) {
   const { run, busy, active } = useAction();
   const [deciding, setDeciding] = useState<ReviewDecision | undefined>();
 

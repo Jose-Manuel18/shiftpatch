@@ -2,8 +2,16 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/client/api";
 import { canOpen, kindOfPerson, linkFor, recordHref } from "@/lib/client/links";
 import { initialListData, listReducer, type ListData } from "@/lib/client/list-data";
-import { NOT_FOUND, auditHref, fetchPerson, fetchShift, holderOf, isNotFound, parseShift, shiftAction, shiftSubtitle } from "@/lib/client/records";
-import type { Shift } from "@/lib/client/types";
+import {
+  NOT_FOUND,
+  auditHref,
+  credentialCover,
+  credentialFile,
+  credentialReview,
+  fetchCredential,
+  parseCredential,
+  fetchPerson, fetchShift, holderOf, isNotFound, parseShift, shiftAction, shiftSubtitle } from "@/lib/client/records";
+import type { Credential, Shift } from "@/lib/client/types";
 
 const shift = (over: Partial<Shift> = {}): Shift => ({
   id: "shift-2",
@@ -28,6 +36,14 @@ describe("where an id leads, and who may follow it", () => {
       expect(canOpen("agency", role)).toBe(false);
     }
     expect(canOpen("shift", undefined)).toBe(false);
+  });
+
+  it("a credential opens for a nurse (the server shows only their own) and the admin, never an agency", () => {
+    expect(canOpen("credential", "nurse")).toBe(true);
+    expect(canOpen("credential", "admin")).toBe(true);
+    expect(canOpen("credential", "agency")).toBe(false);
+    expect(linkFor("credential", "cred-1", "nurse")).toBe("/credentials/cred-1");
+    expect(linkFor("credential", "cred-1", "agency")).toBeUndefined();
   });
 
   it("gives the address where the viewer may open it, and nothing (plain text) where not", () => {
@@ -167,5 +183,83 @@ describe("the action in the pinned bar", () => {
       expect(action).toMatchObject({ kind: "none" });
       expect("text" in action && action.text.startsWith("Nobody holds this shift.")).toBe(true);
     }
+  });
+});
+
+const credential = (over: Partial<Credential> = {}): Credential => ({
+  id: "cred-1",
+  nurseId: "nurse-1",
+  nurseName: "Maria Lopez",
+  expiresOn: "2027-01-01",
+  status: "approved",
+  fileName: null,
+  hasFile: false,
+  createdAt: "2026-11-27T21:54:00.000Z",
+  reviewedBy: null,
+  reviewedAt: null,
+  ...over,
+});
+
+describe("loading one credential alone", () => {
+  it("asks for that id and returns the credential", async () => {
+    const asked: string[] = [];
+    const found = await fetchCredential("cred-1", async (path) => {
+      asked.push(path);
+      return { data: credential() };
+    });
+    expect(asked).toEqual(["/api/credentials/cred-1"]);
+    expect(found.id).toBe("cred-1");
+  });
+
+  it("reads a nurse's 403 (not theirs, or no such id) as not found, like an unknown id", async () => {
+    const forbidden = async () => {
+      throw new ApiError(403, "Forbidden");
+    };
+    await expect(fetchCredential("cred-2", forbidden)).rejects.toMatchObject({ status: 404, message: "Credential not found" });
+    const missing = async () => {
+      throw new ApiError(404, "Credential not found");
+    };
+    await expect(fetchCredential("cred-99", missing)).rejects.toMatchObject({ status: 404, message: "Credential not found" });
+  });
+
+  it("does not trust an answer that is not a credential", async () => {
+    await expect(fetchCredential("cred-1", async () => ({ data: { id: "cred-1" } }))).rejects.toThrow("could not be read");
+    expect(parseCredential({ ...credential(), status: "gone" })).toBeUndefined();
+    expect(parseCredential(null)).toBeUndefined();
+  });
+});
+
+describe("the lines on a credential's page", () => {
+  const today = "2026-11-28";
+
+  it("says what an approved credential covers, and when it has expired", () => {
+    expect(credentialCover(credential(), today)).toEqual({ tone: "ok", text: "Approved. It covers shifts dated through 2027-01-01." });
+    expect(credentialCover(credential({ expiresOn: "2026-06-01" }), today)).toEqual({
+      tone: "bad",
+      text: "Expired on 2026-06-01. It covers only shifts dated through that day.",
+    });
+    expect(credentialCover(credential({ expiresOn: today }), today).tone).toBe("ok");
+  });
+
+  it("says a pending or rejected credential lets no claim through", () => {
+    expect(credentialCover(credential({ status: "pending" }), today)).toEqual({ tone: "warn", text: "Waiting for an admin. It allows no claims until it is approved." });
+    expect(credentialCover(credential({ status: "rejected" }), today)).toEqual({ tone: "bad", text: "Rejected. It allows no claims." });
+  });
+
+  it("names the file, or says why a seed credential has none", () => {
+    expect(credentialFile(credential({ hasFile: true, fileName: "license.pdf" }))).toEqual({ kind: "file", name: "license.pdf" });
+    expect(credentialFile(credential({ hasFile: true, fileName: null }))).toEqual({ kind: "file", name: "Open file" });
+    expect(credentialFile(credential())).toEqual({ kind: "seed", text: "No file. This credential comes from the seed data, which gives only its expiry date." });
+  });
+
+  it("says who reviewed it and when, that it is waiting, or that it came approved with the seed data", () => {
+    expect(credentialReview(credential({ status: "pending" }))).toEqual({ kind: "waiting" });
+    expect(credentialReview(credential())).toEqual({ kind: "seed" });
+    expect(credentialReview(credential({ status: "rejected", reviewedBy: "admin-1", reviewedAt: "2026-11-28T10:00:00.000Z" }))).toEqual({
+      kind: "reviewed",
+      decision: "Rejected",
+      by: "admin-1",
+      at: "2026-11-28T10:00:00.000Z",
+    });
   });
 });
