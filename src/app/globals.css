@@ -934,6 +934,24 @@
   .shifts .act .select {
     width: auto;
   }
+  /* The cancel pair's hint (DESIGN.md "The cancel pair"): its own line under the select and the button. */
+  .shifts .act {
+    flex-wrap: wrap;
+  }
+  .cancel-hint {
+    display: block;
+    flex-basis: 100%;
+    font-size: var(--text-label);
+    color: var(--ink-muted);
+    text-align: right;
+    white-space: normal;
+  }
+  .tt .act > .cancel-hint {
+    margin: 0.25rem 0 0;
+  }
+  .shifts.act-below .act .cancel-hint {
+    text-align: left;
+  }
   .sort {
     display: inline-flex;
     align-items: center;
