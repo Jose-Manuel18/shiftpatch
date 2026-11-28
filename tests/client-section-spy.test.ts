@@ -51,6 +51,18 @@ describe("which section is being read", () => {
     expect(currentSection(rows(-700, 100), 120, { chosen: "open" })).toBe("credential");
   });
 
+  it("takes the first of the last row at the bottom of the page, or the one the person chose", () => {
+    expect(currentSection(rows(-700, 300), 120, { atBottom: true, viewport: 900 })).toBe("credential");
+    expect(currentSection(rows(-700, 300), 120, { atBottom: true, viewport: 900, chosen: "times" })).toBe("times");
+    expect(currentSection(rows(-700, 300), 120, { atBottom: true, viewport: 900, chosen: "credential" })).toBe("credential");
+  });
+
+  it("reads a page that fits in the window from its first section, unless the person chose another", () => {
+    expect(currentSection(rows(300, 700), 120, { atBottom: true, atTop: true, viewport: 1200 })).toBe("mine");
+    expect(currentSection(rows(300, 700), 120, { atBottom: true, atTop: true, viewport: 1200, chosen: "credential" })).toBe("credential");
+    expect(currentSection(at(300, 600, 900), 120, { atBottom: true, atTop: true, viewport: 1200 })).toBe("s1");
+  });
+
   it("does not let a choice far down the page win before its section is reached", () => {
     expect(currentSection(at(-400, 100, 800), 120, { chosen: "s3" })).toBe("s2");
   });

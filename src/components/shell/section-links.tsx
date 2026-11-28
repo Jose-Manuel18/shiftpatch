@@ -47,7 +47,7 @@ export function SectionLinks({ sections }: { sections: readonly SectionLink[] })
         return node ? [{ id, top: node.getBoundingClientRect().top }] : [];
       });
       const atBottom = window.innerHeight + window.scrollY >= root.scrollHeight - 2;
-      const next = currentSection(tops, line, { atBottom, viewport: window.innerHeight, chosen: chosen.current });
+      const next = currentSection(tops, line, { atBottom, atTop: window.scrollY <= 0, viewport: window.innerHeight, chosen: chosen.current });
       setCurrent(next);
       if (next !== chosen.current) chosen.current = undefined;
     };
@@ -63,6 +63,18 @@ export function SectionLinks({ sections }: { sections: readonly SectionLink[] })
       window.removeEventListener("resize", schedule);
     };
   }, [nav, sections]);
+
+  // Any other link to a section (the nurse's "Go to Credential", the quick jump) chooses it too, as a section link does.
+  useEffect(() => {
+    const onHash = () => {
+      const id = window.location.hash.slice(1);
+      if (!sections.some((section) => section.id === id)) return;
+      chosen.current = id;
+      setCurrent(id);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [sections]);
 
   // On a narrow phone the row of links scrolls sideways: keep the section being read in view. Only the row moves, never the page.
   useEffect(() => {

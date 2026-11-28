@@ -267,10 +267,10 @@ Tests never run on native Windows (owner's rule, 2026-11-28: they are very slow 
 (Ubuntu) on the owner's Windows PC with the project on WSL's own disk (`~/t3-offload/shiftpatch`, never under `/mnt/c`, which is the
 Windows disk). In WSL run pnpm through Corepack, one step at a time: `corepack pnpm install`, `corepack pnpm typecheck`, `corepack pnpm
 lint`, `corepack pnpm test` (`packageManager` in `package.json` pins pnpm 11.4.0). Copy the project into a scratch folder that has a
-`.git` (the `prepare` script runs `git config`), and delete the folder when done. On 2026-11-28 the type check, the lint and the 805 unit
-tests ran there in under 3 minutes. The browser suite cannot run in that WSL yet: Chromium needs `libnspr4`, `libnss3` and `libasound2`,
-which are not installed. `pnpm e2e` runs on the Mac: all 71 browser tests passed on 2026-11-28, in under 2 minutes. A big build or a
-long script that is not a test can still go to the Windows PC.
+`.git` (the `prepare` script runs `git config`), and delete the folder when done. On 2026-11-28 the type check, the lint, the unit
+tests (31 files) and the production build ran there in about 5 minutes. The browser suite cannot run in that WSL yet: Chromium needs
+`libnspr4`, `libnss3` and `libasound2`, which are not installed. `pnpm e2e` runs on the Mac: all 74 browser tests passed on 2026-11-28,
+in under 2 minutes. A big build or a long script that is not a test can still go to the Windows PC.
 
 ```sh
 DATABASE_URL=postgres://postgres@127.0.0.1:5432/volume pnpm db:volume      # migrates, wipes, loads the seed and the volume (about a minute when F7 ran it)

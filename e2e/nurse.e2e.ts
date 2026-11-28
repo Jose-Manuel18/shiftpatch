@@ -172,7 +172,13 @@ test.describe("nurse", () => {
     await expect(notice).toContainText("Claims for later shifts are refused until an admin approves a new one.");
     await expect(notice.getByRole("link", { name: "Go to Credential" })).toHaveAttribute("href", "#credential");
     // It is information. The claim buttons stay as they are.
+    await expect(page.getByTestId("shift-claim-button")).toHaveCount(2);
     for (const button of await page.getByTestId("shift-claim-button").all()) await expect(button).toBeEnabled();
+    // Its link goes to the Credential section, and the section links say so (not "Timesheets", which sits beside it).
+    await notice.getByRole("link", { name: "Go to Credential" }).click();
+    await expect(page).toHaveURL(/#credential$/);
+    await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Credential" })).toHaveAttribute("aria-current", "location");
+    await expect(page.getByTestId("credential-upload-input")).toBeInViewport();
 
     // In good standing there is no notice, only the line beside the id.
     await signIn(page, PEOPLE.nurse1);

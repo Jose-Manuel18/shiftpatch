@@ -38,6 +38,8 @@ const smallTargets = (page: Page) =>
 
 const ROLE_PAGES = [
   { person: PEOPLE.nurse1, ready: (page: Page) => page.getByTestId("shift-claim-button").first(), records: ["/shifts/shift-1"] },
+  // The nurse whose credential expired: the notice under the name, with its link, is only on this nurse's page.
+  { person: PEOPLE.nurse2, ready: (page: Page) => page.locator(".standing"), records: [] },
   { person: PEOPLE.agencyA, ready: (page: Page) => page.getByTestId("agency-post-shift-button"), records: ["/shifts/shift-2"] },
   { person: PEOPLE.admin, ready: (page: Page) => page.getByTestId("admin-shift-status-badge").first(), records: ["/shifts/shift-2", "/nurses/nurse-1", "/agencies/agency-a"] },
 ];

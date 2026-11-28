@@ -299,9 +299,10 @@ highlighter marks, and Linear's lists (row density, keyboard reach, no ornament)
   agency's list (it carries the status, the nurse and the cancel pair). Under that the rows restack as
   on a phone and the sort is the select in the bar, while the bar itself stays the desk's bar. The
   nurse's lists are two lines at every width (section 5, "The shift list and the tables").
-- **A bar in half a page** (the nurse's page from 1024 px) is two short rows when it has a search or
-  paging: what narrows the list (search, dates, sort), then where you are in it (the count, rows per
-  page, the arrows, "Export CSV"). A bar with neither stays one row.
+- **A bar in half a page** (the nurse's page from 1024 px) is two short rows: what narrows the list
+  (search, dates, sort), then where you are in it (the count, rows per page, the arrows, "Export CSV").
+  Every bar breaks the same way, so two lists side by side start level. A custom date range adds a row.
+  A control that takes focus is scrolled 176 px clear of the pinned bars there, not 120 px.
 - **Touch, at any width.** On a touch screen (`pointer: coarse`) every target is 44 px, so a tablet
   gets the desk's layout with a finger's targets.
 - **Stacking order:** section bar 20, section links 25, banner 30, quick jump 40.
@@ -538,8 +539,10 @@ One small group of three, in the signed-in top bar: **System**, **Light**, **Dar
   banner (a plain `surface` strip, no border, no rounding), and each section's own bar pins under it. The section being
   read is marked like the current filter (`aria-current="location"`, ink fill). A link that was just pressed stays
   marked even when the page is too short to scroll to its section. Sections that sit side by side (the nurse's page on a
-  desk) share a top edge, so scrolling cannot tell them apart: the first of the row is marked, unless the person just pressed the link of
-  another one in that row. On a phone it stays one row, links 44 px tall,
+  desk) share a top edge, so scrolling cannot tell them apart: the first of the row is marked, unless the person just chose
+  another one in that row. That holds at the bottom of the page too: the first of the last row, not always the last section. Any link
+  to a section chooses it, not only a section link (the nurse's "Go to Credential", the quick jump). A page that fits in the window
+  was never scrolled, so its first section is the one marked. On a phone it stays one row, links 44 px tall,
   with no padding above or below (44 px in all). When the row is wider than the screen it scrolls sideways, and the link of
   the section being read is brought into view. Only the row moves, never the page.
 - **Back link:** on a record page, an arrow and the name of the role page.
@@ -580,7 +583,8 @@ The signature component, and the one the automated checks read most.
   it. The first line is when: weekday, date, start and end, length. The second is what: role, agency,
   shift id. The action sits beside the two lines, so the eye never crosses the page to find the
   button. Where it does not fit beside them (the cancel pair in a column under about 620 px, or on a
-  phone) it drops under them, left aligned, for every row of the list, so the rows keep one shape.
+  phone) it drops under them, left aligned, for every row of the list, so the rows keep one shape, and
+  14 px under the words, so the shift id's touch area never reaches the cancel button.
   There is no heading row of column names.
 - **Table** (admin shifts, credentials, cancellations, audit log, timesheets): a real `<table>` with a
   heading row (`<th scope="col">`). A sortable heading is a button; the sorted one shows an arrow and
@@ -983,7 +987,9 @@ Timesheets. Under 1024 px they are one column in this order.
   passed. "Status": the server's word (`pending`, `approved`, `rejected`). The upload time shows on a
   phone too.
 - **The upload form in half a page:** the file takes the row, the expiry date and "Upload credential"
-  sit under it. The form and the list under it are one surface, not two boxes.
+  sit under it.
+- **Two links in one cell, on a touch screen:** the id and the file each get a line 44 px tall of their
+  own, so their touch areas never overlap.
 - **Empty states:** Open shifts: "No open shifts right now. New shifts appear here as agencies post
   them." My shifts: "You hold no shifts. Claim an open shift and it shows here." (Open shifts is no
   longer "above": it is beside on a desk and below on a phone.) Credentials: "No

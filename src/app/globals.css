@@ -1719,7 +1719,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
+  /* 14 px between the words and an action under them: on a touch screen the shift id's touch area reaches 13 px below it. */
+  gap: 0.875rem 1rem;
   padding: 0.75rem 1rem;
 }
 .shifts.stack .info {
@@ -1765,14 +1766,6 @@
   flex: none;
 }
 
-/* The upload form and the list of credentials under it are one surface, not two boxes. */
-.duo #credential .panel {
-  margin-bottom: 0;
-  border-bottom: 0;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
 /*
  * Under a credential's id: its file and when it went up. The time never breaks in the middle, except on the narrowest
  * phones. A long file name with no spaces breaks where it must, so it cannot widen the table.
@@ -1786,6 +1779,19 @@
 @media (max-width: 359px) {
   #credential .tt .sub .mono {
     white-space: normal;
+  }
+}
+/*
+ * On a touch screen a link is a 44 px target. A credential's id and its file are two links, one under the other: each gets a
+ * line 44 px tall of its own, so their touch areas never overlap (the padding other table links use would make them).
+ */
+@media (max-width: 719px), (pointer: coarse) {
+  #credential .tt td:first-child a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding-block: 0;
   }
 }
 
@@ -1835,7 +1841,7 @@
     row-gap: 2.5rem;
   }
   .shifts.stack > li {
-    padding-inline: var(--gutter);
+    padding: 0.875rem var(--gutter);
   }
   /* The words take the line, and the way to the Credential section sits under them. */
   .standing {
@@ -1892,10 +1898,23 @@
   }
 }
 
-/* In the narrowest two columns the search takes the row, and the dates and the sort sit under it. */
+/* In the narrowest two columns the search gives up room, so the bar is still two rows and the two lists start level. */
 @media (min-width: 1024px) and (max-width: 1179px) {
   .duo .toolbar .search {
-    flex-basis: 100%;
+    flex: 1 1 7rem;
+    min-width: 7rem;
+  }
+}
+/*
+ * Focus is never hidden under the pinned bars (WCAG 2.2, 2.4.11). A bar in half a page is two rows, three with a custom date
+ * range, so a control that takes focus is scrolled further clear than on the other pages.
+ */
+@media (min-width: 1024px) {
+  .duo .shifts > li,
+  .duo .shifts > li :is(a, button, select, input),
+  .duo .tt tbody tr,
+  .duo .tt tbody :is(a, button, select, input, summary) {
+    scroll-margin-top: calc(var(--pinned-top) + var(--sections-top, 0px) + 11rem);
   }
 }
 
