@@ -617,6 +617,10 @@ cancels with the reason shown:
   agency or the admin reports. The nurse can still pick `no-show`: the API allows either reason
   (AGENTS.md rule 29).
 - **For an agency and the admin:** `no-show` when the shift has started, `advance` when it has not.
+- **A hint, never a block.** When `advance` is picked on a shift that has started, one muted line in
+  the label size sits under the pair: "Shift started. Pick advance only if notice came before the
+  start." The select points to it (`aria-describedby`). The reason means when the notice came, not
+  when it is recorded, so the cancel still goes through with the reason shown (AGENTS.md rule 29).
 
 There is no confirm dialog. The banner says "Shift cancelled", the row updates, and the cancellation
 is listed.

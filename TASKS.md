@@ -309,6 +309,11 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   login 401, neutral `cancelled` email kind chip, and doc sync).
   Depends on: F7, F8, F9.
   Done 2026-11-27 (pull request #52, merged into `qa`).
+- [x] **F11. Hint when "advance" is picked on a started shift.** Asked by the owner 2026-11-28. The cancel
+  pair shows "Shift started. Pick advance only if notice came before the start." under the select and the
+  button. Display only: either reason is still accepted (rule 29), so the spec's seed shifts, all dated in the
+  past, can still be cancelled with `advance`.
+  Depends on: F3, F4.
 
 ## Delivery
 

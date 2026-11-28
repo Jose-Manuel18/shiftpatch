@@ -67,6 +67,19 @@ test.describe("agency", () => {
     await expect(row.getByTestId("shift-cancel-button")).toHaveCount(0);
   });
 
+  test("advance on a started shift shows a hint and still cancels", async ({ page }) => {
+    await signIn(page, PEOPLE.agencyA);
+    const row = shiftRow(page, "shift-2");
+    const hint = row.getByText("Shift started. Pick advance only if notice came before the start.");
+    await expect(row.getByRole("combobox")).toHaveValue("no-show");
+    await expect(hint).toHaveCount(0);
+    await row.getByRole("combobox").selectOption("advance");
+    await expect(hint).toBeVisible();
+    await row.getByTestId("shift-cancel-button").click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift cancelled");
+    await expect(row).toContainText("open");
+  });
+
   test("the timesheet shows the filled shift", async ({ page }) => {
     await signIn(page, PEOPLE.agencyA);
     const table = page.getByTestId("timesheet-table");

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chunkIds, idsToAsk, parsePeople } from "@/lib/client/directory";
 import { exportHref } from "@/lib/client/export-url";
 import { emptyPostShift, fieldError, rememberPost, toPostPayload, validatePostShift } from "@/lib/client/post-shift";
-import { defaultCancelReason, describeShift, formatShiftLength, hasStarted, isDate, isTime, shiftSpan, weekday } from "@/lib/client/shift-time";
+import { defaultCancelReason, describeShift, showLateAdvanceHint, formatShiftLength, hasStarted, isDate, isTime, shiftSpan, weekday } from "@/lib/client/shift-time";
 
 /** A device date and time: year, month (1 to 12), day, hour, minute. */
 const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min);
@@ -74,6 +74,15 @@ describe("shift time", () => {
     expect(defaultCancelReason(shift, at(2026, 11, 26, 20))).toBe("no-show");
     expect(defaultCancelReason(shift, at(2026, 11, 26, 8))).toBe("advance");
     expect(defaultCancelReason({ date: "2026-10-03", startTime: "07:00" }, at(2026, 11, 27))).toBe("no-show");
+  });
+
+  it("hints only when advance is picked on a shift that has started", () => {
+    const shift = { date: "2026-11-26", startTime: "19:00" };
+    expect(showLateAdvanceHint(shift, "advance", at(2026, 11, 26, 20))).toBe(true);
+    expect(showLateAdvanceHint(shift, "advance", at(2026, 11, 26, 19))).toBe(true);
+    expect(showLateAdvanceHint(shift, "advance", at(2026, 11, 26, 8))).toBe(false);
+    expect(showLateAdvanceHint(shift, "no-show", at(2026, 11, 26, 20))).toBe(false);
+    expect(showLateAdvanceHint(shift, "advance", undefined)).toBe(false);
   });
 });
 
