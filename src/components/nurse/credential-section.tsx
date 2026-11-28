@@ -6,10 +6,12 @@
 //    two inputs and none to a button, so a check may fill only those two);
 //  - by the button or Enter, at once, with whatever is in the fields.
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/client/api";
 import { fetchList } from "@/lib/client/fetch-list";
 import { localToday } from "@/lib/client/date-window";
+import { recordHref } from "@/lib/client/links";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import {
   AUTO_UPLOAD_MS,
@@ -98,17 +100,20 @@ function CredentialRow({ credential, marked }: { credential: Credential; marked:
   const expired = credential.expiresOn < localToday();
   return (
     <tr className={marked ? "is-new" : undefined}>
-      {/* The file is what the nurse knows it by. Its id and when it went up sit under it, so the list fits half a page. */}
+      {/* The id is the credential's name and the way to its own page. Its file and when it went up sit under it, so the list fits half a page. */}
       <td>
-        {credential.hasFile ? (
-          <a href={`/api/credentials/${credential.id}/file`} target="_blank" rel="noopener">
-            {credential.fileName ?? "File"}
-          </a>
-        ) : (
-          <span className="muted">No file on record</span>
-        )}
+        <Link className="m" href={recordHref("credential", credential.id)}>
+          {credential.id}
+        </Link>
         <span className="sub">
-          <span className="mono">{credential.id}</span>, uploaded <span className="mono">{formatInstant(credential.createdAt)}</span>
+          {credential.hasFile ? (
+            <a href={`/api/credentials/${credential.id}/file`} target="_blank" rel="noopener">
+              {credential.fileName ?? "File"}
+            </a>
+          ) : (
+            "No file (seed data)"
+          )}
+          , uploaded <span className="mono">{formatInstant(credential.createdAt)}</span>
         </span>
       </td>
       {/* The date never breaks. The tag may drop under it where the table is narrow, so the file's name keeps its room. */}

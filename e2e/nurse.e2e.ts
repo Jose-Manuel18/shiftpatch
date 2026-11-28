@@ -93,6 +93,23 @@ test.describe("nurse", () => {
     await expect(page.getByTestId("credential-expiry-date-input")).toHaveValue("");
   });
 
+  test("a credential opens on its own page, which says why the seed credential has no file", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await section(page, "Credential").getByRole("link", { name: "cred-1" }).click();
+    await expect(page).toHaveURL(/\/credentials\/cred-1$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("cred-1");
+    await expect(page.locator(".record-head")).toContainText("Approved. It covers shifts dated through 2027-01-01.");
+    await expect(page.getByText("No file. This credential comes from the seed data, which gives only its expiry date.")).toBeVisible();
+    await expect(page.getByText("Approved in the seed data. Nobody reviewed it in the app.")).toBeVisible();
+  });
+
+  test("another nurse's credential reads as not found, never as someone else's", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await page.goto("/credentials/cred-2");
+    await expect(page.locator(".empty[role=alert]")).toContainText("Credential not found");
+    await expect(page.getByText("James Cook")).toHaveCount(0);
+  });
+
   test("a file the server refuses puts its exact words in the banner", async ({ page }) => {
     await signIn(page, PEOPLE.nurse1);
     await page.getByTestId("credential-upload-input").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });

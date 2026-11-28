@@ -127,7 +127,8 @@ The spec defines none of these. `README.md` lists every route and its parameters
 36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
     who am I (`GET /api/me`), the person's own analytics switch (`GET` and `PUT /api/me/analytics`, rule 56), shift counts (all, and per agency), CSV export (audit log, timesheets), the email log (`GET /api/emails`, admin only: every notification, held or sent to a demo inbox only, see README, "Email notifications"),
     logout (`POST /api/auth/logout`), one shift (`GET /api/shifts/:id`, the spec's shift shape, 404
-    `Shift not found`), the directory (`GET /api/directory`: `ids` or `q`, answering `{ people: [{ id, name, role }] }`;
+    `Shift not found`), one credential (`GET /api/credentials/:id`, the list's shape without the file, owner nurse and admin,
+    rule 54 for a nurse; owner approved 2026-11-28), the directory (`GET /api/directory`: `ids` or `q`, answering `{ people: [{ id, name, role }] }`;
     the admin sees everyone, an agency every agency and the nurses of its own shifts, a nurse every agency and themself;
     people a caller may not see are left out, never a 403), and the opt-in cookie sign-in (login with `X-Auth-Mode: cookie`).
     Routes also accept that cookie when there is no `Authorization` header (the header wins), and a

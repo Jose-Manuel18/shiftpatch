@@ -1773,12 +1773,18 @@
   border-bottom-right-radius: 0;
 }
 
-/* Under a credential's file name: its id and when it went up. Neither breaks in the middle, except on the narrowest phones. */
-.tt .sub .mono {
+/*
+ * Under a credential's id: its file and when it went up. The time never breaks in the middle, except on the narrowest
+ * phones. A long file name with no spaces breaks where it must, so it cannot widen the table.
+ */
+#credential .tt .sub {
+  overflow-wrap: anywhere;
+}
+#credential .tt .sub .mono {
   white-space: nowrap;
 }
 @media (max-width: 359px) {
-  .tt .sub .mono {
+  #credential .tt .sub .mono {
     white-space: normal;
   }
 }

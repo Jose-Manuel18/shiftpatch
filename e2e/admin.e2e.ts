@@ -74,4 +74,18 @@ test.describe("admin", () => {
     const busyCount = await page.evaluate(() => (window as unknown as { __busyCount: number }).__busyCount);
     expect(busyCount).toBe(0);
   });
+  test("an upload opens on its credential page, where the admin approves it", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await page.getByTestId("credential-upload-input").setInputFiles({ name: "license.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF\n") });
+    await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
+    await expect(page.getByTestId("notification-banner")).toHaveText("Credential uploaded");
+    await signIn(page, PEOPLE.admin);
+    await page.goto("/credentials/cred-3");
+    await expect(page.locator(".record-head")).toContainText("Maria Lopez's credential. Waiting for an admin.");
+    await expect(page.getByRole("link", { name: "Open file" })).toBeVisible();
+    await page.getByRole("button", { name: /^Approve cred-3/ }).click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Credential approved");
+    await expect(page.locator(".record-head")).toContainText("Approved. It covers shifts dated through 2027-12-31.");
+    await expect(page.getByText("Approved by Alex Kim")).toBeVisible();
+  });
 });

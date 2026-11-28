@@ -210,8 +210,8 @@ Each point is written into the section named here.
    names is gone, and the sort is the select in the bar (section 5, "The shift list and the tables").
 4. **A credential that blocks claims is a notice under the name**, tinted, with the way to the Credential section. In good standing
    it stays one quiet line (section 7, "Nurse").
-5. **The credential list is three columns** (credential, expires, status), so it fits half a page. The id and the upload time sit
-   under the file name. Nothing is left out (section 7, "Nurse").
+5. **The credential list is three columns** (credential, expires, status), so it fits half a page. The file and the upload time sit
+   under the id. Nothing is left out (section 7, "Nurse").
 6. **Section links know about side-by-side sections** (section 5, "Navigation").
 
 **Design lead decisions, 2026-11-27 (task F7, the phone and accessibility pass).** Each one is written
@@ -976,13 +976,14 @@ Timesheets. Under 1024 px they are one column in this order.
   words in the banner, for example "File must be a PDF, JPG or PNG under 4 MB". The fields keep what
   they held so the person can change one. No answer: "Could not reach the server. Check the list
   before trying again."
-- **Credential list:** three columns, so it fits half a page. "Credential": the file name (a link that
-  opens the nurse's own file) or "No file on record" for a seed credential, and under it the id and
-  when it was uploaded ("cred-2, uploaded 2026-11-27 21:54"). "Expires": the expiry date, with an
-  `expired` tag when the date has passed. "Status": the server's word (`pending`, `approved`,
-  `rejected`). The upload time shows on a phone too.
+- **Credential list:** three columns, so it fits half a page (task F12). "Credential": the id (a link to
+  the credential's page, task F11), and under it the file name (a link that opens the nurse's own file)
+  or "No file (seed data)" for a seed credential, then when it was uploaded ("No file (seed data),
+  uploaded 2026-11-27 21:54"). "Expires": the expiry date, with an `expired` tag when the date has
+  passed. "Status": the server's word (`pending`, `approved`, `rejected`). The upload time shows on a
+  phone too.
 - **The upload form in half a page:** the file takes the row, the expiry date and "Upload credential"
-  sit under it.
+  sit under it. The form and the list under it are one surface, not two boxes.
 - **Empty states:** Open shifts: "No open shifts right now. New shifts appear here as agencies post
   them." My shifts: "You hold no shifts. Claim an open shift and it shows here." (Open shifts is no
   longer "above": it is beside on a desk and below on a phone.) Credentials: "No
@@ -1070,8 +1071,8 @@ updated.
 - **A row of Shifts** prints: checkbox (filled rows), weekday, date, times, role, agency (a link to
   `/agencies/[id]`), the badge, the nurse (a link to `/nurses/[id]`) or "Nobody yet", shift id (a
   link), and the cancel pair on filled rows.
-- **Credentials:** nurse (name, with nurse id and credential id under it), file name (opens
-  `GET /api/credentials/{id}/file` in a new tab; "No file on record" for seed rows), expiry date,
+- **Credentials:** nurse (name, with nurse id and credential id under it; the credential id links to its
+  page), file name (opens `GET /api/credentials/{id}/file` in a new tab; "No file (seed data)" for seed rows), expiry date,
   uploaded at, status, then "Approve" and "Reject" on pending rows. One click each. Success:
   "Credential approved" or "Credential rejected". Refused: the server's words, for example
   "Credential was already reviewed". **There is no bulk approve.** Approving means someone looked at
@@ -1149,8 +1150,24 @@ approve and reject), Shifts held (`claimedBy`), Timesheets (`nurseId`).
 **Agency (`/agencies/[id]`), admin only.** Title: the agency's name and id. Sections, built from the
 agency page's components without the post form: Shifts with counts, Timesheets (`agencyId`).
 
-A credential, a cancellation, a timesheet line and an audit row have no page of their own. A
-credential lives on its nurse's page. A cancellation and a timesheet line live on their shift's page.
+**Credential (`/credentials/[id]`), the nurse it belongs to and the admin (task F11, owner 2026-11-28).**
+An agency goes to its own page. Loads from `GET /api/credentials/:id`. Title: the credential id in the
+mono cut, with its status tag. One line under it: "Your credential." (the admin: "Maria Lopez's
+credential.") and where it stands: "Approved. It covers shifts dated through 2027-01-01.", "Expired on
+2026-06-01. It covers only shifts dated through that day.", "Waiting for an admin. It allows no claims
+until it is approved." or "Rejected. It allows no claims."
+
+1. A pinned bar: "Open file" when there is one; "Approve" and "Reject" for the admin on a pending
+   credential (the same buttons and banner lines as the Credentials list); the admin's audit log link.
+2. Credential: a two-column list of facts. Nurse, expires (with the `expired` tag), file (its name, or
+   "No file. This credential comes from the seed data, which gives only its expiry date."), status,
+   review ("Approved by Alex Kim on ...", "Waiting for an admin to open the file and approve or reject
+   it.", or "Approved in the seed data. Nobody reviewed it in the app."), uploaded (seed: loaded).
+
+A nurse who opens a credential that is not theirs, and anyone who opens an unknown id, sees
+"Credential not found" and the back link: the page never says that someone else's credential exists.
+
+A cancellation, a timesheet line and an audit row have no page of their own. A cancellation and a timesheet line live on their shift's page.
 An audit row is reached by the audit log's URL with its search.
 
 ### Phone and accessibility check (task F7, 2026-11-27)
