@@ -70,6 +70,12 @@ describe("routing by role", () => {
     expect(guardRoute("/admin", signedIn(alex))).toEqual({ kind: "allow" });
   });
 
+  it("lets a nurse and the admin open a credential, and sends an agency to its own page", () => {
+    expect(guardRoute("/credentials/cred-1", signedIn(maria))).toEqual({ kind: "allow" });
+    expect(guardRoute("/credentials/cred-1", signedIn(alex))).toEqual({ kind: "allow" });
+    expect(guardRoute("/credentials/cred-1", signedIn(sunrise))).toEqual({ kind: "redirect", to: "/agency" });
+  });
+
   it("lets any signed-in role open a shift", () => {
     for (const user of [maria, sunrise, alex]) expect(guardRoute("/shifts/shift-2", signedIn(user))).toEqual({ kind: "allow" });
   });
