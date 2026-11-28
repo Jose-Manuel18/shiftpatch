@@ -14,7 +14,10 @@ export function SectionLinks({ sections }: { sections: readonly SectionLink[] })
   useJumpSections(sections);
   const [nav, setNav] = useState<HTMLElement | null>(null);
   const [current, setCurrent] = useState<string | undefined>(sections[0]?.id);
-  /** The link the person just pressed. It only matters at the bottom of a short page, and ends with the first scroll away from it. */
+  /**
+   * The link the person just pressed. It matters where scrolling cannot tell sections apart: at the bottom of a short page, and
+   * among sections that sit side by side. It ends when scrolling moves on to another section.
+   */
   const chosen = useRef<string | undefined>(undefined);
 
   // The bar's real height, so each section's own bar pins right under it and a jump lands below it.
@@ -31,7 +34,7 @@ export function SectionLinks({ sections }: { sections: readonly SectionLink[] })
     };
   }, [nav]);
 
-  // Which section is being read: the last one whose top has reached the line under the pinned bars.
+  // Which section is being read: the lowest one whose top has reached the line under the pinned bars.
   useEffect(() => {
     if (!nav) return;
     let frame = 0;
@@ -44,8 +47,9 @@ export function SectionLinks({ sections }: { sections: readonly SectionLink[] })
         return node ? [{ id, top: node.getBoundingClientRect().top }] : [];
       });
       const atBottom = window.innerHeight + window.scrollY >= root.scrollHeight - 2;
-      setCurrent(currentSection(tops, line, { atBottom, viewport: window.innerHeight, chosen: chosen.current }));
-      if (!atBottom) chosen.current = undefined;
+      const next = currentSection(tops, line, { atBottom, viewport: window.innerHeight, chosen: chosen.current });
+      setCurrent(next);
+      if (next !== chosen.current) chosen.current = undefined;
     };
     const schedule = () => {
       if (frame === 0) frame = window.requestAnimationFrame(update);

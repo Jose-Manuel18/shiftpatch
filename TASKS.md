@@ -309,6 +309,16 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   login 401, neutral `cancelled` email kind chip, and doc sync).
   Depends on: F7, F8, F9.
   Done 2026-11-27 (pull request #52, merged into `qa`).
+- [ ] **F12. Lay the nurse's page out for a person: my shifts beside open shifts.** Asked by the owner
+  2026-11-28 ("it doesn't feel very human to use"; "my shifts first and then the open shifts on another
+  side"). The page stays one page with every section and every test ID in it from the first paint. What
+  changes is how it is shown: the order is My shifts, Open shifts, Credential, Timesheets; from 1024 px
+  the sections sit two by two (My shifts beside Open shifts, Credential beside Timesheets); a shift is two
+  lines at every width (when, then what) with its action beside it, and the column headings give way to
+  the sort select; a credential that blocks claims is a tinted notice under the name, not a muted
+  sentence; the credential list is three columns. Nothing asked, captured, shown or enforced is removed.
+  `docs/DESIGN.md` (section 7, "Nurse") is updated in the same pull request.
+  Depends on: F10.
 
 ## Delivery
 

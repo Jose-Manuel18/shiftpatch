@@ -68,7 +68,7 @@ export function CredentialSection() {
         q=""
         filtered={false}
         empty={{ title: "No credential on record.", text: "Upload your license above. An admin reviews it before you can claim." }}
-        skeleton={<SkeletonRows widths={[4, 8, 6, 4, 7]} />}
+        skeleton={<SkeletonRows widths={[10, 6, 4]} />}
         onClearSearch={() => undefined}
         onRetry={list.reload}
       >
@@ -77,12 +77,8 @@ export function CredentialSection() {
             <thead>
               <tr>
                 <th scope="col">Credential</th>
-                <th scope="col">File</th>
                 <th scope="col">Expires</th>
                 <th scope="col">Status</th>
-                <th scope="col" className="hide-phone">
-                  Uploaded
-                </th>
               </tr>
             </thead>
             <tbody>
@@ -102,23 +98,26 @@ function CredentialRow({ credential, marked }: { credential: Credential; marked:
   const expired = credential.expiresOn < localToday();
   return (
     <tr className={marked ? "is-new" : undefined}>
-      <td className="m">{credential.id}</td>
-      <td className={credential.hasFile ? undefined : "muted"}>
+      {/* The file is what the nurse knows it by. Its id and when it went up sit under it, so the list fits half a page. */}
+      <td>
         {credential.hasFile ? (
           <a href={`/api/credentials/${credential.id}/file`} target="_blank" rel="noopener">
             {credential.fileName ?? "File"}
           </a>
         ) : (
-          "No file on record"
+          <span className="muted">No file on record</span>
         )}
+        <span className="sub">
+          <span className="mono">{credential.id}</span>, uploaded <span className="mono">{formatInstant(credential.createdAt)}</span>
+        </span>
       </td>
-      <td className="m strong">
-        {credential.expiresOn} {expired && <Tag tone="bad">expired</Tag>}
+      {/* The date never breaks. The tag may drop under it where the table is narrow, so the file's name keeps its room. */}
+      <td className="strong">
+        <span className="m">{credential.expiresOn}</span> {expired && <Tag tone="bad">expired</Tag>}
       </td>
       <td>
         <Tag>{credential.status}</Tag>
       </td>
-      <td className="m hide-phone">{formatInstant(credential.createdAt)}</td>
     </tr>
   );
 }

@@ -29,6 +29,32 @@ describe("which section is being read", () => {
     expect(currentSection(tops, 120, { atBottom: true, viewport: 900, chosen: "nope" })).toBe("s3");
   });
 
+  // The nurse's page on a desk: My shifts beside Open shifts, then Credential beside Timesheets.
+  const rows = (first: number, second: number) => [
+    { id: "mine", top: first },
+    { id: "open", top: first },
+    { id: "credential", top: second },
+    { id: "times", top: second },
+  ];
+
+  it("takes the first of two sections that sit side by side", () => {
+    expect(currentSection(rows(300, 900), 120)).toBe("mine");
+    expect(currentSection(rows(-40, 560), 120)).toBe("mine");
+    expect(currentSection(rows(-700, 100), 120)).toBe("credential");
+  });
+
+  it("keeps the one the person chose among sections side by side, and only among them", () => {
+    expect(currentSection(rows(300, 900), 120, { chosen: "open" })).toBe("open");
+    expect(currentSection(rows(-40, 560), 120, { chosen: "open" })).toBe("open");
+    expect(currentSection(rows(-700, 100), 120, { chosen: "times" })).toBe("times");
+    // The page has moved on to the next row: a choice in the row above no longer holds.
+    expect(currentSection(rows(-700, 100), 120, { chosen: "open" })).toBe("credential");
+  });
+
+  it("does not let a choice far down the page win before its section is reached", () => {
+    expect(currentSection(at(-400, 100, 800), 120, { chosen: "s3" })).toBe("s2");
+  });
+
   it("says nothing when the page has no sections", () => {
     expect(currentSection([], 120)).toBeUndefined();
   });

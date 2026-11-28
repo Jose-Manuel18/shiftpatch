@@ -14,7 +14,7 @@ import { useListData, useListUrl } from "@/components/list/use-list";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { usePageSync, useMarked } from "@/components/list/sync";
 import { ClaimButton } from "@/components/shifts/page-actions";
-import { ShiftLine, ShiftsHead } from "./shift-line";
+import { ShiftLine } from "./shift-line";
 
 export const OPEN_LIST: ListConfig = { prefix: "open", sorts: ["date", "role", "agencyName"], defaultSort: "date", defaultRows: 25 };
 
@@ -24,7 +24,7 @@ const SORTS = sortOptions([
   { field: "agencyName", asc: "Agency A to Z", desc: "Agency Z to A" },
 ]);
 
-/** Every open shift from every agency, soonest first (DESIGN.md "Nurse", section 1). One page of rows, asked of the server. */
+/** Every open shift from every agency, soonest first (DESIGN.md "Nurse", section 2). One page of rows, asked of the server. */
 export function OpenShifts() {
   const { state, href, go } = useListUrl(OPEN_LIST);
   const dates = useDateWindow("open", "shifts");
@@ -49,7 +49,7 @@ export function OpenShifts() {
       <ListBar label="Open shifts" filters={Number(hasWindow(range))}>
         <SearchField name="open.q" label="Search open shifts" placeholder="Search role, agency or shift id" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
         <DateWindowControl prefix="open" kind="shifts" label="open shifts" window={dates.window} go={dates.go} />
-        <SortSelect label="open shifts" name="open.sort" value={state.sort} options={SORTS} onSort={(sort) => go({ sort })} />
+        <SortSelect always label="open shifts" name="open.sort" value={state.sort} options={SORTS} onSort={(sort) => go({ sort })} />
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
         <Pager state={state} total={list.total} label="open shifts" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
@@ -67,8 +67,7 @@ export function OpenShifts() {
         onClearSearch={() => go({ q: "" })}
         onRetry={list.reload}
       >
-        <ShiftsHead sort={state.sort} onSort={(sort) => go({ sort })} />
-        <ul className="shifts" aria-labelledby="open-shifts-h">
+        <ul className="shifts stack" aria-labelledby="open-shifts-h">
           {list.rows.map((shift) => (
             <ShiftLine key={shift.id} shift={shift} testId="shift-list-item" marked={marked.has(shift.id)}>
               <ClaimButton shift={shift} />
