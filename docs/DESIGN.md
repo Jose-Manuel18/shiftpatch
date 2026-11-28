@@ -249,10 +249,10 @@ highlighter marks, and Linear's lists (row density, keyboard reach, no ornament)
 
 **Key Characteristics:**
 
-- Flat. No cards, no shadows, no gradients. Hairlines and space do the grouping.
-- One accent, the marker yellow, used on open shifts and almost nowhere else.
+- Crisp surfaces, one plain border or none, no card shadows, no decorative stripes, no gradients.
+- Brand teal (`--brand`) for primary actions, active filters/controls and the wordmark, paired with a soft blue open-shift marker (`--marker`) and semantic status pills (`ok`, `warn`, `bad`).
 - Data is printed as the server sends it: `shift-2`, `2026-10-03`, `07:00`, `open`.
-- Every list has its own pinned bar above it with search, filters, count and paging.
+- Every list has its own plain, borderless pinned bar above it with search, filters, count and paging.
 - One long page per role. Nothing hidden behind a tab or a menu.
 - Legibility over style: a typeface made for it, 24-hour figures in a fixed-width face.
 
@@ -316,48 +316,39 @@ Motion reports a change of state and nothing else. No page-load sequences, no sc
 
 ## 2. Colors
 
-A printed sheet: warm paper, near-black ink, and one highlighter. Every neutral leans a hair toward
-the marker's hue (100), so the page reads as one material.
+A clinical, high-contrast roster (updated in task F10): cool slate neutrals, teal brand actions, a soft blue marker for open shifts, and restrained semantic pills.
 
 ### Primary
 
-- **Marker Yellow** (`marker`, text on it `on-marker`): the highlighter. It fills the `open` tag, the
-  word "Patch" in the wordmark, and the background of a row that just changed. In the dark theme it
-  becomes a dark olive fill with yellow text, so a column of open shifts does not glare.
+- **Clinical Teal** (`brand`, text on it `on-brand`, ink `brand-ink`, tint `brand-tint`, selected-row `row-highlight`): primary buttons, the current filter/theme/section selection, focus rings, the wordmark badge, and a row that just changed or is ticked for bulk action.
+- **Open Marker Blue** (`marker`, text on it `on-marker`, border `marker-border`): fills the `open` status pill so open shifts stand out without judgment.
 
 ### Secondary
 
-- **Signed Green** (`ok` on `ok-tint`): something was accepted. The success banner and the `approved`
-  tag. Nothing else.
-- **Refusal Red** (`bad` on `bad-tint`): something was refused, or undoes something. The error banner,
-  the `cancelled`, `rejected`, `expired` and `denied` tags, and the text of the "Cancel shift" and
-  "Reject" buttons.
+- **Signed Green** (`ok` on `ok-tint`, border `ok-border`): something was accepted or filled. The success banner and the `approved`, `filled`, `sent` and `ok` pills.
+- **Pending Amber** (`warn` on `warn-tint`, border `warn-border`): waiting on a person or held for delivery. The `pending` and `held` pills.
+- **Refusal Red** (`bad` on `bad-tint`, border `bad-border`): something was refused, or undoes something. The error banner, the `rejected`, `expired`, `denied` and `failed` pills, and the text of the "Cancel shift" and "Reject" buttons.
 
 ### Neutral
 
-- **Roster Paper** (`paper`): the page. Also the fill of inputs and secondary buttons.
-- **Clipboard** (`surface`): the second layer. Pinned bars, the form panels, the hover of a row.
-- **Pressed Paper** (`sunken`): the third layer. Neutral tags, button hover, skeleton bars, the
-  selected row.
-- **Hairline** (`rule`): the 1 px line under every row and around nothing else.
-- **Field Edge** (`rule-strong`): the 1 px edge of inputs and secondary buttons. It holds 3:1 against
-  paper, so a control is visible without its label.
-- **Ink** (`ink`, hover `ink-hover`): text, the primary button, the current filter, the focus ring.
-- **Faded Ink** (`ink-muted`): secondary text, column headings, hints. 6.8:1 on paper.
+- **Canvas** (`canvas`): the outer page canvas.
+- **Paper** (`paper`): list containers, the sign-in card, inputs and secondary buttons.
+- **Surface** (`surface`): pinned bars, form panels, table headers and row hover.
+- **Sunken** (`sunken`): neutral tags, button hover and skeleton bars.
+- **Hairline** (`rule`): 1 px dividers and plain single-border frames.
+- **Field Edge** (`rule-strong`): the 1 px edge of inputs and secondary buttons. Holds at least 3:1 against paper in both light and dark modes.
+- **Ink** (`ink`, hover `ink-hover`): primary text and headings.
+- **Faded Ink** (`ink-muted`): secondary text, column headings and hints.
 
 ### Named Rules
 
-**The One Marker Rule.** Marker yellow means "this needs someone". It goes on open shifts and on a row
-that just changed. It is never a button color, a heading color, a border or a decoration.
+**The Restraint Rule.** Teal (`brand`) carries interactive emphasis and the `open` marker blue calls out open shifts. Neither is used as decorative card stripes, gradients or ornament.
 
-**The Word First Rule.** No status is shown by color alone. Every tag is a word, and the word is the
-server's own.
+**The Word First Rule.** No status is shown by color alone. Every tag is a word, and the word is the server's own.
 
-**The Neutral Open Rule.** An open shift is good news to a nurse and a problem to an agency. So `open`
-is never green or red. It is the marker: "look here", with no judgment.
+**The Neutral Open Rule.** An open shift is good news to a nurse and a problem to an agency. So `open` is never green or red. It is the blue marker: "look here", with no judgment.
 
-**The Current Is Ink Rule.** The thing that is chosen (the current filter, the section being read, the
-theme, the open "Filters" button, the line picked in the quick jump) is an ink fill with paper text,
+**The Current Is Brand Rule.** The thing that is chosen (the current filter, the section being read, the theme, the open "Filters" button, the line picked in the quick jump) uses the brand fill (`brand` / `on-brand`, or `brand-tint` / `brand-ink` on subtle pills), clear at a glance in both themes.
 16:1. A tone one step from the paper (1.2:1) never marks a choice by itself. In Windows high contrast
 (forced colors), where backgrounds are dropped, the same things use the system's Highlight and
 HighlightText, and a tag gets a 1 px edge.
@@ -447,13 +438,14 @@ which also shows every state side by side.
 
 ### Chips
 
-- **Status tag:** a small squared label (3 px radius) in the mono cut, lowercase, printing the
-  server's word. Neutral by default (`sunken` fill, faded ink): `filled`, `pending`, `ok`, `no-show`,
-  `advance`, and the role in the top bar.
-- **Variants:** `open` gets the marker. `approved` gets signed green. `cancelled`, `rejected`,
-  `expired` and `denied` get refusal red.
+- **Status tag:** a pill (`--radius-tag: 999px`) in the mono cut, printing the server's word verbatim
+  with no `text-transform`. Neutral by default (`sunken` fill, muted ink): `no-show`, `advance`,
+  `cancelled` (as an email kind), and the role tag in the top bar.
+- **Variants:** `open` gets the blue marker (`marker` / `on-marker`). `approved`, `filled`, `sent`
+  and `ok` get signed green (`ok-tint` / `ok`). `pending` and `held` get amber (`warn-tint` / `warn`).
+  `rejected`, `expired`, `denied` and `failed` get refusal red (`bad-tint` / `bad`).
 - **Status filter:** a row of links in a pinned bar, each a word and its count (`open 2`). The current
-  one is an ink fill with paper text and `aria-current="true"`. The counts come from the server.
+  one uses the brand fill (`brand` / `on-brand`) and `aria-current="true"`. The counts come from the server.
 
 ### Theme choice
 
@@ -488,10 +480,11 @@ One small group of three, in the signed-in top bar: **System**, **Light**, **Dar
 
 ### Cards / Containers
 
-- **There are none.** Sections sit straight on the paper.
+- **Single plain border or none, no card shadow.** The sign-in form sits in a centered single-border
+  `.login-card` on `paper` (no shadow, no decorative stripe), and lists/tables sit inside clean single-border
+  `paper` frames.
 - **Panel:** the post-a-shift form and the credential upload form sit on a plain `surface` rectangle,
-  the same tone as the bar above them, with no border and no rounding. It reads as the bar opening,
-  not as a card.
+  with no shadow and no decorative accent stripe.
 - **Internal padding:** 8 px by 12 px for bars, 12 px for panels.
 
 ### Inputs / Fields
@@ -545,7 +538,8 @@ The signature component, and the one the automated checks read most.
   "Copy voice".
 - **Life:** it stays until the next action. When an action starts, the old banner is removed at once,
   so an old message is never read as the new result. Filtering, sorting, paging and the 15-second
-  refresh are not actions and leave it alone. Reloading the page clears it.
+  refresh are not actions and leave it alone. Reloading or navigating to another page clears it
+  (except a 401 session-expired redirect, which carries its banner onto `/`).
 - **Announcing:** the strip is `role="status"` (success) or `role="alert"` (refusal). A success strip
   is put into a wrapper that is in the page from the first paint with `aria-live="polite"`: a status
   that only appears together with its text is skipped by some screen readers. A refusal is an alert,
@@ -663,7 +657,7 @@ is listed.
 - **Don't** load a whole list into the browser to filter, sort or count it there.
 - **Don't** use a dropdown that lists every nurse, agency or shift. Use a search field that asks the
   server.
-- **Don't** add a second accent color, a gradient, gradient text, a blur or a second shadow.
+- **Don't** add gradients, gradient text, backdrop blur, decorative card shadows or extra accent colors outside the tokens.
 - **Don't** use Tailwind's `dark:` variant or a raw color. The tokens already swap with the theme.
 - **Don't** open a list on a date window. Every list opens on every date.
 - **Don't** use the name or assets of the company running the trial.
@@ -1188,60 +1182,82 @@ scrollbars match the page.
 @import "tailwindcss";
 
 :root {
+  --canvas: #f8fafc;
+  --paper: #ffffff;
+  --surface: #f1f5f9;
+  --sunken: #e2e8f0;
+  --rule: #e2e8f0;
+  --rule-strong: #8a94a6;
+  --ink: #0f172a;
+  --ink-hover: #1e293b;
+  --ink-muted: #475569;
+
+  --brand: #0f6b5e;
+  --brand-hover: #0b574c;
+  --brand-active: #08473e;
+  --brand-ink: #0f6b5e;
+  --brand-tint: #f0fdfa;
+  --brand-tint-border: #99f6e4;
+  --row-highlight: #ccfbf1;
+  --on-brand: #ffffff;
+
+  --marker: #eff6ff;
+  --on-marker: #1d4ed8;
+  --marker-border: #bfdbfe;
+
+  --ok: #047857;
+  --ok-tint: #ecfdf5;
+  --ok-border: #a7f3d0;
+
+  --warn: #b45309;
+  --warn-tint: #fffbeb;
+  --warn-border: #fde68a;
+
+  --bad: #b91c1c;
+  --bad-tint: #fef2f2;
+  --bad-border: #fecaca;
+
   color-scheme: light dark;
-  --paper: oklch(0.985 0.004 100);
-  --surface: oklch(0.962 0.007 100);
-  --sunken: oklch(0.935 0.009 100);
-  --rule: oklch(0.885 0.01 100);
-  --rule-strong: oklch(0.6 0.015 100);
-  --ink: oklch(0.215 0.012 100);
-  --ink-hover: oklch(0.33 0.012 100);
-  --ink-muted: oklch(0.46 0.014 100);
-  --marker: oklch(0.925 0.155 103);
-  --on-marker: oklch(0.215 0.012 100);
-  --ok: oklch(0.44 0.11 150);
-  --ok-tint: oklch(0.955 0.035 150);
-  --bad: oklch(0.47 0.17 27);
-  --bad-tint: oklch(0.955 0.022 27);
 }
 
 /* System: no data-theme. Dark only when the device asks. An explicit Light opts out. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: oklch(0.175 0.006 100);
-    --surface: oklch(0.215 0.008 100);
-    --sunken: oklch(0.255 0.01 100);
-    --rule: oklch(0.31 0.01 100);
-    --rule-strong: oklch(0.56 0.012 100);
-    --ink: oklch(0.94 0.006 100);
-    --ink-hover: oklch(0.85 0.006 100);
-    --ink-muted: oklch(0.72 0.01 100);
-    --marker: oklch(0.37 0.075 103);
-    --on-marker: oklch(0.91 0.14 103);
-    --ok: oklch(0.8 0.12 150);
-    --ok-tint: oklch(0.28 0.05 150);
-    --bad: oklch(0.8 0.11 27);
-    --bad-tint: oklch(0.29 0.06 27);
-  }
-}
+    --canvas: #0b1116;
+    --paper: #111921;
+    --surface: #18232e;
+    --sunken: #233140;
+    --rule: #243241;
+    --rule-strong: #64748b;
+    --ink: #f1f5f9;
+    --ink-hover: #e2e8f0;
+    --ink-muted: #94a3b8;
 
-/* Dark, chosen. The same values as the block above. */
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --paper: oklch(0.175 0.006 100);
-  --surface: oklch(0.215 0.008 100);
-  --sunken: oklch(0.255 0.01 100);
-  --rule: oklch(0.31 0.01 100);
-  --rule-strong: oklch(0.56 0.012 100);
-  --ink: oklch(0.94 0.006 100);
-  --ink-hover: oklch(0.85 0.006 100);
-  --ink-muted: oklch(0.72 0.01 100);
-  --marker: oklch(0.37 0.075 103);
-  --on-marker: oklch(0.91 0.14 103);
-  --ok: oklch(0.8 0.12 150);
-  --ok-tint: oklch(0.28 0.05 150);
-  --bad: oklch(0.8 0.11 27);
-  --bad-tint: oklch(0.29 0.06 27);
+    --brand: #2dd4bf;
+    --brand-hover: #5eead4;
+    --brand-active: #14b8a6;
+    --brand-ink: #5eead4;
+    --brand-tint: #0f2e2b;
+    --brand-tint-border: #1e524c;
+    --row-highlight: #0f3533;
+    --on-brand: #042f2e;
+
+    --marker: #172554;
+    --on-marker: #93c5fd;
+    --marker-border: #1e40af;
+
+    --ok: #6ee7b7;
+    --ok-tint: #062e23;
+    --ok-border: #065f46;
+
+    --warn: #fcd34d;
+    --warn-tint: #2c1d07;
+    --warn-border: #78350f;
+
+    --bad: #fca5a5;
+    --bad-tint: #311114;
+    --bad-border: #7f1d1d;
+  }
 }
 
 /* Light, chosen. The values are the :root ones. Only the native controls need telling. */
@@ -1249,7 +1265,47 @@ scrollbars match the page.
   color-scheme: light;
 }
 
+/* Dark, chosen. The same values as the block above. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0b1116;
+  --paper: #111921;
+  --surface: #18232e;
+  --sunken: #233140;
+  --rule: #243241;
+  --rule-strong: #64748b;
+  --ink: #f1f5f9;
+  --ink-hover: #e2e8f0;
+  --ink-muted: #94a3b8;
+
+  --brand: #2dd4bf;
+  --brand-hover: #5eead4;
+  --brand-active: #14b8a6;
+  --brand-ink: #5eead4;
+  --brand-tint: #0f2e2b;
+  --brand-tint-border: #1e524c;
+  --row-highlight: #0f3533;
+  --on-brand: #042f2e;
+
+  --marker: #172554;
+  --on-marker: #93c5fd;
+  --marker-border: #1e40af;
+
+  --ok: #6ee7b7;
+  --ok-tint: #062e23;
+  --ok-border: #065f46;
+
+  --warn: #fcd34d;
+  --warn-tint: #2c1d07;
+  --warn-border: #78350f;
+
+  --bad: #fca5a5;
+  --bad-tint: #311114;
+  --bad-border: #7f1d1d;
+}
+
 @theme inline {
+  --color-canvas: var(--canvas);
   --color-paper: var(--paper);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
@@ -1258,30 +1314,36 @@ scrollbars match the page.
   --color-ink: var(--ink);
   --color-ink-hover: var(--ink-hover);
   --color-ink-muted: var(--ink-muted);
+  --color-brand: var(--brand);
   --color-marker: var(--marker);
   --color-on-marker: var(--on-marker);
   --color-ok: var(--ok);
   --color-ok-tint: var(--ok-tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
   --color-bad: var(--bad);
   --color-bad-tint: var(--bad-tint);
-  /* The wordmark's patch keeps the light marker in both themes. */
-  --color-brand-marker: oklch(0.925 0.155 103);
-  --color-brand-ink: oklch(0.215 0.012 100);
+}
+
+@theme static {
+  --color-brand-badge: #0f6b5e;
+  --color-brand-on-badge: #ffffff;
 
   --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-atkinson-mono), ui-monospace, "SF Mono", Menlo, monospace;
 
   --text-label: 0.8125rem;
   --text-data: 0.9375rem;
-  --text-heading: 1.125rem;
+  --text-heading: 1.1875rem;
   --text-title: 1.5rem;
 
-  --radius-tag: 3px;
-  --radius-control: 6px;
-  --radius-overlay: 10px;
+  --radius-tag: 999px;
+  --radius-control: 7px;
+  --radius-card: 10px;
+  --radius-overlay: 12px;
 
   --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
-  --shadow-overlay: 0 16px 40px -12px oklch(0.2 0.02 100 / 0.35);
+  --shadow-overlay: 0 20px 44px -12px rgb(15 23 42 / 0.35);
 }
 ```
 
