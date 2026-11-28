@@ -2,7 +2,8 @@
 
 // The banner (DESIGN.md "The banner"): the result of the last action, in the server's own words. One element carries
 // `notification-banner` for success and error alike, and the only text inside it is the message. It stays until the
-// next action starts, and a reload clears it. Filtering, sorting, paging and the 15-second refresh never touch it.
+// next action starts, and a reload or page navigation clears it (except a 401 redirect marked `keepAcrossNav`).
+// Filtering, sorting, paging and the 15-second refresh never touch it.
 
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";

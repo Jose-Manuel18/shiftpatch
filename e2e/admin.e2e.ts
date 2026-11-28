@@ -1,4 +1,4 @@
-import { expect, PEOPLE, signIn, test } from "./support/fixtures";
+import { expect, PASSWORD, PEOPLE, signIn, test } from "./support/fixtures";
 
 test.describe("admin", () => {
   test("sees every shift in the dashboard table, each with a status badge", async ({ page }) => {
@@ -43,5 +43,35 @@ test.describe("admin", () => {
 
     await signIn(page, PEOPLE.admin);
     await expect(page.getByTestId("audit-log-table")).toContainText("denied");
+  });
+
+  test("shows Updated time and silently refreshes a shift claimed in another session without dimming", async ({ page, request }) => {
+    await signIn(page, PEOPLE.admin);
+    const table = page.getByTestId("admin-dashboard-shift-table");
+    const badge = table.getByRole("row").filter({ hasText: "shift-1" }).getByTestId("admin-shift-status-badge");
+    await expect(badge).toHaveText("open");
+    await expect(page.getByText(/Updated \d{2}:\d{2}:\d{2}\./)).toBeVisible();
+
+    await page.evaluate(() => {
+      const body = document.querySelector("#shifts .list-body");
+      (window as unknown as { __busyCount: number }).__busyCount = 0;
+      if (!body) return;
+      new MutationObserver(() => {
+        if (body.getAttribute("aria-busy") === "true") (window as unknown as { __busyCount: number }).__busyCount += 1;
+      }).observe(body, { attributes: true, attributeFilter: ["aria-busy"] });
+    });
+
+    const login = await request.post("/api/auth/login", { data: { email: PEOPLE.nurse1.email, password: PASSWORD } });
+    expect(login.ok()).toBe(true);
+    const { token } = (await login.json()) as { token: string };
+    const claim = await request.post("/api/shifts/shift-1/claim", { headers: { Authorization: `Bearer ${token}` } });
+    expect(claim.ok()).toBe(true);
+
+    // Wait past the 1 s focus dedupe window, then trigger the silent background refresh.
+    await page.waitForTimeout(1100);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(badge).toHaveText("filled");
+    const busyCount = await page.evaluate(() => (window as unknown as { __busyCount: number }).__busyCount);
+    expect(busyCount).toBe(0);
   });
 });

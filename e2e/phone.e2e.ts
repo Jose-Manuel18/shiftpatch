@@ -50,6 +50,11 @@ for (const width of [320, 375, 414]) {
     expect(await pageOverflow(page), "sign in").toEqual([]);
     expect(await smallTargets(page), "sign in").toEqual([]);
 
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await pageOverflow(page), "/privacy").toEqual([]);
+    expect(await smallTargets(page), "/privacy").toEqual([]);
+
     for (const { person, ready, records } of ROLE_PAGES) {
       await signIn(page, person);
       await expect(ready(page)).toBeVisible();

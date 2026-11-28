@@ -67,7 +67,7 @@
     --brand-ink: #5eead4;
     --brand-tint: #0f2e2b;
     --brand-tint-border: #1e524c;
-    --row-highlight: #13423f;
+    --row-highlight: #0f3533;
     --on-brand: #042f2e;
 
     --marker: #172554;
@@ -110,7 +110,7 @@
   --brand-ink: #5eead4;
   --brand-tint: #0f2e2b;
   --brand-tint-border: #1e524c;
-  --row-highlight: #13423f;
+  --row-highlight: #0f3533;
   --on-brand: #042f2e;
 
   --marker: #172554;
@@ -1500,7 +1500,8 @@
     min-height: 2.75rem;
     min-width: 2.75rem;
   }
-  .login .wordmark {
+  .login .wordmark,
+  .privacy .wordmark {
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
@@ -1923,6 +1924,12 @@
   .shifts > li.is-picked,
   .tt tbody tr.is-picked {
     background: var(--row-highlight);
+  }
+  .shifts > li.is-picked .dow,
+  .shifts > li.is-picked .dur,
+  .tt tbody tr.is-picked .dow,
+  .tt tbody tr.is-picked .dur {
+    color: var(--ink);
   }
   .tt th.check,
   .tt td.check {
