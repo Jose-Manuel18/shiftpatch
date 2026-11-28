@@ -198,7 +198,7 @@ into the section named here.
 3. **Stitch visual polish (F10):** clinical teal primary (`--brand: #0f6b5e` light, `#2dd4bf` dark), blue `open` tag (`--marker`), green `filled`/`approved`/`sent`/`ok` and amber `pending`/`held` pill tags (`999px` radius), single-border paper containers (`--paper` on `--canvas`, no card shadows), plain borderless pinned bars (`.banner`, `.sectionbar`, `.toolbar`), centered `.login-card` with password visibility toggle, and WCAG 3:1 control borders (`--rule-strong: #8a94a6` light, `#64748b` dark). Typography remains Atkinson Hyperlegible Next and Mono with 16 px inputs.
 4. **Silent background refresh (F10):** the 15-second refresh, tab-focus refresh, and post-action syncs (`refreshKey`) update rows and `"Updated HH:MM:SS"` silently in place with no dimming or skeleton flicker. Only slow (>200 ms) user-triggered filter, search, sort or page changes dim old rows (`opacity: 0.65`).
 
-**Owner decision, 2026-11-28 (task F12): the nurse's page is laid out for a person.** The owner asked for it ("it doesn't feel
+**Owner decision, 2026-11-28 (task F13): the nurse's page is laid out for a person.** The owner asked for it ("it doesn't feel
 very human to use"; "my shifts first and then the open shifts on another side"). It is still one page, with every section and every
 test ID in it from the first paint. Only how it is shown changes. None of it changes what the page asks, captures, shows or enforces.
 Each point is written into the section named here.
@@ -276,7 +276,7 @@ highlighter marks, and Linear's lists (row density, keyboard reach, no ornament)
 
 - **One column of sections.** A role page is a page head, then its sections stacked in order of
   importance. Width is capped at 78rem and centered. The gutter is 24 px, 16 px on a phone.
-- **The nurse's page is two by two on a desk** (task F12). From 1024 px its four sections sit in two
+- **The nurse's page is two by two on a desk** (task F13). From 1024 px its four sections sit in two
   equal columns, 40 px apart: My shifts beside Open shifts, then Credential beside Timesheets. The two
   lists a nurse acts on are on screen together, so a claim is seen moving from one to the other and
   neither list pushes the other down. Under 1024 px it is one column in the same order. The order on
@@ -579,12 +579,14 @@ The signature component, and the one the automated checks read most.
 - **Shift list** (agency): one line per shift, in timetable order: weekday and date, time
   and length, role, then who and which. The action sits at the right end of the line. Under 720 px a
   line restacks: when, then what, then the action.
-- **Shift list** (nurse, task F12): two lines per shift at every width, read the way a person says
+- **Shift list** (nurse, task F13): two lines per shift at every width, read the way a person says
   it. The first line is when: weekday, date, start and end, length. The second is what: role, agency,
   shift id. The action sits beside the two lines, so the eye never crosses the page to find the
   button. Where it does not fit beside them (the cancel pair in a column under about 620 px, or on a
   phone) it drops under them, left aligned, for every row of the list, so the rows keep one shape, and
   14 px under the words, so the shift id's touch area never reaches the cancel button.
+  The cancel pair's hint, when there is one, sits under the pair at the pair's own width, so a row
+  with a hint keeps the shape of the rows around it.
   There is no heading row of column names.
 - **Table** (admin shifts, credentials, cancellations, audit log, timesheets): a real `<table>` with a
   heading row (`<th scope="col">`). A sortable heading is a button; the sorted one shows an arrow and
@@ -654,6 +656,10 @@ cancels with the reason shown:
   agency or the admin reports. The nurse can still pick `no-show`: the API allows either reason
   (AGENTS.md rule 29).
 - **For an agency and the admin:** `no-show` when the shift has started, `advance` when it has not.
+- **A hint, never a block.** When `advance` is picked on a shift that has started, one muted line in
+  the label size sits under the pair: "Shift started. Pick advance only if notice came before the
+  start." The select points to it (`aria-describedby`). The reason means when the notice came, not
+  when it is recorded, so the cancel still goes through with the reason shown (AGENTS.md rule 29).
 
 There is no confirm dialog. The banner says "Shift cancelled", the row updates, and the cancellation
 is listed.
@@ -906,7 +912,7 @@ One narrow column, 23rem wide, centered, starting a sixth of the way down the wi
 
 ### Nurse (`/nurse`)
 
-Designed for a phone first, and laid out for a person (task F12, owner's request 2026-11-28). Page
+Designed for a phone first, and laid out for a person (task F13, owner's request 2026-11-28). Page
 title: the nurse's name, with the id under it.
 
 **Where the credential stands** is said under the name, in the same words as before. It is information
@@ -980,7 +986,7 @@ Timesheets. Under 1024 px they are one column in this order.
   words in the banner, for example "File must be a PDF, JPG or PNG under 4 MB". The fields keep what
   they held so the person can change one. No answer: "Could not reach the server. Check the list
   before trying again."
-- **Credential list:** three columns, so it fits half a page (task F12). "Credential": the id (a link to
+- **Credential list:** three columns, so it fits half a page (task F13). "Credential": the id (a link to
   the credential's page, task F11), and under it the file name (a link that opens the nurse's own file)
   or "No file (seed data)" for a seed credential, then when it was uploaded ("No file (seed data),
   uploaded 2026-11-27 21:54"). "Expires": the expiry date, with an `expired` tag when the date has
@@ -1211,7 +1217,7 @@ half of F7 and is not in this list.
 |---|---|
 | **F1** App shell and sign-in | The tokens (below) with all three theme choices, the theme choice control and its cookie, both fonts, the base components of section 5 (lift the CSS from `design/mockups/states.html`), the top bar, the banner and its rules, "States of every action", the Sign in screen, the addresses table and its redirects. Also the shared list pieces every later task needs: the pinned bar, status filter, search, the "Dates" select (it sends `from` and `to` once B15 is in), count and paging, URL state, the 15-second refresh, and the five list states |
 | **F2** Nurse page | The Nurse screen: four sections, seven test IDs, the cancel pair preset to `advance`, the credential form that uploads by itself and by its button, the phone layout |
-| **F12** Nurse page, for a person | The Nurse screen's order, the two-by-two layout from 1024 px, the two-line shift, the credential notice and the three-column credential list. "Owner decision, 2026-11-28" at the top lists each point |
+| **F13** Nurse page, for a person | The Nurse screen's order, the two-by-two layout from 1024 px, the two-line shift, the credential notice and the three-column credential list. "Owner decision, 2026-11-28" at the top lists each point |
 | **F3** Agency page | The Agency screen: three sections, six test IDs, the post form, the Cancellations history |
 | **F4** Admin page | The Admin screen: five sections (B8 later added a sixth, Emails), six test IDs, the badge. Cancellations is a section here too (it was not in the task before) |
 | **F5** All-day tools | The three record pages, the quick jump, selection and "Cancel N shifts", names from the directory. No bulk approve |

@@ -319,7 +319,12 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   does not find credentials, because search does not match a credential id and that would need a new index.
   Depends on: B14, F2, F4, F5.
   Done 2026-11-28.
-- [ ] **F12. Lay the nurse's page out for a person: my shifts beside open shifts.** Asked by the owner
+- [x] **F12. Hint when "advance" is picked on a started shift.** Asked by the owner 2026-11-28. The cancel
+  pair shows "Shift started. Pick advance only if notice came before the start." under the select and the
+  button. Display only: either reason is still accepted (rule 29), so the spec's seed shifts, all dated in the
+  past, can still be cancelled with `advance`.
+  Depends on: F3, F4.
+- [ ] **F13. Lay the nurse's page out for a person: my shifts beside open shifts.** Asked by the owner
   2026-11-28 ("it doesn't feel very human to use"; "my shifts first and then the open shifts on another
   side"). The page stays one page with every section and every test ID in it from the first paint. What
   changes is how it is shown: the order is My shifts, Open shifts, Credential, Timesheets; from 1024 px
@@ -328,7 +333,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   the sort select; a credential that blocks claims is a tinted notice under the name, not a muted
   sentence; the credential list is three columns. Nothing asked, captured, shown or enforced is removed.
   `docs/DESIGN.md` (section 7, "Nurse") is updated in the same pull request.
-  Depends on: F10, F11.
+  Depends on: F10, F11, F12.
 
 ## Delivery
 
