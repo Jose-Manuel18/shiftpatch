@@ -19,7 +19,7 @@ import { useClampPage } from "@/components/list/use-clamp-page";
 import { usePageSync } from "@/components/list/sync";
 import { NextDay, ShiftId } from "@/components/shifts/shift-cells";
 import { DownloadIcon } from "@/components/ui/icons";
-import { ScrollX } from "@/components/list/scroll-x";
+import { TableFrame } from "@/components/admin/table-frame";
 
 export const TIMES_LIST: ListConfig = { prefix: "times", sorts: ["date", "hours"], defaultSort: "-date", defaultRows: 10 };
 
@@ -38,9 +38,10 @@ export function Timesheets() {
   const { tick } = usePageSync();
 
   const query = useMemo(() => toApiQuery(state, TIMES_LIST), [state]);
-  const queryKey = JSON.stringify([query, dates.window, tick]);
+  const queryKey = JSON.stringify([query, dates.window]);
   const list = useListData<Timesheet>({
     queryKey,
+    refreshKey: tick,
     load: (signal) => fetchList<Timesheet>("/api/timesheets", "timesheets", { ...query, ...windowQuery(dates.window, localToday()) }, signal),
   });
   useClampPage(list, state, go);
@@ -64,44 +65,42 @@ export function Timesheets() {
           Export CSV
         </a>
       </ListBar>
-      <ScrollX>
-        <div className="list-body" aria-busy={list.refreshing || undefined}>
-          <table className="tt tt-fit" data-testid="timesheet-table">
-            <thead>
-              <tr>
-                <SortHeader field="date" label="Date" current={state.sort} onSort={(sort) => go({ sort })} />
-                <th scope="col">Time</th>
-                <SortHeader field="hours" label="Hours" current={state.sort} onSort={(sort) => go({ sort })} numeric />
-                <th scope="col" className="hide-phone">
-                  Shift
-                </th>
+      <TableFrame busy={list.refreshing}>
+        <table className="tt tt-fit" data-testid="timesheet-table">
+          <thead>
+            <tr>
+              <SortHeader field="date" label="Date" current={state.sort} onSort={(sort) => go({ sort })} />
+              <th scope="col">Time</th>
+              <SortHeader field="hours" label="Hours" current={state.sort} onSort={(sort) => go({ sort })} numeric />
+              <th scope="col" className="hide-phone">
+                Shift
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.rows.map((row) => (
+              <tr key={row.shiftId}>
+                <td>
+                  <span className="m strong">{row.date}</span>
+                  <span className="sub">
+                    {row.role} · {row.agencyName}
+                  </span>
+                </td>
+                <td className="m">
+                  {row.startTime} – {row.endTime}
+                  {shiftSpan(row.startTime, row.endTime).endsNextDay && (
+                    <NextDay />
+                  )}
+                </td>
+                <td className="num">{formatTimesheetHours(row.hours)}</td>
+                <td className="m hide-phone">
+                  <ShiftId id={row.shiftId} />
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {list.rows.map((row) => (
-                <tr key={row.shiftId}>
-                  <td>
-                    <span className="m strong">{row.date}</span>
-                    <span className="sub">
-                      {row.role} · {row.agencyName}
-                    </span>
-                  </td>
-                  <td className="m">
-                    {row.startTime} – {row.endTime}
-                    {shiftSpan(row.startTime, row.endTime).endsNextDay && (
-                      <NextDay />
-                    )}
-                  </td>
-                  <td className="num">{formatTimesheetHours(row.hours)}</td>
-                  <td className="m hide-phone">
-                    <ShiftId id={row.shiftId} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </ScrollX>
+            ))}
+          </tbody>
+        </table>
+      </TableFrame>
       <ListBody
         data={list}
         subject="timesheets"

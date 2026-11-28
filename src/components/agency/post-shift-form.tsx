@@ -43,10 +43,10 @@ export function PostShiftForm({ initial, onClose, onPosted }: Props) {
     refs.current.role?.focus();
   }, []);
 
-  // Escape closes the form wherever focus is, unless something else (a native date picker) already took it.
+  // Escape closes the form wherever focus is, unless a modal dialog (Quick Jump) or another control already handled it.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) onClose();
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

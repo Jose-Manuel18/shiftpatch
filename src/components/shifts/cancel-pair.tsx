@@ -25,11 +25,12 @@ type Props = {
 };
 
 export function CancelPair({ shiftId, date, startTime, now, preset, onDone }: Props) {
-  const { run, busy } = useAction();
+  const { run, busy, active } = useAction();
   const [chosen, setChosen] = useState<CancelReason | undefined>();
   const reason = chosen ?? preset ?? (now ? defaultCancelReason({ date, startTime }, now) : "advance");
 
   async function cancel() {
+    if (active()) return;
     const result = await run(() => api.post(`/api/shifts/${shiftId}/cancel`, { reason }), "Shift cancelled");
     onDone(shiftId, result !== undefined);
   }

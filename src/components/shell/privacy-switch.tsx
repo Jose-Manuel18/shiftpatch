@@ -19,11 +19,12 @@ export function PrivacyBack() {
 export function PrivacySwitch() {
   const { status, user } = useSession();
   const { preference, signal, requireConsent, save } = useAnalyticsPreference();
-  const { run, busy } = useAction();
+  const { run, busy, active } = useAction();
   // The box moves the moment it is clicked and goes back if the server refuses, so it never looks unchanged after a click.
   const [asked, setAsked] = useState<boolean | undefined>();
 
   const change = async (optOut: boolean) => {
+    if (active()) return;
     setAsked(optOut);
     await run(() => save(optOut), optOut ? "Your use is not measured" : "Your use is measured");
     setAsked(undefined);

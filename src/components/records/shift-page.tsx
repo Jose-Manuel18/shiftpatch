@@ -5,9 +5,8 @@
 // action, with the same test ID, as on the role page, and no task lives only here.
 
 import Link from "next/link";
-import { Fragment, Suspense } from "react";
+import { Suspense } from "react";
 import { api } from "@/lib/client/api";
-import { badgeWords } from "@/lib/client/admin";
 import { fetchList } from "@/lib/client/fetch-list";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import { auditHref, fetchShift, holderOf, shiftAction, shiftSubtitle } from "@/lib/client/records";
@@ -66,12 +65,14 @@ function ShiftBody({ shift }: { shift: Shift }) {
   // The table's page, and the newest cancellation on its own (it names who held the shift last and why it reopened).
   const query = { ...toApiQuery(state, CANCELLATIONS), shiftId: shift.id };
   const list = useListData<Cancellation>({
-    queryKey: JSON.stringify([query, tick]),
+    queryKey: JSON.stringify(query),
+    refreshKey: tick,
     load: (signal) => fetchList<Cancellation>("/api/cancellations", "cancellations", query, signal),
   });
   useClampPage(list, state, go);
   const latestList = useListData<Cancellation>({
-    queryKey: JSON.stringify([shift.id, tick]),
+    queryKey: shift.id,
+    refreshKey: tick,
     load: (signal) => fetchList<Cancellation>("/api/cancellations", "cancellations", { shiftId: shift.id, limit: 1 }, signal),
   });
   const latest = latestList.rows[0];
@@ -82,7 +83,6 @@ function ShiftBody({ shift }: { shift: Shift }) {
   const action = shiftAction(shift, user);
   const holder = holderOf(shift, latest);
   const { minutes, endsNextDay } = shiftSpan(shift.startTime, shift.endTime);
-  const reopened = shift.status === "open" && latest !== undefined;
   const holdsId = holder.kind === "held" || holder.kind === "last" ? holder.id : undefined;
 
   return (
@@ -91,12 +91,7 @@ function ShiftBody({ shift }: { shift: Shift }) {
       <div className="record-head">
         <h1 className="mono">{shift.id}</h1>
         <span className="badge" data-testid="admin-shift-status-badge">
-          {badgeWords(shift.status, reopened).map((word, index) => (
-            <Fragment key={word}>
-              {index > 0 && " "}
-              <Tag>{word}</Tag>
-            </Fragment>
-          ))}
+          <Tag>{shift.status}</Tag>
         </span>
         <p>{shiftSubtitle(shift, latest)}</p>
       </div>

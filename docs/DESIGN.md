@@ -191,6 +191,13 @@ into the section named here.
 8. **Nurse cancel:** on the nurse's page the reason is preset to `advance` (section 5, "The cancel
    pair").
 
+**Owner decisions, 2026-11-27 (tasks F8, F9, F10).** Applied in `src/app/globals.css` and the role pages:
+
+1. **Theme choice (F8):** shown inside the signed-in top bar only, not on `/`. The `theme` cookie still styles `/`.
+2. **Single shift status badge (F9):** every shift row (agency, admin `admin-shift-status-badge`, `/shifts/[id]`) shows only the real status (`open` or `filled`), never `open` and `cancelled` together.
+3. **Stitch visual polish (F10):** clinical teal primary (`--brand: #0f6b5e` light, `#2dd4bf` dark), blue `open` tag (`--marker`), green `filled`/`approved`/`sent`/`ok` and amber `pending`/`held` pill tags (`999px` radius), single-border paper containers (`--paper` on `--canvas`, no card shadows), plain borderless pinned bars (`.banner`, `.sectionbar`, `.toolbar`), centered `.login-card` with password visibility toggle, and WCAG 3:1 control borders (`--rule-strong: #8a94a6` light, `#64748b` dark). Typography remains Atkinson Hyperlegible Next and Mono with 16 px inputs.
+4. **Silent background refresh (F10):** the 15-second refresh, tab-focus refresh, and post-action syncs (`refreshKey`) update rows and `"Updated HH:MM:SS"` silently in place with no dimming or skeleton flicker. Only slow (>200 ms) user-triggered filter, search, sort or page changes dim old rows (`opacity: 0.65`).
+
 **Design lead decisions, 2026-11-27 (task F7, the phone and accessibility pass).** Each one is written
 into the section named here. None changes what a screen asks, captures, shows or enforces.
 
@@ -242,10 +249,10 @@ highlighter marks, and Linear's lists (row density, keyboard reach, no ornament)
 
 **Key Characteristics:**
 
-- Flat. No cards, no shadows, no gradients. Hairlines and space do the grouping.
-- One accent, the marker yellow, used on open shifts and almost nowhere else.
+- Crisp surfaces, one plain border or none, no card shadows, no decorative stripes, no gradients.
+- Brand teal (`--brand`) for primary actions, active filters/controls and the wordmark, paired with a soft blue open-shift marker (`--marker`) and semantic status pills (`ok`, `warn`, `bad`).
 - Data is printed as the server sends it: `shift-2`, `2026-10-03`, `07:00`, `open`.
-- Every list has its own pinned bar above it with search, filters, count and paging.
+- Every list has its own plain, borderless pinned bar above it with search, filters, count and paging.
 - One long page per role. Nothing hidden behind a tab or a menu.
 - Legibility over style: a typeface made for it, 24-hour figures in a fixed-width face.
 
@@ -309,48 +316,39 @@ Motion reports a change of state and nothing else. No page-load sequences, no sc
 
 ## 2. Colors
 
-A printed sheet: warm paper, near-black ink, and one highlighter. Every neutral leans a hair toward
-the marker's hue (100), so the page reads as one material.
+A clinical, high-contrast roster (updated in task F10): cool slate neutrals, teal brand actions, a soft blue marker for open shifts, and restrained semantic pills.
 
 ### Primary
 
-- **Marker Yellow** (`marker`, text on it `on-marker`): the highlighter. It fills the `open` tag, the
-  word "Patch" in the wordmark, and the background of a row that just changed. In the dark theme it
-  becomes a dark olive fill with yellow text, so a column of open shifts does not glare.
+- **Clinical Teal** (`brand`, text on it `on-brand`, ink `brand-ink`, tint `brand-tint`, selected-row `row-highlight`): primary buttons, the current filter/theme/section selection, focus rings, the wordmark badge, and a row that just changed or is ticked for bulk action.
+- **Open Marker Blue** (`marker`, text on it `on-marker`, border `marker-border`): fills the `open` status pill so open shifts stand out without judgment.
 
 ### Secondary
 
-- **Signed Green** (`ok` on `ok-tint`): something was accepted. The success banner and the `approved`
-  tag. Nothing else.
-- **Refusal Red** (`bad` on `bad-tint`): something was refused, or undoes something. The error banner,
-  the `cancelled`, `rejected`, `expired` and `denied` tags, and the text of the "Cancel shift" and
-  "Reject" buttons.
+- **Signed Green** (`ok` on `ok-tint`, border `ok-border`): something was accepted or filled. The success banner and the `approved`, `filled`, `sent` and `ok` pills.
+- **Pending Amber** (`warn` on `warn-tint`, border `warn-border`): waiting on a person or held for delivery. The `pending` and `held` pills.
+- **Refusal Red** (`bad` on `bad-tint`, border `bad-border`): something was refused, or undoes something. The error banner, the `rejected`, `expired`, `denied` and `failed` pills, and the text of the "Cancel shift" and "Reject" buttons.
 
 ### Neutral
 
-- **Roster Paper** (`paper`): the page. Also the fill of inputs and secondary buttons.
-- **Clipboard** (`surface`): the second layer. Pinned bars, the form panels, the hover of a row.
-- **Pressed Paper** (`sunken`): the third layer. Neutral tags, button hover, skeleton bars, the
-  selected row.
-- **Hairline** (`rule`): the 1 px line under every row and around nothing else.
-- **Field Edge** (`rule-strong`): the 1 px edge of inputs and secondary buttons. It holds 3:1 against
-  paper, so a control is visible without its label.
-- **Ink** (`ink`, hover `ink-hover`): text, the primary button, the current filter, the focus ring.
-- **Faded Ink** (`ink-muted`): secondary text, column headings, hints. 6.8:1 on paper.
+- **Canvas** (`canvas`): the outer page canvas.
+- **Paper** (`paper`): list containers, the sign-in card, inputs and secondary buttons.
+- **Surface** (`surface`): pinned bars, form panels, table headers and row hover.
+- **Sunken** (`sunken`): neutral tags, button hover and skeleton bars.
+- **Hairline** (`rule`): 1 px dividers and plain single-border frames.
+- **Field Edge** (`rule-strong`): the 1 px edge of inputs and secondary buttons. Holds at least 3:1 against paper in both light and dark modes.
+- **Ink** (`ink`, hover `ink-hover`): primary text and headings.
+- **Faded Ink** (`ink-muted`): secondary text, column headings and hints.
 
 ### Named Rules
 
-**The One Marker Rule.** Marker yellow means "this needs someone". It goes on open shifts and on a row
-that just changed. It is never a button color, a heading color, a border or a decoration.
+**The Restraint Rule.** Teal (`brand`) carries interactive emphasis and the `open` marker blue calls out open shifts. Neither is used as decorative card stripes, gradients or ornament.
 
-**The Word First Rule.** No status is shown by color alone. Every tag is a word, and the word is the
-server's own.
+**The Word First Rule.** No status is shown by color alone. Every tag is a word, and the word is the server's own.
 
-**The Neutral Open Rule.** An open shift is good news to a nurse and a problem to an agency. So `open`
-is never green or red. It is the marker: "look here", with no judgment.
+**The Neutral Open Rule.** An open shift is good news to a nurse and a problem to an agency. So `open` is never green or red. It is the blue marker: "look here", with no judgment.
 
-**The Current Is Ink Rule.** The thing that is chosen (the current filter, the section being read, the
-theme, the open "Filters" button, the line picked in the quick jump) is an ink fill with paper text,
+**The Current Is Brand Rule.** The thing that is chosen (the current filter, the section being read, the theme, the open "Filters" button, the line picked in the quick jump) uses the brand fill (`brand` / `on-brand`, or `brand-tint` / `brand-ink` on subtle pills), clear at a glance in both themes.
 16:1. A tone one step from the paper (1.2:1) never marks a choice by itself. In Windows high contrast
 (forced colors), where backgrounds are dropped, the same things use the system's Highlight and
 HighlightText, and a tag gets a 1 px edge.
@@ -440,17 +438,18 @@ which also shows every state side by side.
 
 ### Chips
 
-- **Status tag:** a small squared label (3 px radius) in the mono cut, lowercase, printing the
-  server's word. Neutral by default (`sunken` fill, faded ink): `filled`, `pending`, `ok`, `no-show`,
-  `advance`, and the role in the top bar.
-- **Variants:** `open` gets the marker. `approved` gets signed green. `cancelled`, `rejected`,
-  `expired` and `denied` get refusal red.
+- **Status tag:** a pill (`--radius-tag: 999px`) in the mono cut, printing the server's word verbatim
+  with no `text-transform`. Neutral by default (`sunken` fill, muted ink): `no-show`, `advance`,
+  `cancelled` (as an email kind), and the role tag in the top bar.
+- **Variants:** `open` gets the blue marker (`marker` / `on-marker`). `approved`, `filled`, `sent`
+  and `ok` get signed green (`ok-tint` / `ok`). `pending` and `held` get amber (`warn-tint` / `warn`).
+  `rejected`, `expired`, `denied` and `failed` get refusal red (`bad-tint` / `bad`).
 - **Status filter:** a row of links in a pinned bar, each a word and its count (`open 2`). The current
-  one is an ink fill with paper text and `aria-current="true"`. The counts come from the server.
+  one uses the brand fill (`brand` / `on-brand`) and `aria-current="true"`. The counts come from the server.
 
 ### Theme choice
 
-One small group of three, on every page: **System**, **Light**, **Dark**, in that order.
+One small group of three, in the signed-in top bar: **System**, **Light**, **Dark**, in that order.
 
 - **Shape:** three segments side by side inside one 1 px field edge, 6 px radius. Each is a word in the
   label size (0.8125rem, 600). 28 px tall on a desk, 44 px on a phone. The chosen segment is an ink
@@ -459,12 +458,12 @@ One small group of three, on every page: **System**, **Light**, **Dark**, in tha
 - **Markup:** a `<fieldset>` with `<legend>Theme</legend>` and three native
   `<input type="radio" name="theme">` with the values `system`, `light` and `dark`, each inside its
   `<label>`. The inputs are hidden from sight only, never with `display: none`. It has no test ID.
-- **Label:** the legend. It is visually hidden in the top bar, where "System, Light, Dark" explain
-  themselves, and visible ("Theme", label style, faded ink) on the sign-in page.
-- **Where:** in the top bar, between the quick jump and the signed-in name. Under 720 px the top bar
+- **Label:** the legend, visually hidden in the top bar where "System, Light, Dark" explain
+  themselves.
+- **Where:** in the top bar, between the quick jump and the signed-in name (owner decision,
+  2026-11-27: shown inside the signed-in app only, not on the sign-in page). Under 720 px the top bar
   is two lines: the wordmark and the group, then the name and "Sign out". What you see and the Tab
-  order stay the same at every width. The sign-in page has no top bar, so the group sits under the
-  foot line of the form's column. It is never inside a menu.
+  order stay the same at every width. It is never inside a menu.
 - **Keyboard:** one Tab stop. Left and Right (or Up and Down) move between the three and choose at
   once, as native radios do. The focus ring is the usual 2 px ink ring around the focused segment.
 - **Screen reader:** it is read as "Theme, group", then "System, radio button, 1 of 3, selected". The
@@ -481,10 +480,11 @@ One small group of three, on every page: **System**, **Light**, **Dark**, in tha
 
 ### Cards / Containers
 
-- **There are none.** Sections sit straight on the paper.
+- **Single plain border or none, no card shadow.** The sign-in form sits in a centered single-border
+  `.login-card` on `paper` (no shadow, no decorative stripe), and lists/tables sit inside clean single-border
+  `paper` frames.
 - **Panel:** the post-a-shift form and the credential upload form sit on a plain `surface` rectangle,
-  the same tone as the bar above them, with no border and no rounding. It reads as the bar opening,
-  not as a card.
+  with no shadow and no decorative accent stripe.
 - **Internal padding:** 8 px by 12 px for bars, 12 px for panels.
 
 ### Inputs / Fields
@@ -538,7 +538,8 @@ The signature component, and the one the automated checks read most.
   "Copy voice".
 - **Life:** it stays until the next action. When an action starts, the old banner is removed at once,
   so an old message is never read as the new result. Filtering, sorting, paging and the 15-second
-  refresh are not actions and leave it alone. Reloading the page clears it.
+  refresh are not actions and leave it alone. Reloading or navigating to another page clears it
+  (except a 401 session-expired redirect, which carries its banner onto `/`).
 - **Announcing:** the strip is `role="status"` (success) or `role="alert"` (refusal). A success strip
   is put into a wrapper that is in the page from the first paint with `aria-live="polite"`: a status
   that only appears together with its text is skipped by some screen readers. A refusal is an alert,
@@ -656,7 +657,7 @@ is listed.
 - **Don't** load a whole list into the browser to filter, sort or count it there.
 - **Don't** use a dropdown that lists every nurse, agency or shift. Use a search field that asks the
   server.
-- **Don't** add a second accent color, a gradient, gradient text, a blur or a second shadow.
+- **Don't** add gradients, gradient text, backdrop blur, decorative card shadows or extra accent colors outside the tokens.
 - **Don't** use Tailwind's `dark:` variant or a raw color. The tokens already swap with the theme.
 - **Don't** open a list on a date window. Every list opens on every date.
 - **Don't** use the name or assets of the company running the trial.
@@ -771,9 +772,9 @@ always shows: "Showing 3 of 3", or "Showing 26–50 of 6,002".
 
 **Fresh data.** Every list on a role page asks again every 15 seconds while the tab is visible, and
 when the tab gets focus (kept by the owner, 2026-11-26). The agency and admin page heads say when ("Updated 14:07:19", the viewer's
-clock). A refresh
-never moves focus, never scrolls, never clears the banner, and waits while rows are selected or a
-request for that list is running. A row that changed is marked for a moment.
+clock). Background 15-second polls, focus refreshes and post-action syncs run silently in place so the page never flickers or dims
+(owner decision, 2026-11-27, F10). A refresh never moves focus, never scrolls, never clears the banner, and waits while rows are
+selected or a request for that list is running. A row that changed is marked for a moment.
 
 **Counts.** The numbers in a shift filter come from the two counts routes. The numbers in the other
 filters (credential status, cancel reason, audit outcome) come from `X-Total-Count` on a `limit=1`
@@ -797,15 +798,14 @@ cancellations of a shift sees an agency by name and another nurse or the admin b
 `admin-1` when the admin cancelled one of its shifts. The directory simply leaves out the ids the
 viewer may not see, and the component keeps showing the id it already has.
 
-**Theme.** Every page carries the theme choice (section 5): in the top bar on the role and record
-pages, under the form on the sign-in page. It works the same signed in or not.
+**Theme.** Signed-in role and record pages carry the theme choice in the top bar (section 5, F8). The `theme` cookie still styles `/` and `/privacy` once chosen.
 
 **States of every list.**
 
 | State | What shows |
 |---|---|
 | Loading (first load) | Three skeleton rows in the list's own columns. The bar is already usable |
-| Refreshing | The old rows stay, at 60% opacity, with `aria-busy`. No skeleton, no jump |
+| Refreshing | Silent for background 15-second polls and post-action syncs (no dimming, no flicker). User-driven filter, search, sort or page changes keep old rows and dim to 65% opacity (`aria-busy`) only if the answer takes over 200 ms |
 | Empty | One bold line and one sentence that says what will appear here and when |
 | Empty because of a search or filter | "No open shifts match "icu"." and a "Clear search" button |
 | Failed to load | "These shifts did not load." then "The server answered: {message}" and "Try again". In the list, not in the banner: no action was taken |
@@ -848,8 +848,6 @@ One narrow column, 23rem wide, centered, starting a sixth of the way down the wi
 4. A foot line: "Nurses, agencies and the admin all sign in here. Times are 24-hour, local to the
    facility."
 5. A "Privacy" link on its own line under the foot line (task I7), in the label size. It opens `/privacy`.
-6. The theme choice, with its "Theme" label showing, on its own line under the link. It comes
-   after the form in the tab order, so Email is still the first field a keyboard reaches.
 
 | Test ID | Element |
 |---|---|
@@ -970,10 +968,10 @@ lists were last updated.
   time the form opens, Role and the two times hold the last values and Date is empty, so a week of
   the same shift is quick to post. Refused: the server's words in the banner, the form stays open with
   what was typed.
-- **A row of Shifts** prints: weekday, date, times, length, role, status tag, the nurse's name or
+- **A row of Shifts** prints: weekday, date, times, length, role, status tag (`open` or `filled`), the nurse's name or
   "Nobody yet", shift id (a link). An agency may see the name of any nurse who holds or held one of
-  its shifts, so every nurse in its lists has a name (see "Names"). An open shift that a cancel reopened shows `open` and `cancelled`
-  (one `GET /api/cancellations?shiftId=` call for the open rows on the page). A filled row ends with
+  its shifts, so every nurse in its lists has a name (see "Names"). Cancellation history lives in the
+  Cancellations section below (linked from `"N reopened by a cancel"` in the bar). A filled row ends with
   the cancel pair.
 - **Selection (F5):** a checkbox on each filled row. See "Selection" in section 5.
 - **Empty states:** Shifts: "No shifts posted yet. Post the first one. Nurses see it at once." with a
@@ -1001,18 +999,16 @@ updated.
 | Test ID | Element |
 |---|---|
 | `admin-dashboard-shift-table` | The `<table>` in Shifts |
-| `admin-shift-status-badge` | In each row's Status cell: one element that wraps the status tag and, when present, the `cancelled` tag |
+| `admin-shift-status-badge` | In each row's Status cell: one element that wraps the status tag (`open` or `filled`) |
 | `shift-cancel-button` | The "Cancel shift" button on each filled row, next to its reason select |
 | `audit-log-table` | The `<table>` in Audit log |
 | `timesheet-table` | The `<table>` in Timesheets |
 | `notification-banner` | The pinned strip under the top bar |
 
-- **The status badge** (`PENDING.md` item 3). Its text is the real status, `open` or `filled`. An open
-  shift that a cancel reopened also carries `cancelled` inside the same element, so the badge reads
-  "open cancelled". The marker goes away when a nurse claims the shift again. All lowercase, as the
-  spec writes them. The marked shifts come from one `GET /api/cancellations?shiftId=` call with the
-  open ids on the page. The filter has no "cancelled" tab because the list cannot be asked for those
-  shifts alone: the count links to the Cancellations section instead.
+- **The status badge** (`PENDING.md` item 3, owner decision 2026-11-27). Its text is the shift's real
+  status only: `open` or `filled`, lowercase as the server sends it. A cancelled shift reopens as `open`
+  rather than showing two competing tags; cancellation history lives in the Cancellations section
+  (linked from `"N reopened by a cancel"` in the bar) and on `/shifts/[id]`.
 - **A row of Shifts** prints: checkbox (filled rows), weekday, date, times, role, agency (a link to
   `/agencies/[id]`), the badge, the nurse (a link to `/nurses/[id]`) or "Nobody yet", shift id (a
   link), and the cancel pair on filled rows.
@@ -1046,7 +1042,7 @@ updated.
   `pending`: "Nothing to review. A new upload from a nurse shows here." Audit log: "Nothing logged
   yet." Timesheets and Cancellations: as on the agency page.
 - **On a phone:** every table scrolls sideways inside its own box. The page itself never scrolls
-  sideways. Each bar is compact, with its status filter behind "Filters". Five section links do not
+  sideways. Each bar is compact, with its status filter behind "Filters". Six section links do not
   fit one row, so the row scrolls sideways. This screen is for a desk, and it stays usable, not
   comfortable, on a phone.
 
@@ -1134,7 +1130,7 @@ half of F7 and is not in this list.
 |---|---|
 | **F1** App shell and sign-in | The tokens (below) with all three theme choices, the theme choice control and its cookie, both fonts, the base components of section 5 (lift the CSS from `design/mockups/states.html`), the top bar, the banner and its rules, "States of every action", the Sign in screen, the addresses table and its redirects. Also the shared list pieces every later task needs: the pinned bar, status filter, search, the "Dates" select (it sends `from` and `to` once B15 is in), count and paging, URL state, the 15-second refresh, and the five list states |
 | **F2** Nurse page | The Nurse screen: four sections, seven test IDs, the cancel pair preset to `advance`, the credential form that uploads by itself and by its button, the phone layout |
-| **F3** Agency page | The Agency screen: three sections, six test IDs, the post form, the `cancelled` marker |
+| **F3** Agency page | The Agency screen: three sections, six test IDs, the post form, the Cancellations history |
 | **F4** Admin page | The Admin screen: five sections (B8 later added a sixth, Emails), six test IDs, the badge. Cancellations is a section here too (it was not in the task before) |
 | **F5** All-day tools | The three record pages, the quick jump, selection and "Cancel N shifts", names from the directory. No bulk approve |
 | **F6** End-to-end tests | The test ID tables above are the checklist. Assert the banner's text exactly, and that `/` shows the form while signed in. Fill only `credential-upload-input` and `credential-expiry-date-input`, click nothing, and assert "Credential uploaded" appears once and one row was added |
@@ -1186,60 +1182,82 @@ scrollbars match the page.
 @import "tailwindcss";
 
 :root {
+  --canvas: #f8fafc;
+  --paper: #ffffff;
+  --surface: #f1f5f9;
+  --sunken: #e2e8f0;
+  --rule: #e2e8f0;
+  --rule-strong: #8a94a6;
+  --ink: #0f172a;
+  --ink-hover: #1e293b;
+  --ink-muted: #475569;
+
+  --brand: #0f6b5e;
+  --brand-hover: #0b574c;
+  --brand-active: #08473e;
+  --brand-ink: #0f6b5e;
+  --brand-tint: #f0fdfa;
+  --brand-tint-border: #99f6e4;
+  --row-highlight: #ccfbf1;
+  --on-brand: #ffffff;
+
+  --marker: #eff6ff;
+  --on-marker: #1d4ed8;
+  --marker-border: #bfdbfe;
+
+  --ok: #047857;
+  --ok-tint: #ecfdf5;
+  --ok-border: #a7f3d0;
+
+  --warn: #b45309;
+  --warn-tint: #fffbeb;
+  --warn-border: #fde68a;
+
+  --bad: #b91c1c;
+  --bad-tint: #fef2f2;
+  --bad-border: #fecaca;
+
   color-scheme: light dark;
-  --paper: oklch(0.985 0.004 100);
-  --surface: oklch(0.962 0.007 100);
-  --sunken: oklch(0.935 0.009 100);
-  --rule: oklch(0.885 0.01 100);
-  --rule-strong: oklch(0.6 0.015 100);
-  --ink: oklch(0.215 0.012 100);
-  --ink-hover: oklch(0.33 0.012 100);
-  --ink-muted: oklch(0.46 0.014 100);
-  --marker: oklch(0.925 0.155 103);
-  --on-marker: oklch(0.215 0.012 100);
-  --ok: oklch(0.44 0.11 150);
-  --ok-tint: oklch(0.955 0.035 150);
-  --bad: oklch(0.47 0.17 27);
-  --bad-tint: oklch(0.955 0.022 27);
 }
 
 /* System: no data-theme. Dark only when the device asks. An explicit Light opts out. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: oklch(0.175 0.006 100);
-    --surface: oklch(0.215 0.008 100);
-    --sunken: oklch(0.255 0.01 100);
-    --rule: oklch(0.31 0.01 100);
-    --rule-strong: oklch(0.56 0.012 100);
-    --ink: oklch(0.94 0.006 100);
-    --ink-hover: oklch(0.85 0.006 100);
-    --ink-muted: oklch(0.72 0.01 100);
-    --marker: oklch(0.37 0.075 103);
-    --on-marker: oklch(0.91 0.14 103);
-    --ok: oklch(0.8 0.12 150);
-    --ok-tint: oklch(0.28 0.05 150);
-    --bad: oklch(0.8 0.11 27);
-    --bad-tint: oklch(0.29 0.06 27);
-  }
-}
+    --canvas: #0b1116;
+    --paper: #111921;
+    --surface: #18232e;
+    --sunken: #233140;
+    --rule: #243241;
+    --rule-strong: #64748b;
+    --ink: #f1f5f9;
+    --ink-hover: #e2e8f0;
+    --ink-muted: #94a3b8;
 
-/* Dark, chosen. The same values as the block above. */
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --paper: oklch(0.175 0.006 100);
-  --surface: oklch(0.215 0.008 100);
-  --sunken: oklch(0.255 0.01 100);
-  --rule: oklch(0.31 0.01 100);
-  --rule-strong: oklch(0.56 0.012 100);
-  --ink: oklch(0.94 0.006 100);
-  --ink-hover: oklch(0.85 0.006 100);
-  --ink-muted: oklch(0.72 0.01 100);
-  --marker: oklch(0.37 0.075 103);
-  --on-marker: oklch(0.91 0.14 103);
-  --ok: oklch(0.8 0.12 150);
-  --ok-tint: oklch(0.28 0.05 150);
-  --bad: oklch(0.8 0.11 27);
-  --bad-tint: oklch(0.29 0.06 27);
+    --brand: #2dd4bf;
+    --brand-hover: #5eead4;
+    --brand-active: #14b8a6;
+    --brand-ink: #5eead4;
+    --brand-tint: #0f2e2b;
+    --brand-tint-border: #1e524c;
+    --row-highlight: #0f3533;
+    --on-brand: #042f2e;
+
+    --marker: #172554;
+    --on-marker: #93c5fd;
+    --marker-border: #1e40af;
+
+    --ok: #6ee7b7;
+    --ok-tint: #062e23;
+    --ok-border: #065f46;
+
+    --warn: #fcd34d;
+    --warn-tint: #2c1d07;
+    --warn-border: #78350f;
+
+    --bad: #fca5a5;
+    --bad-tint: #311114;
+    --bad-border: #7f1d1d;
+  }
 }
 
 /* Light, chosen. The values are the :root ones. Only the native controls need telling. */
@@ -1247,7 +1265,47 @@ scrollbars match the page.
   color-scheme: light;
 }
 
+/* Dark, chosen. The same values as the block above. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0b1116;
+  --paper: #111921;
+  --surface: #18232e;
+  --sunken: #233140;
+  --rule: #243241;
+  --rule-strong: #64748b;
+  --ink: #f1f5f9;
+  --ink-hover: #e2e8f0;
+  --ink-muted: #94a3b8;
+
+  --brand: #2dd4bf;
+  --brand-hover: #5eead4;
+  --brand-active: #14b8a6;
+  --brand-ink: #5eead4;
+  --brand-tint: #0f2e2b;
+  --brand-tint-border: #1e524c;
+  --row-highlight: #0f3533;
+  --on-brand: #042f2e;
+
+  --marker: #172554;
+  --on-marker: #93c5fd;
+  --marker-border: #1e40af;
+
+  --ok: #6ee7b7;
+  --ok-tint: #062e23;
+  --ok-border: #065f46;
+
+  --warn: #fcd34d;
+  --warn-tint: #2c1d07;
+  --warn-border: #78350f;
+
+  --bad: #fca5a5;
+  --bad-tint: #311114;
+  --bad-border: #7f1d1d;
+}
+
 @theme inline {
+  --color-canvas: var(--canvas);
   --color-paper: var(--paper);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
@@ -1256,30 +1314,36 @@ scrollbars match the page.
   --color-ink: var(--ink);
   --color-ink-hover: var(--ink-hover);
   --color-ink-muted: var(--ink-muted);
+  --color-brand: var(--brand);
   --color-marker: var(--marker);
   --color-on-marker: var(--on-marker);
   --color-ok: var(--ok);
   --color-ok-tint: var(--ok-tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
   --color-bad: var(--bad);
   --color-bad-tint: var(--bad-tint);
-  /* The wordmark's patch keeps the light marker in both themes. */
-  --color-brand-marker: oklch(0.925 0.155 103);
-  --color-brand-ink: oklch(0.215 0.012 100);
+}
+
+@theme static {
+  --color-brand-badge: #0f6b5e;
+  --color-brand-on-badge: #ffffff;
 
   --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-atkinson-mono), ui-monospace, "SF Mono", Menlo, monospace;
 
   --text-label: 0.8125rem;
   --text-data: 0.9375rem;
-  --text-heading: 1.125rem;
+  --text-heading: 1.1875rem;
   --text-title: 1.5rem;
 
-  --radius-tag: 3px;
-  --radius-control: 6px;
-  --radius-overlay: 10px;
+  --radius-tag: 999px;
+  --radius-control: 7px;
+  --radius-card: 10px;
+  --radius-overlay: 12px;
 
   --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
-  --shadow-overlay: 0 16px 40px -12px oklch(0.2 0.02 100 / 0.35);
+  --shadow-overlay: 0 20px 44px -12px rgb(15 23 42 / 0.35);
 }
 ```
 

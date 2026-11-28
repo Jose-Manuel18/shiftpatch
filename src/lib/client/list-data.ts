@@ -22,15 +22,17 @@ export type ListData<Row> = {
 export const initialListData = <Row>(): ListData<Row> => ({ phase: "loading", rows: [], total: 0, refreshing: false, hasLoaded: false });
 
 export type ListEvent<Row> =
-  | { type: "request" }
+  | { type: "request"; silent?: boolean }
   | { type: "success"; rows: Row[]; total: number; at: number }
   | { type: "failure"; message: string; status?: number };
 
 export function listReducer<Row>(state: ListData<Row>, event: ListEvent<Row>): ListData<Row> {
   switch (event.type) {
     case "request":
-      // Before anything has loaded, a retry goes back to the skeleton. After, the rows stay and dim.
-      return state.hasLoaded ? { ...state, refreshing: true } : { ...state, phase: "loading", refreshing: false, error: undefined, errorStatus: undefined };
+      // Silent background polls and post-action syncs never flash skeletons or dim existing rows/errors.
+      if (event.silent) return state;
+      if (!state.hasLoaded) return { ...state, phase: "loading", refreshing: false, error: undefined, errorStatus: undefined };
+      return { ...state, refreshing: true };
     case "success":
       return { phase: "ready", rows: event.rows, total: event.total, refreshing: false, hasLoaded: true, updatedAt: event.at };
     case "failure":

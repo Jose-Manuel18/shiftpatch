@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db/client";
-import { volumeTargetError } from "../scripts/guard";
+import { PRODUCTION_DATABASE_ENDPOINT, volumeTargetError } from "../scripts/guard";
 import { loadVolume } from "../scripts/volume";
 
 // F7: the loader behind `pnpm db:volume`, at a small size on the in-memory Postgres. The full size runs on a real Postgres by hand.
@@ -81,8 +81,8 @@ describe("volume guard", () => {
   });
 
   it("refuses anything else: Neon dev, production, any other host, a missing address", () => {
-    const dev = "postgresql://u:pw@ep-icy-cherry-bbsaq9q6-pooler.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
-    const production = "postgresql://u:pw@ep-soft-water-bbrulb3i.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
+    const dev = "postgresql://u:pw@ep-dev-example-pooler.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
+    const production = `postgresql://u:pw@${PRODUCTION_DATABASE_ENDPOINT}.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require`;
     expect(volumeTargetError(dev)).toMatch(/only a database on this machine/);
     expect(volumeTargetError(production)).toMatch(/production database/);
     expect(volumeTargetError("postgres://u:pw@db.example.com/volume")).toMatch(/only a database on this machine/);

@@ -4,8 +4,22 @@ import { PEOPLE, expect, section, signIn, test } from "./support/fixtures";
 // Task F7, the phone and accessibility half (docs/DESIGN.md "Phone and accessibility check"): no page scrolls sideways at
 // phone and tablet widths, every touch target is 44 px, the pinned bar stays compact, and a keyboard keeps its place.
 
-/** The page itself is no wider than the window. A table may scroll inside its own box. */
-const fitsWindow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+/** The page itself is no wider than the window. A table may scroll inside its own box. Returns any overflowing elements on failure. */
+const pageOverflow = (page: Page) =>
+  page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const sw = document.documentElement.scrollWidth;
+    if (sw <= vw) return [];
+    const wide: string[] = [`doc ${sw}>${vw}`];
+    for (const el of document.querySelectorAll<HTMLElement>("*")) {
+      const r = el.getBoundingClientRect();
+      if (r.right > vw + 0.5 || r.left < -0.5) {
+        wide.push(`${el.tagName}.${[...el.classList].join(".")}#${el.id} [${Math.round(r.left)}..${Math.round(r.right)}]`);
+        if (wide.length >= 12) break;
+      }
+    }
+    return wide;
+  });
 
 /** Every control on the page that is smaller than 44 by 44 px, named, so a failure says which. */
 const smallTargets = (page: Page) =>
@@ -33,20 +47,25 @@ for (const width of [320, 375, 414]) {
     await page.setViewportSize({ width, height: 740 });
     await page.goto("/");
     await expect(page.getByTestId("login-submit-button")).toBeVisible();
-    expect(await fitsWindow(page), "sign in").toBe(true);
+    expect(await pageOverflow(page), "sign in").toEqual([]);
     expect(await smallTargets(page), "sign in").toEqual([]);
+
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await pageOverflow(page), "/privacy").toEqual([]);
+    expect(await smallTargets(page), "/privacy").toEqual([]);
 
     for (const { person, ready, records } of ROLE_PAGES) {
       await signIn(page, person);
       await expect(ready(page)).toBeVisible();
       await expect(page.locator(".skeleton-row")).toHaveCount(0);
-      expect(await fitsWindow(page), person.page).toBe(true);
+      expect(await pageOverflow(page), person.page).toEqual([]);
       expect(await smallTargets(page), person.page).toEqual([]);
       for (const record of records) {
         await page.goto(record);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await expect(page.locator(".skeleton-row, .skeleton")).toHaveCount(0);
-        expect(await fitsWindow(page), record).toBe(true);
+        expect(await pageOverflow(page), record).toEqual([]);
         expect(await smallTargets(page), record).toEqual([]);
       }
     }
@@ -57,15 +76,15 @@ for (const width of [320, 375, 414]) {
 for (const width of [768, 1024]) test(`at a tablet width (${width} px) no page scrolls sideways`, async ({ page }) => {
   await page.setViewportSize({ width, height: 1024 });
   await page.goto("/");
-  expect(await fitsWindow(page), "sign in").toBe(true);
+  expect(await pageOverflow(page), "sign in").toEqual([]);
   for (const { person, ready, records } of ROLE_PAGES) {
     await signIn(page, person);
     await expect(ready(page)).toBeVisible();
-    expect(await fitsWindow(page), person.page).toBe(true);
+    expect(await pageOverflow(page), person.page).toEqual([]);
     for (const record of records) {
       await page.goto(record);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      expect(await fitsWindow(page), record).toBe(true);
+      expect(await pageOverflow(page), record).toEqual([]);
     }
   }
 });

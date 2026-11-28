@@ -23,7 +23,7 @@ import { usePageSync, useReportUpdated } from "@/components/list/sync";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { NextDay, ShiftId } from "@/components/shifts/shift-cells";
 import { DownloadIcon } from "@/components/ui/icons";
-import { ScrollX } from "@/components/list/scroll-x";
+import { TableFrame } from "@/components/admin/table-frame";
 
 const TIMESHEETS: ListConfig = {
   prefix: "times",
@@ -45,7 +45,7 @@ export function TimesheetsSection() {
   const dates = useDateWindow("times", "timesheets");
 
   const apiQuery = { ...toApiQuery(state, TIMESHEETS), ...windowQuery(dates.window, localToday()) };
-  const queryKey = JSON.stringify([apiQuery, tick]);
+  const queryKey = JSON.stringify(apiQuery);
 
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -54,7 +54,7 @@ export function TimesheetsSection() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [queryKey],
   );
-  const list = useListData<Timesheet>({ load, queryKey });
+  const list = useListData<Timesheet>({ load, queryKey, refreshKey: tick });
   useClampPage(list, state, url.go);
 
   useReportUpdated(list.updatedAt);
@@ -79,6 +79,39 @@ export function TimesheetsSection() {
           Export CSV
         </a>
       </ListBar>
+      <TableFrame busy={list.refreshing}>
+        <table className="tt" data-testid="timesheet-table">
+          <thead>
+            <tr>
+              <SortHeader field="date" label="Date" current={state.sort} onSort={(sort) => url.go({ sort })} />
+              <th scope="col">Time</th>
+              <SortHeader field="hours" label="Hours" current={state.sort} onSort={(sort) => url.go({ sort })} numeric />
+              <th scope="col">Role</th>
+              <SortHeader field="nurseName" label="Nurse" current={state.sort} onSort={(sort) => url.go({ sort })} />
+              <th scope="col">Shift</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.rows.map((row) => (
+              <tr key={row.shiftId}>
+                <td className="m strong">{row.date}</td>
+                <td className="m">
+                  {row.startTime} – {row.endTime}
+                  {shiftSpan(row.startTime, row.endTime).endsNextDay && (
+                    <NextDay />
+                  )}
+                </td>
+                <td className="num">{formatTimesheetHours(row.hours)}</td>
+                <td className="strong">{row.role}</td>
+                <td>{row.nurseName}</td>
+                <td className="m">
+                  <ShiftId id={row.shiftId} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableFrame>
       <ListBody
         data={list}
         subject="timesheets"
@@ -92,39 +125,7 @@ export function TimesheetsSection() {
         skeleton={<SkeletonRows widths={[6, 8, 3, 3, 7, 4]} />}
         empty={{ title: "No hours yet.", text: "A filled shift shows here from its date on." }}
       >
-        <ScrollX>
-          <table className="tt" data-testid="timesheet-table">
-            <thead>
-              <tr>
-                <SortHeader field="date" label="Date" current={state.sort} onSort={(sort) => url.go({ sort })} />
-                <th scope="col">Time</th>
-                <SortHeader field="hours" label="Hours" current={state.sort} onSort={(sort) => url.go({ sort })} numeric />
-                <th scope="col">Role</th>
-                <SortHeader field="nurseName" label="Nurse" current={state.sort} onSort={(sort) => url.go({ sort })} />
-                <th scope="col">Shift</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.rows.map((row) => (
-                <tr key={row.shiftId}>
-                  <td className="m strong">{row.date}</td>
-                  <td className="m">
-                    {row.startTime} – {row.endTime}
-                    {shiftSpan(row.startTime, row.endTime).endsNextDay && (
-                      <NextDay />
-                    )}
-                  </td>
-                  <td className="num">{formatTimesheetHours(row.hours)}</td>
-                  <td className="strong">{row.role}</td>
-                  <td>{row.nurseName}</td>
-                  <td className="m">
-                    <ShiftId id={row.shiftId} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollX>
+        {null}
       </ListBody>
     </Section>
   );

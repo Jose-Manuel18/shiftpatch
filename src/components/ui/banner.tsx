@@ -2,27 +2,35 @@
 
 // The banner (DESIGN.md "The banner"): the result of the last action, in the server's own words. One element carries
 // `notification-banner` for success and error alike, and the only text inside it is the message. It stays until the
-// next action starts, and a reload clears it. Filtering, sorting, paging and the 15-second refresh never touch it.
+// next action starts, and a reload or page navigation clears it (except a 401 redirect marked `keepAcrossNav`).
+// Filtering, sorting, paging and the 15-second refresh never touch it.
 
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "@/lib/client/api";
 import { AlertIcon, CheckIcon } from "./icons";
 
-export type BannerState = { kind: "ok" | "bad"; message: string } | null;
+export type BannerState = { kind: "ok" | "bad"; message: string; keepAcrossNav?: boolean } | null;
 
 type BannerApi = {
   banner: BannerState;
   success: (message: string) => void;
-  error: (message: string) => void;
+  error: (message: string, options?: { keepAcrossNav?: boolean }) => void;
   clear: () => void;
 };
 
 const BannerContext = createContext<BannerApi | null>(null);
 
 export function BannerProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [banner, setBanner] = useState<BannerState>(null);
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (pathname !== seenPath) {
+    setSeenPath(pathname);
+    if (banner) setBanner(banner.keepAcrossNav ? { kind: banner.kind, message: banner.message } : null);
+  }
   const success = useCallback((message: string) => setBanner({ kind: "ok", message }), []);
-  const error = useCallback((message: string) => setBanner({ kind: "bad", message }), []);
+  const error = useCallback((message: string, options?: { keepAcrossNav?: boolean }) => setBanner({ kind: "bad", message, keepAcrossNav: options?.keepAcrossNav }), []);
   const clear = useCallback(() => setBanner(null), []);
   const value = useMemo(() => ({ banner, success, error, clear }), [banner, success, error, clear]);
   return <BannerContext.Provider value={value}>{children}</BannerContext.Provider>;
@@ -64,8 +72,10 @@ export function Banner({ pinned = false }: { pinned?: boolean }) {
       data-testid="notification-banner"
       role={banner.kind === "ok" ? "status" : "alert"}
     >
-      {banner.kind === "ok" ? <CheckIcon /> : <AlertIcon />}
-      <span>{banner.message}</span>
+      <div className="banner-inner">
+        {banner.kind === "ok" ? <CheckIcon /> : <AlertIcon />}
+        <span>{banner.message}</span>
+      </div>
     </div>
   );
 
@@ -112,5 +122,7 @@ export function useAction() {
     [clear, success, error],
   );
 
-  return { run, busy };
+  const active = useCallback(() => running.current, []);
+
+  return { run, busy, active };
 }

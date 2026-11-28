@@ -44,8 +44,9 @@ describe("routing by role", () => {
     }
   });
 
-  it("waits while the session is being checked, so nobody is bounced by a reload", () => {
+  it("waits while the session is being checked or unreachable, so nobody is bounced before Retry shows", () => {
     expect(guardRoute("/admin", { status: "loading", user: null })).toEqual({ kind: "wait" });
+    expect(guardRoute("/admin", { status: "unreachable", user: null })).toEqual({ kind: "wait" });
   });
 
   it("sends a signed-out visit to a role page back to /", () => {

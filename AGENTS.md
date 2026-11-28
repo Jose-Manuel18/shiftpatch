@@ -20,10 +20,9 @@ unedited as part of the trial.
   check the wish list and decision D3 in `TASKS.md` before saying what is in or out of scope.
 - `TASKS.md` lists everything still to do, one task per thread or subagent. Take work from there
   and tick it when it is done.
-- `PENDING.md` holds the questions we sent to the recruiter that are not
-  answered yet, and the fallback we build meanwhile. Read it before touching
-  cancel, the admin status badge, or seed data handling. The project is not done
-  while it has open items.
+- `PENDING.md` holds the clarifying questions we sent to the recruiter and what we
+  decided (none is open). Read it before touching cancel, the admin status badge,
+  or seed data handling.
 - `docs/DESIGN.md` is the source for every screen's look, layout, copy and test ID placement. Every
   frontend task follows it. `docs/PRODUCT.md` says who the screens are for.
 
@@ -36,7 +35,7 @@ unedited as part of the trial.
 ## A. Fixed by the brief and the spec. Never change these.
 
 1. TypeScript everywhere.
-2. Fictional, neutral brand ("ShiftPatch"). Never Designli's name or assets.
+2. Fictional, neutral brand ("ShiftPatch"). Never the hiring company's name or assets.
 3. Seed data loaded exactly: 2 agencies, 2 nurses, 1 admin, 3 shifts, with
    their ids, names, emails, password and credential dates.
 4. Login roles are `nurse`, `agency`, `admin`.

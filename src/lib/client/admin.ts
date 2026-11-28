@@ -1,7 +1,7 @@
-// What the admin page needs to know, with no React in it: the shapes of the lists only the admin reads, the words of the
-// status badge, the review messages, the export links, and the small formatting rules. The rules are tested alone.
+// What the admin page needs to know, with no React in it: the shapes of the lists only the admin reads, the review messages,
+// the export links, and the small formatting rules. The rules are tested alone.
 
-import { buildUrl, type Query } from "./api";
+import { buildUrl } from "./api";
 import { ALL, type ListState } from "./list-state";
 import type { Credential } from "./types";
 
@@ -78,50 +78,6 @@ export const REVIEW_MESSAGES: Record<ReviewDecision, string> = {
 
 /** Only a credential nobody has reviewed yet can be approved or rejected. */
 export const canReview = (credential: Pick<Credential, "status">): boolean => credential.status === "pending";
-
-/**
- * The words inside `admin-shift-status-badge` (PENDING.md item 3). The real status, always. An open shift that a cancel
- * reopened also carries `cancelled`, so the badge reads "open cancelled". A filled shift never does: the mark goes away
- * when a nurse claims the shift again.
- */
-export function badgeWords(status: string, reopened: boolean): string[] {
-  return status === "open" && reopened ? [status, "cancelled"] : [status];
-}
-
-/** The most shift ids `GET /api/cancellations?shiftId=` takes, and its page size. */
-export const CANCELLATIONS_PAGE = 100;
-/** A shift cancelled again and again could fill more than one page of answers. This many pages is plenty for 25 to 100 rows. */
-const MAX_CANCELLATION_PAGES = 5;
-
-type GetPage = (query: Query) => Promise<{ data: unknown; total: number | undefined }>;
-
-/**
- * Which of these open shifts were reopened by a cancel: one `GET /api/cancellations?shiftId=` call with the page's open
- * ids. Another page is asked for only when the answer says there are more cancellations than it held.
- */
-export async function reopenedShiftIds(openIds: readonly string[], get: GetPage): Promise<Set<string>> {
-  const found = new Set<string>();
-  if (openIds.length === 0) return found;
-  const shiftId = openIds.slice(0, CANCELLATIONS_PAGE).join(",");
-  for (let page = 0; page < MAX_CANCELLATION_PAGES; page += 1) {
-    const { data, total } = await get({ shiftId, limit: CANCELLATIONS_PAGE, offset: page * CANCELLATIONS_PAGE });
-    const rows = cancellationsOf(data);
-    for (const row of rows) found.add(row);
-    const seen = (page + 1) * CANCELLATIONS_PAGE;
-    if (rows.length < CANCELLATIONS_PAGE || total === undefined || total <= seen || found.size >= openIds.length) break;
-  }
-  return found;
-}
-
-/** The shift ids out of a cancellations answer. Anything not shaped like one is dropped. */
-function cancellationsOf(data: unknown): string[] {
-  if (typeof data !== "object" || data === null || !("cancellations" in data) || !Array.isArray(data.cancellations)) return [];
-  const ids: string[] = [];
-  for (const row of data.cancellations as unknown[]) {
-    if (typeof row === "object" && row !== null && "shiftId" in row && typeof row.shiftId === "string") ids.push(row.shiftId);
-  }
-  return ids;
-}
 
 /**
  * The numbers of a status filter, each from `X-Total-Count` of a `limit=1` request (DESIGN.md "Counts"). "all" is their sum,

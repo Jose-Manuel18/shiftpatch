@@ -79,6 +79,7 @@ function CustomRange({ prefix, label, window, go }: { prefix: string; label: str
     setSeen(window);
     if (window.from !== from && fieldAction(from) !== "wait") setFrom(window.from);
     if (window.to !== to && fieldAction(to) !== "wait") setTo(window.to);
+    setProblem(rangeError(window.from, window.to));
   }
 
   /** A change in either field. Half a date waits. A full date or an emptied field asks again. A backwards range sends nothing. */

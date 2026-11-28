@@ -25,7 +25,7 @@ export function AgencyScreen() {
   if (!user) return null;
   return (
     <PageSyncProvider>
-      <RolePage role="agency" nav={<SectionLinks sections={SECTIONS} />} facts={<Updated />}>
+      <RolePage role="agency" facts={<Updated />} nav={<SectionLinks sections={SECTIONS} />}>
         <Suspense fallback={null}>
           <ShiftsSection agencyId={user.id} />
           <CancellationsSection />

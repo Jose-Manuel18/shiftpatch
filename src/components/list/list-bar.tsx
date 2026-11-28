@@ -41,6 +41,7 @@ export function ListBar({ children, label, filters }: { children: ReactNode; lab
       onKeyDown={(event) => {
         // Escape closes the open filters, unless a field has its own use for the key (a search field clears, a date picker shuts).
         if (event.key !== "Escape" || !open || event.target instanceof HTMLInputElement) return;
+        event.preventDefault();
         setOpen(false);
         toggle.current?.focus();
       }}
@@ -91,6 +92,10 @@ export function SearchField({ name, label, placeholder, value, onSearch }: { nam
   const [urlSeen, setUrlSeen] = useState(value);
   const [timer, setTimer] = useState<number | undefined>();
   const [pushed, setPushed] = useState(value);
+  const onSearchRef = useRef(onSearch);
+  useEffect(() => {
+    onSearchRef.current = onSearch;
+  });
 
   // A search still waiting for its 300 ms must not fire after the list is gone.
   useEffect(() => () => window.clearTimeout(timer), [timer]);
@@ -108,7 +113,7 @@ export function SearchField({ name, label, placeholder, value, onSearch }: { nam
     window.clearTimeout(timer);
     setTimer(undefined);
     setPushed(next.trim());
-    onSearch(next);
+    onSearchRef.current(next);
   }
 
   return (
@@ -144,7 +149,7 @@ export function SearchField({ name, label, placeholder, value, onSearch }: { nam
 export function CountText({ state, shown, total, suffix }: { state: Pick<ListState, "page" | "rows">; shown: number; total: number; suffix?: ReactNode }) {
   const parts = showingParts((state.page - 1) * state.rows, shown, total);
   return (
-    <span className="count" aria-live="polite">
+    <span className="count">
       Showing <b>{parts.range}</b> of <b>{parts.total}</b>
       {suffix}
     </span>

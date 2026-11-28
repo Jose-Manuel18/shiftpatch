@@ -5,7 +5,7 @@
 // person sees comes from the server one page at a time: the list, its counts and the directory.
 
 import { useCallback, useState } from "react";
-import { api, ApiError } from "@/lib/client/api";
+import { api } from "@/lib/client/api";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
 import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
@@ -42,11 +42,9 @@ const SHIFTS: ListConfig = {
 const SORTS = sortOptions([
   { field: "id", asc: "Oldest post first", desc: "Newest post first" },
   { field: "date", asc: "Soonest first", desc: "Latest first" },
+  { field: "role", asc: "Role A to Z", desc: "Role Z to A" },
   { field: "status", asc: "Status A to Z", desc: "Status Z to A" },
 ]);
-
-/** A shift and whether a cancel reopened it (one `GET /api/cancellations?shiftId=` call for the open rows on the page). */
-type ShiftRow = Shift & { reopened: boolean };
 
 export function ShiftsSection({ agencyId }: { agencyId: string }) {
   const { tick, refreshAll, mark } = usePageSync();
@@ -58,37 +56,20 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
   const [remembered, setRemembered] = useState<PostShiftValues>(emptyPostShift);
 
   const apiQuery = { ...toApiQuery(state, SHIFTS), ...windowQuery(dates.window, localToday()) };
-  const queryKey = JSON.stringify([apiQuery, tick]);
-  // The selection is this page of this query. While rows are ticked the list does not refresh under them.
-  const selection = useSelection(JSON.stringify(apiQuery));
+  const queryKey = JSON.stringify(apiQuery);
+  // The selection is this page of this query. Any action (`tick`) or query change clears it so ghost IDs never freeze polling.
+  const selection = useSelection(JSON.stringify([apiQuery, tick]));
 
   const load = useCallback(
-    async (signal: AbortSignal) => {
-      const { rows: found, total } = await fetchList<Shift>(`/api/agencies/${agencyId}/shifts`, "shifts", apiQuery, signal);
-      // An open shift that a cancel reopened shows `cancelled` too. One call for the whole page. If it fails, the list still shows.
-      // (A shift cancelled many times could push another off this call's 100 rows. The counts above are exact.)
-      const openIds = found.filter((shift) => shift.status === "open").map((shift) => shift.id);
-      let reopened = new Set<string>();
-      if (openIds.length > 0) {
-        try {
-          const found = await api.get<{ cancellations: { shiftId: string }[] }>("/api/cancellations", { shiftId: openIds.join(","), limit: 100 }, { signal });
-          reopened = new Set(found.data.cancellations.map((cancellation) => cancellation.shiftId));
-        } catch (error) {
-          if (error instanceof DOMException && error.name === "AbortError") throw error;
-          if (error instanceof ApiError && error.status === 401) throw error;
-        }
-      }
-      const rows: ShiftRow[] = found.map((shift) => ({ ...shift, reopened: reopened.has(shift.id) }));
-      return { rows, total };
-    },
+    async (signal: AbortSignal) => fetchList<Shift>(`/api/agencies/${agencyId}/shifts`, "shifts", apiQuery, signal),
     // `apiQuery` is rebuilt every render; `queryKey` says when it really changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [agencyId, queryKey],
   );
-  const list = useListData<ShiftRow>({ load, queryKey, paused: selection.selected.size > 0 });
+  const list = useListData<Shift>({ load, queryKey, refreshKey: tick, paused: selection.selected.size > 0 });
   useClampPage(list, state, url.go);
 
-  const windowQueryKey = JSON.stringify([dates.window, tick]);
+  const windowQueryKey = JSON.stringify(dates.window);
   const loadCounts = useCallback(
     async (signal: AbortSignal) => {
       const { data } = await api.get<{ counts: ShiftCounts; total: number }>(`/api/agencies/${agencyId}/shifts/counts`, windowQuery(dates.window, localToday()), { signal });
@@ -97,7 +78,7 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [agencyId, windowQueryKey],
   );
-  const counts = useListData<{ counts: ShiftCounts; total: number }>({ load: loadCounts, queryKey: windowQueryKey });
+  const counts = useListData<{ counts: ShiftCounts; total: number }>({ load: loadCounts, queryKey: windowQueryKey, refreshKey: tick, paused: selection.selected.size > 0 });
   const summary = counts.rows[0];
 
   useReportUpdated(list.updatedAt);
@@ -109,13 +90,13 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
   const range = resolveWindow(dates.window, localToday());
   const empty = list.rows.length === 0;
 
-  function openForm() {
+  const openForm = useCallback(() => {
     setFormOpen(true);
-  }
-  function closeForm() {
+  }, []);
+  const closeForm = useCallback(() => {
     setFormOpen(false);
     globalThis.document.getElementById("post-shift-button")?.focus();
-  }
+  }, []);
 
   function posted(shift: Shift, values: PostShiftValues) {
     setRemembered({ ...values, date: "" });
@@ -181,20 +162,6 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
 
       {formOpen && <PostShiftForm initial={remembered} onClose={closeForm} onPosted={posted} />}
 
-      {!empty && (
-        <div className="shifts-head cols-agency-shifts">
-          <span className="pick">
-            <SelectAllBox pageIds={filledIds} selection={selection} label="Select every filled shift on this page" />
-          </span>
-          <SortHeader as="span" field="date" label="Date" current={state.sort} onSort={(sort) => url.go({ sort })} />
-          <span>Time</span>
-          <SortHeader as="span" field="role" label="Role" current={state.sort} onSort={(sort) => url.go({ sort })} />
-          <SortHeader as="span" field="status" label="Status" current={state.sort} onSort={(sort) => url.go({ sort })} />
-          <span>Nurse</span>
-          <SortHeader as="span" field="id" label="Shift" current={state.sort} onSort={(sort) => url.go({ sort })} />
-          <span />
-        </div>
-      )}
       <ListBody
         data={list}
         subject="shifts"
@@ -216,6 +183,20 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
           ),
         }}
       >
+        {!empty && (
+          <div className="shifts-head cols-agency-shifts">
+            <span className="pick">
+              <SelectAllBox pageIds={filledIds} selection={selection} label="Select every filled shift on this page" />
+            </span>
+            <SortHeader as="span" field="date" label="Date" current={state.sort} onSort={(sort) => url.go({ sort })} />
+            <span>Time</span>
+            <SortHeader as="span" field="role" label="Role" current={state.sort} onSort={(sort) => url.go({ sort })} />
+            <SortHeader as="span" field="status" label="Status" current={state.sort} onSort={(sort) => url.go({ sort })} />
+            <span>Nurse</span>
+            <SortHeader as="span" field="id" label="Shift" current={state.sort} onSort={(sort) => url.go({ sort })} />
+            <span />
+          </div>
+        )}
         <ul className="shifts act-below cols-agency-shifts has-pick" aria-labelledby="shifts-h">
           {list.rows.map((shift) => (
             <li key={shift.id} data-testid="shift-list-item" className={rowClass(marked.has(shift.id), selection.selected.has(shift.id))}>
@@ -224,7 +205,7 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
               <div className="what">
                 <span className="role">{shift.role}</span>
                 <span className="status">
-                  <Tag>{shift.status}</Tag> {shift.reopened && <Tag tone="bad">cancelled</Tag>}
+                  <Tag>{shift.status}</Tag>
                 </span>
                 {shift.claimedBy ? (
                   <span className="nurse">

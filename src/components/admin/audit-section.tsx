@@ -53,7 +53,8 @@ export function AuditSection() {
 
   const query = toApiQuery(state, AUDIT_LIST);
   const list = useListData<AuditEntry>({
-    queryKey: JSON.stringify([query, tick]),
+    queryKey: JSON.stringify(query),
+    refreshKey: tick,
     load: (signal) => fetchList<AuditEntry>("/api/audit-log", "entries", query, signal),
   });
   useClampPage(list, state, go);
