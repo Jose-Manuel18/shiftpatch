@@ -287,17 +287,18 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   joining names (audit export 15 s to 3.3 s, timesheet export 4.2 s to 0.6 s, counts 98 ms to 26 ms). No new
   routes, parameters or migrations. Not checked: the sign-in page's axe scan, and the admin's nurse and agency
   record pages at 375 px.
-- [ ] **F8. Keep the theme choice inside the signed-in app.** Asked by the owner 2026-11-27: remove
+- [x] **F8. Keep the theme choice inside the signed-in app.** Asked by the owner 2026-11-27: remove
   the theme switcher from the sign-in page (`/`) so it lives only in the signed-in top bar (the
   `theme` cookie still styles `/` once chosen).
   Depends on: F1.
+  Done 2026-11-27 (pull request #52, merged into `qa`).
 - [x] **F9. Show a single shift status badge (`open` or `filled`).** Done 2026-11-27 (pull request #51,
   merged into `qa`, updating `PENDING.md` item 3): stopped stacking `open` and `cancelled` on reopened
   shift rows in the agency list, admin shift table (`admin-shift-status-badge`) and `/shifts/[id]`.
   Cancellation history stays in the Cancellations section (reached via `"N reopened by a cancel"`)
   and on `/shifts/[id]`.
   Depends on: F3, F4, F5.
-- [ ] **F10. Stitch visual polish, silent 15-second refresh, and UX/security audit fixes.** Approved by
+- [x] **F10. Stitch visual polish, silent 15-second refresh, and UX/security audit fixes.** Approved by
   the owner 2026-11-27: apply the Stitch palette and sign-in polish (with password visibility toggle,
   keeping `<Updated />` in the agency/admin page heads, plain borderless pinned bars, single-border
   cards with no card shadow, WCAG 3:1 control borders, 16 px inputs on mobile, and clean mobile tables),
@@ -307,6 +308,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   Escape/QuickJump/keep-focus fixes, banner clear on nav, concurrent credential upload lock, over-long
   login 401, neutral `cancelled` email kind chip, and doc sync).
   Depends on: F7, F8, F9.
+  Done 2026-11-27 (pull request #52, merged into `qa`).
 
 ## Delivery
 
