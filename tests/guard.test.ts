@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { migrateTargetError, seedTargetError, smokeTargetError } from "../scripts/guard";
+import { migrateTargetError, PRODUCTION_DATABASE_ENDPOINT, seedTargetError, smokeTargetError } from "../scripts/guard";
 
-const production = "postgresql://neondb_owner:pw@ep-soft-water-bbrulb3i-pooler.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
-const productionDirect = "postgresql://neondb_owner:pw@ep-soft-water-bbrulb3i.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
-const dev = "postgresql://neondb_owner:pw@ep-icy-cherry-bbsaq9q6-pooler.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
-const devDirect = "postgresql://neondb_owner:pw@ep-icy-cherry-bbsaq9q6.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
+const production = `postgresql://neondb_owner:pw@${PRODUCTION_DATABASE_ENDPOINT}-pooler.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require`;
+const productionDirect = `postgresql://neondb_owner:pw@${PRODUCTION_DATABASE_ENDPOINT}.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require`;
+const dev = "postgresql://neondb_owner:pw@ep-dev-example-pooler.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
+const devDirect = "postgresql://neondb_owner:pw@ep-dev-example.c-15.us-east-1.aws.neon.tech/neondb?sslmode=require";
 
 describe("seed guard", () => {
   it("seeds the dev database", () => {

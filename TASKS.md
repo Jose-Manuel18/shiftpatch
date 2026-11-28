@@ -287,6 +287,28 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   joining names (audit export 15 s to 3.3 s, timesheet export 4.2 s to 0.6 s, counts 98 ms to 26 ms). No new
   routes, parameters or migrations. Not checked: the sign-in page's axe scan, and the admin's nurse and agency
   record pages at 375 px.
+- [x] **F8. Keep the theme choice inside the signed-in app.** Asked by the owner 2026-11-27: remove
+  the theme switcher from the sign-in page (`/`) so it lives only in the signed-in top bar (the
+  `theme` cookie still styles `/` once chosen).
+  Depends on: F1.
+  Done 2026-11-27 (pull request #52, merged into `qa`).
+- [x] **F9. Show a single shift status badge (`open` or `filled`).** Done 2026-11-27 (pull request #51,
+  merged into `qa`, updating `PENDING.md` item 3): stopped stacking `open` and `cancelled` on reopened
+  shift rows in the agency list, admin shift table (`admin-shift-status-badge`) and `/shifts/[id]`.
+  Cancellation history stays in the Cancellations section (reached via `"N reopened by a cancel"`)
+  and on `/shifts/[id]`.
+  Depends on: F3, F4, F5.
+- [x] **F10. Stitch visual polish, silent 15-second refresh, and UX/security audit fixes.** Approved by
+  the owner 2026-11-27: apply the Stitch palette and sign-in polish (with password visibility toggle,
+  keeping `<Updated />` in the agency/admin page heads, plain borderless pinned bars, single-border
+  cards with no card shadow, WCAG 3:1 control borders, 16 px inputs on mobile, and clean mobile tables),
+  eliminate 15-second and post-action dimming flickers (`silent` background polls and `refreshKey`),
+  and close every frontend/backend bug from the 4-agent review (`SessionUnreachable` guard, `useClampPage`
+  Back race, always-mounted agency `timesheet-table`, double-click guards, SearchField stale closure,
+  Escape/QuickJump/keep-focus fixes, banner clear on nav, concurrent credential upload lock, over-long
+  login 401, neutral `cancelled` email kind chip, and doc sync).
+  Depends on: F7, F8, F9.
+  Done 2026-11-27 (pull request #52, merged into `qa`).
 
 ## Delivery
 
@@ -312,11 +334,17 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   refused to build, it is built and sending, and what remains is a launch step (README, "What's needed to go live").
   Here: D3 got a dated note, and the "pull request open" notes on B8, F1, F3 and F5 now say merged. Two code problems it found were
   fixed in #46: a cancel that lost a race answered 409 with no audit row (rule 33), and `.env.example` lacked the four email settings.
-- [ ] **X4. Final live check.** With the production database address in `DATABASE_URL` (Neon
+- [x] **X4. Final live check.** With the production database address in `DATABASE_URL` (Neon
   branch `main`; `vercel env pull` no longer gives it): `pnpm db:seed --production`,
   `pnpm smoke <url> --production`, `pnpm db:seed --production` again, then do not touch the live
   app (`PENDING.md` item 1).
   Depends on: X3, and everything merged into `main`.
+  Done 2026-11-27 (owner's OK the same day), after the release (#47, `qa` into `main`) deployed: the production build ran its
+  migrations (0007 to 0009, "db migrate: done"), and the live site answered 200 with the CSP on `/` and `/privacy`, 401 with the API
+  policy on `/api/shifts` and `/api/emails`, and a good admin login. Then `pnpm db:seed --production`, `pnpm smoke
+  https://shiftpatch-vert.vercel.app --production` (25 checks passed), and `pnpm db:seed --production` again. Checked read-only in
+  the database afterwards: 5 users, 3 shifts (shift-1 open, shift-2 filled by nurse-1, shift-3 open), 2 credentials, and an empty
+  audit log, email log and cancellations list. Nothing has touched the live app since.
 - [ ] **X5. Transcripts.** Run `pnpm transcripts` one last time, read its `INDEX.md`, and search the
   folder for any private word before sending it. Tell the recruiter that private details are
   redacted and marked.

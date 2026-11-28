@@ -41,8 +41,8 @@ export function CredentialSection() {
   const { tick, mark, refreshAll } = usePageSync();
 
   const query = useMemo(() => toApiQuery(state, CREDS_LIST), [state]);
-  const queryKey = JSON.stringify([query, tick]);
-  const list = useListData<Credential>({ queryKey, load: (signal) => fetchList<Credential>("/api/credentials", "credentials", query, signal) });
+  const queryKey = JSON.stringify(query);
+  const list = useListData<Credential>({ queryKey, refreshKey: tick, load: (signal) => fetchList<Credential>("/api/credentials", "credentials", query, signal) });
   useClampPage(list, state, go);
   const marked = useMarked(list.rows.map((credential) => credential.id));
 
@@ -137,8 +137,10 @@ function CredentialForm({ onUploaded }: { onUploaded: (credential: Credential) =
   /** The last pair that was sent, by either way. Cleared when the fields clear after a success. */
   const lastSent = useRef<string | undefined>(undefined);
   const latest = useRef(pair);
+  const onUploadedRef = useRef(onUploaded);
   useEffect(() => {
     latest.current = pair;
+    onUploadedRef.current = onUploaded;
   });
 
   /** Sends whatever the fields hold now. The button, Enter and the 600 ms wait all end here. */
@@ -168,7 +170,7 @@ function CredentialForm({ onUploaded }: { onUploaded: (credential: Credential) =
         lastSent.current = undefined;
         setPair({ file: undefined, date: "" });
         setFileError(undefined);
-        onUploaded(uploaded.data);
+        onUploadedRef.current(uploaded.data);
       }
     } finally {
       setUploading(undefined);

@@ -19,7 +19,8 @@ export type RecordState<T> = {
 export function useRecord<T>(load: (signal: AbortSignal) => Promise<T>, key: string): RecordState<T> {
   const { tick } = usePageSync();
   const list = useListData<T>({
-    queryKey: JSON.stringify([key, tick]),
+    queryKey: key,
+    refreshKey: tick,
     load: async (signal) => ({ rows: [await load(signal)], total: 1 }),
   });
   const record = list.rows[0];

@@ -92,7 +92,7 @@ const probes: Probe[] = [
   row("admin", "cancellations: reason=no-show", "/api/cancellations?reason=no-show&limit=10"),
   row("admin", "cancellations: q=Lopez", "/api/cancellations?q=Lopez&limit=10"),
   row("admin", "cancellations: sort=shiftId", "/api/cancellations?sort=shiftId&limit=10"),
-  row("admin", "cancellations: 25 shift ids (the cancelled marker)", `/api/cancellations?shiftId=${Array.from({ length: 25 }, (_, i) => `shift-${i + 4}`).join(",")}`),
+  row("admin", "cancellations: 25 shift ids", `/api/cancellations?shiftId=${Array.from({ length: 25 }, (_, i) => `shift-${i + 4}`).join(",")}`),
   row("admin", "audit: first page", "/api/audit-log?limit=10"),
   row("admin", "audit: deep offset 99,990", "/api/audit-log?limit=10&offset=99990"),
   row("admin", "audit: outcome=denied", "/api/audit-log?outcome=denied&limit=10"),

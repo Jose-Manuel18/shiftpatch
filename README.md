@@ -21,8 +21,9 @@ TypeScript, Next.js (App Router), Neon Postgres with Drizzle, deployed on Vercel
 - Production, branch `main`: https://shiftpatch-vert.vercel.app
 - QA, branch `qa`: https://shiftpatch-git-qa-josemanuel18s-projects.vercel.app (a Vercel preview, visible only when signed in to Vercel)
 
-This README describes the code on `qa`. Production gets the same code when the owner merges `qa` into `main` (a pull request,
-`AGENTS.md` section E); the final live check is task X4 in `TASKS.md`.
+Production was last released from `qa` on 2026-11-27 (#47, `AGENTS.md` section E) and reset/smoke-tested (`TASKS.md` X4).
+Later changes on `qa` (single shift status badge F9, theme/Stitch visual polish F8/F10, silent 15-second refresh and review fixes)
+reach production on the next `qa` into `main` release PR, followed by a fresh X4 live check.
 
 ## What is built, and what is not
 
@@ -58,7 +59,7 @@ What the code does not do, or what was not checked, so nobody has to find out:
 
 - **The ten-times volume run has one failing test** (see "Volume"): one search inside a 2,000-shift agency reads 19 rows over its budget.
   The standard run, the one `pnpm verify` and CI run, passes.
-- **The real-Postgres volume pass (F7) predates the email log and PostHog** (see "Volume on a real Postgres"). The sign-in page's
+- **The real-Postgres volume pass (F7) predates the email log, PostHog and the Stitch visual polish (F10)** (see "Volume on a real Postgres"). The sign-in page's
   accessibility scan and the admin's nurse and agency record pages at 375 px were not checked (`TASKS.md`, F7).
 - **A header token cannot be revoked.** It stays valid for its 12 hours. Logout expires the cookie only (see "Cookie sign-in").
 - **Old password hashes stay until the next seed** (see "Passwords"). They verify, but a little faster than a new hash.

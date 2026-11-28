@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { credentials, credentialStatus } from "@/db/schema";
@@ -55,6 +55,8 @@ export const POST = route(async (request: Request) => {
   const fileName = file.name.split(/[\\/]/).pop()?.slice(0, 255) || "file";
 
   const created = await db.transaction(async (tx) => {
+    // Serialize uploads per nurse so two concurrent requests cannot leave two pending rows (AGENTS.md rule 44).
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${user.id}))`);
     // A new upload replaces the nurse's earlier unreviewed one, so nobody can fill the database with files.
     await tx.delete(credentials).where(and(eq(credentials.nurseId, user.id), eq(credentials.status, "pending")));
     const [row] = await tx

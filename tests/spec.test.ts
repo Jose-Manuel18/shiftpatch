@@ -49,6 +49,8 @@ describe("1. POST /api/auth/login", () => {
     ["a wrong password", { email: "maria.lopez@example.com", password: "nope" }],
     ["an unknown email", { email: "nobody@example.com", password: PASSWORD }],
     ["an empty password", { email: "maria.lopez@example.com", password: "" }],
+    ["an over-long email", { email: `${"a".repeat(300)}@example.com`, password: PASSWORD }],
+    ["an over-long password", { email: "maria.lopez@example.com", password: "x".repeat(250) }],
   ])("answers 401 with the spec's message for %s", async (_case, credentials) => {
     expect(await callJson(login, "POST", "/api/auth/login", { body: credentials })).toMatchObject({
       status: 401,

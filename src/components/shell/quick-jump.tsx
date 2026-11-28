@@ -160,20 +160,26 @@ function JumpDialog({ sections, onClose }: { sections: readonly JumpSection[]; o
     opener.current = document.activeElement;
     node.showModal();
     field.current?.focus();
-    // Escape closes the native dialog. The close event is queued, so one from our own close (a remount, React's dev check) can
-    // arrive after the dialog opened again: only a dialog that is really shut counts as the person closing it.
+    // Escape fires `cancel` synchronously before the queued `close` event: closing through React avoids a race where a quick
+    // second Cmd/Ctrl+K toggles `isOpen` off before the queued `close` arrives.
+    const cancelled = (event: Event) => {
+      event.preventDefault();
+      closeRef.current();
+    };
     const closed = () => {
       if (!node.open) closeRef.current();
     };
+    node.addEventListener("cancel", cancelled);
     node.addEventListener("close", closed);
     return () => {
+      node.removeEventListener("cancel", cancelled);
       node.removeEventListener("close", closed);
       if (node.open) node.close();
       // Focus goes back to what opened it. When nothing had focus (Safari does not focus a button on click, and Cmd+K can be pressed
       // anywhere) it goes to the button in the top bar, so a keyboard never lands on the top of the page.
       const was = opener.current;
       const back = was instanceof HTMLElement && was !== document.body && was.isConnected ? was : document.querySelector<HTMLElement>("button.jump");
-      back?.focus();
+      back?.focus({ preventScroll: true });
     };
   }, []);
 

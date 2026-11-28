@@ -42,7 +42,8 @@ export function TimesheetsSection({ scope = {} }: { scope?: TimesheetsScope }) {
 
   const query = { ...toApiQuery(state, TIMES_LIST), ...scope };
   const list = useListData<Timesheet>({
-    queryKey: JSON.stringify([query, dates.window, tick]),
+    queryKey: JSON.stringify([query, dates.window]),
+    refreshKey: tick,
     load: (signal) => fetchList<Timesheet>("/api/timesheets", "timesheets", { ...query, ...windowQuery(dates.window, localToday()) }, signal),
   });
   useClampPage(list, state, go);

@@ -35,7 +35,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     api.setUnauthorizedHandler((error: ApiError) => {
       dispatch({ type: "signed-out" });
-      showError(error.message);
+      showError(error.message, { keepAcrossNav: true });
       router.replace("/");
     });
     return () => api.setUnauthorizedHandler(undefined);
