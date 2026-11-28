@@ -48,7 +48,8 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
   const scope: Record<string, string> = nurseId ? { nurseId } : {};
   const query = { ...toApiQuery(state, config), ...scope };
   const list = useListData<Credential>({
-    queryKey: JSON.stringify([query, tick]),
+    queryKey: JSON.stringify(query),
+    refreshKey: tick,
     load: (signal) => fetchList<Credential>("/api/credentials", "credentials", query, signal),
   });
   useClampPage(list, state, go);
@@ -64,7 +65,7 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
 
   return (
     <Section id="credentials" title="Credentials" hint="Open the file, then approve or reject. Only an approved credential lets a nurse claim.">
-      <ListBar label="Credentials" filters={Number(state.filter !== ALL)}>
+      <ListBar label="Credentials" filters={Number(state.filter !== (config.defaultFilter ?? ALL))}>
         <StatusFilter
           label="Filter credentials by status"
           current={state.filter}
@@ -154,10 +155,11 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
 
 /** "Approve" and "Reject": one click each, no dialog. Success is a fixed line, a refusal is the server's own words. */
 function ReviewButtons({ id, nurse, onDone }: { id: string; nurse: string; onDone: (id: string, ok: boolean) => void }) {
-  const { run, busy } = useAction();
+  const { run, busy, active } = useAction();
   const [deciding, setDeciding] = useState<ReviewDecision | undefined>();
 
   async function review(decision: ReviewDecision) {
+    if (active()) return;
     setDeciding(decision);
     const result = await run(() => api.post(`/api/credentials/${id}/review`, { decision }), REVIEW_MESSAGES[decision]);
     onDone(id, result !== undefined);

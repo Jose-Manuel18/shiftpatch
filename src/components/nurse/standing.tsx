@@ -17,7 +17,8 @@ export function Standing({ nurseId, anchor = "#credential" }: { nurseId?: string
   // On the nurse's own page the route is scoped by the session. The admin, on a nurse's record page, names the nurse.
   const own = nurseId === undefined;
   const list = useListData<Credential>({
-    queryKey: JSON.stringify([nurseId, tick]),
+    queryKey: JSON.stringify(nurseId ?? "own"),
+    refreshKey: tick,
     load: (signal) => fetchList<Credential>("/api/credentials", "credentials", { sort: "-expiresOn", limit: 100, nurseId }, signal),
   });
 

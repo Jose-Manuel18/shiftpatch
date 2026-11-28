@@ -3,7 +3,7 @@
 // The two hooks every list uses: its state in the address, and its rows from the server, refreshed every 15 seconds.
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ApiError } from "@/lib/client/api";
 import { initialListData, listReducer, REFRESH_MS, shouldRefresh, type ListData } from "@/lib/client/list-data";
 import { listHref, parseListState, type ListConfig, type ListState } from "@/lib/client/list-state";
@@ -37,43 +37,55 @@ export function useListUrl(config: ListConfig): ListUrl {
 export type ListLoader<Row> = (signal: AbortSignal) => Promise<{ rows: Row[]; total: number }>;
 
 type Options<Row> = {
-  /** Fetches the page the current state asks for. Called again whenever `queryKey` changes and every 15 seconds. */
+  /** Fetches the page the current state asks for. Called again whenever `queryKey` or `refreshKey` changes and every 15 seconds. */
   load: ListLoader<Row>;
-  /** Any string that changes when the request would: the state's query, the scope. */
+  /** Any string that changes when the request query changes (filter, search, sort, page, dates, scope). */
   queryKey: string;
+  /** Bumped after an action (`tick` from `usePageSync`): refreshes silently in place so the page never dims on every click. */
+  refreshKey?: string | number;
   /** True while rows are selected: the list must not move under a ticked box. */
   paused?: boolean;
   refreshMs?: number;
 };
 
-export type ListResult<Row> = ListData<Row> & { reload: () => void };
+export type ListResult<Row> = ListData<Row> & { reload: () => void; /** False while a new `queryKey` has not finished loading yet. */ settled: boolean };
 
 /**
- * The rows of one list. The first load shows skeleton rows. After that the old rows stay (dimmed) while new ones arrive.
- * It asks again every 15 seconds while the tab is visible and when the tab gets focus, never while a request of its own
- * is running, never while `paused`. A 401 is not shown here: the API client already sent the person to sign-in.
+ * The rows of one list. The first load shows skeleton rows. User-driven filter/page changes keep old rows (dimmed if slow)
+ * while new ones arrive. Background 15-second polls, focus refreshes and post-action syncs (`refreshKey`) run silently in place
+ * with no flicker. A 401 is not shown here: the API client already sent the person to sign-in.
  */
-export function useListData<Row>({ load, queryKey, paused = false, refreshMs = REFRESH_MS }: Options<Row>): ListResult<Row> {
+export function useListData<Row>({ load, queryKey, refreshKey, paused = false, refreshMs = REFRESH_MS }: Options<Row>): ListResult<Row> {
   const [data, dispatch] = useReducer(listReducer<Row>, undefined, initialListData<Row>);
+  const [settledKey, setSettledKey] = useState<string | undefined>();
   const loadRef = useRef(load);
   const pausedRef = useRef(paused);
+  const queryKeyRef = useRef(queryKey);
+  const prevQueryKey = useRef<string | undefined>(undefined);
+  const lastStartedAt = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const sequence = useRef(0);
 
   useEffect(() => {
     loadRef.current = load;
     pausedRef.current = paused;
+    queryKeyRef.current = queryKey;
   });
 
-  const run = useCallback(async () => {
+  const run = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
     controller.current?.abort();
     const mine = ++sequence.current;
+    const forKey = queryKeyRef.current;
     const abort = new AbortController();
     controller.current = abort;
-    dispatch({ type: "request" });
+    lastStartedAt.current = Date.now();
+    dispatch({ type: "request", silent });
     try {
       const { rows, total } = await loadRef.current(abort.signal);
-      if (mine === sequence.current) dispatch({ type: "success", rows, total, at: Date.now() });
+      if (mine === sequence.current) {
+        setSettledKey(forKey);
+        dispatch({ type: "success", rows, total, at: Date.now() });
+      }
     } catch (error) {
       if (mine !== sequence.current || (error instanceof DOMException && error.name === "AbortError")) return;
       if (error instanceof Error && "status" in error && error.status === 401) return;
@@ -83,30 +95,37 @@ export function useListData<Row>({ load, queryKey, paused = false, refreshMs = R
     }
   }, []);
 
-  // A new query (filter, search, sort, page) starts a request at once and drops any earlier one.
+  // A new query (filter, search, sort, page) runs visibly; a post-action `refreshKey` bump runs silently in place.
   useEffect(() => {
-    void run();
+    const queryChanged = prevQueryKey.current !== queryKey;
+    prevQueryKey.current = queryKey;
+    queryKeyRef.current = queryKey;
+    void run({ silent: !queryChanged });
     return () => {
       controller.current?.abort();
       sequence.current += 1;
       controller.current = null;
     };
-  }, [run, queryKey]);
+  }, [run, queryKey, refreshKey]);
 
-  // The 15-second refresh, and a refresh when the tab comes back.
+  // The silent 15-second refresh, and a silent refresh when the tab comes back (deduped so visibilitychange + focus don't double-fire).
   useEffect(() => {
-    const refresh = () => {
-      if (shouldRefresh({ visible: document.visibilityState === "visible", paused: pausedRef.current, inFlight: controller.current !== null })) void run();
+    const refresh = (dedupe = false) => {
+      if (dedupe && Date.now() - lastStartedAt.current < 1000) return;
+      if (shouldRefresh({ visible: document.visibilityState === "visible", paused: pausedRef.current, inFlight: controller.current !== null })) {
+        void run({ silent: true });
+      }
     };
-    const timer = window.setInterval(refresh, refreshMs);
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("focus", refresh);
+    const timer = window.setInterval(() => refresh(false), refreshMs);
+    const onReturn = () => refresh(true);
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
     };
   }, [run, refreshMs]);
 
-  return { ...data, reload: () => void run() };
+  return { ...data, settled: settledKey === queryKey, reload: () => void run() };
 }

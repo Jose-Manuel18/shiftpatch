@@ -3,9 +3,8 @@
 Questions we sent the recruiter, and what we decided. **No question is open.**
 
 Each one was emailed to the recruiter on 2026-11-26. All three were answered the same day: "for all three, it's up to your
-judgment." So the fallback we had built for each one is now our decision, and the notes below keep both what was asked and what we
-decided. The one action item 1 asked of us, resetting the live database right before submitting, is done (`TASKS.md` X4,
-2026-11-27). Nothing is left.
+judgment." Items 1 and 2 kept their fallbacks; item 3 was updated by the owner on 2026-11-27 to show only the shift's real
+status (`open` or `filled`). The notes below keep both what was asked and what we decided. Nothing is open.
 
 When a question gets a different answer later: apply the change, update `AGENTS.md` if a rule changes, and note the answer and its
 date on the item.

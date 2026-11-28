@@ -26,19 +26,14 @@ export function ThemeProvider({ initial, children }: { initial: ThemeChoice; chi
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
-/** `labelled` shows the word "Theme" before the segments (the sign-in page). In the top bar the legend is read, not shown. */
-export function ThemeControl({ labelled = false }: { labelled?: boolean }) {
+/** Shown in the signed-in top bar. The legend is read by screen readers, not shown. */
+export function ThemeControl() {
   const context = useContext(ThemeContext);
   if (!context) throw new Error("ThemeControl needs a ThemeProvider");
   const { choice, choose } = context;
   return (
     <fieldset className="theme">
       <legend className="sr-only">Theme</legend>
-      {labelled && (
-        <span className="theme-label" aria-hidden="true">
-          Theme
-        </span>
-      )}
       <span className="segs">
         {THEMES.map((theme) => (
           <label key={theme}>

@@ -37,9 +37,10 @@ export function MyShifts() {
 
   const me = user?.id ?? "";
   const query = useMemo(() => toApiQuery(state, MINE_LIST), [state]);
-  const queryKey = JSON.stringify([query, dates.window, me, tick]);
+  const queryKey = JSON.stringify([query, dates.window, me]);
   const list = useListData<Shift>({
     queryKey,
+    refreshKey: tick,
     load: (signal) => fetchList<Shift>("/api/shifts", "shifts", { ...query, claimedBy: me, ...windowQuery(dates.window, localToday()) }, signal),
   });
   useClampPage(list, state, go);
@@ -57,7 +58,6 @@ export function MyShifts() {
         <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
         <Pager state={state} total={list.total} label="my shifts" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
       </ListBar>
-      <ShiftsHead sort={state.sort} onSort={(sort) => go({ sort })} />
       <ListBody
         data={list}
         subject="shifts"
@@ -70,6 +70,7 @@ export function MyShifts() {
         onClearSearch={() => undefined}
         onRetry={list.reload}
       >
+        <ShiftsHead sort={state.sort} onSort={(sort) => go({ sort })} />
         <ul className="shifts act-below" aria-labelledby="my-shifts-h">
           {list.rows.map((shift) => (
             <ShiftLine key={shift.id} shift={shift} marked={marked.has(shift.id)}>

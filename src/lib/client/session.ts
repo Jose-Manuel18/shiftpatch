@@ -62,7 +62,7 @@ export type Guard = { kind: "wait" } | { kind: "allow" } | { kind: "redirect"; t
 export function guardRoute(pathname: string, session: Pick<SessionState, "status" | "user">): Guard {
   const [first] = pathname.split("/").filter(Boolean);
   if (first === undefined) return { kind: "allow" };
-  if (session.status === "loading") return { kind: "wait" };
+  if (session.status === "loading" || session.status === "unreachable") return { kind: "wait" };
   const { user } = session;
   if (!user) return { kind: "redirect", to: "/" };
 

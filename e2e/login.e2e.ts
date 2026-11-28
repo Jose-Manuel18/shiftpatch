@@ -46,4 +46,21 @@ test.describe("sign in at /", () => {
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByTestId("login-submit-button")).toBeVisible();
   });
+
+  test("the theme switcher is not on the sign-in page, and appears once signed in", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("group", { name: "Theme" })).toHaveCount(0);
+    await signIn(page, PEOPLE.nurse1);
+    await expect(page.getByRole("group", { name: "Theme" })).toBeVisible();
+  });
+
+  test("the password visibility toggle reveals and hides the password", async ({ page }) => {
+    await page.goto("/");
+    const input = page.getByTestId("login-password-input");
+    await expect(input).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(input).toHaveAttribute("type", "text");
+    await page.getByRole("button", { name: "Hide password" }).click();
+    await expect(input).toHaveAttribute("type", "password");
+  });
 });

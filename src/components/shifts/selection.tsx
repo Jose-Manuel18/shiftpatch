@@ -131,7 +131,12 @@ export function BulkBar({ shifts, now, onDone, onClear, children }: BarProps) {
         {cancelText(count)}
       </Button>
       <BarSpacer />
-      <Button variant="quiet" onClick={onClear}>
+      <Button
+        variant="quiet"
+        onClick={() => {
+          if (!running.current) onClear();
+        }}
+      >
         Clear selection
       </Button>
       {children}

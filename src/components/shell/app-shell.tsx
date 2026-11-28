@@ -48,6 +48,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 function TopBar({ name, role }: { name: string; role: string }) {
   const router = useRouter();
   const { signedOut } = useSession();
@@ -63,16 +70,22 @@ function TopBar({ name, role }: { name: string; role: string }) {
 
   return (
     <header className="topbar">
-      <Wordmark />
-      <QuickJumpButton />
-      <ThemeControl />
-      <div className="who">
-        <span>{name}</span>
-        <Tag tone="neutral">{role}</Tag>
+      <div className="topbar-inner">
+        <Wordmark />
+        <QuickJumpButton />
+        <ThemeControl />
+        <span className="topbar-sep" aria-hidden="true" />
+        <div className="who">
+          <span className="avatar" aria-hidden="true">
+            {initials(name)}
+          </span>
+          <span className="who-name">{name}</span>
+          <Tag tone="neutral">{role}</Tag>
+        </div>
+        <Button variant="quiet" busy={busy} onClick={signOut}>
+          Sign out
+        </Button>
       </div>
-      <Button variant="quiet" busy={busy} onClick={signOut}>
-        Sign out
-      </Button>
     </header>
   );
 }

@@ -37,7 +37,8 @@ export function CancellationsSection() {
 
   const query = toApiQuery(state, CANCELLATIONS_LIST);
   const list = useListData<Cancellation>({
-    queryKey: JSON.stringify([query, tick]),
+    queryKey: JSON.stringify(query),
+    refreshKey: tick,
     load: (signal) => fetchList<Cancellation>("/api/cancellations", "cancellations", query, signal),
   });
   useClampPage(list, state, go);

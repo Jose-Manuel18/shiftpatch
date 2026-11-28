@@ -203,6 +203,18 @@ describe("what a list shows while it loads", () => {
     expect(state).toMatchObject({ phase: "ready", rows: [row], refreshing: true });
   });
 
+  it("keeps the old rows without dimming during a silent background refresh", () => {
+    const state = listReducer(loaded(), { type: "request", silent: true });
+    expect(state).toMatchObject({ phase: "ready", rows: [row], refreshing: false });
+  });
+
+  it("keeps a failed first load on screen without blinking back to skeletons during a silent poll", () => {
+    const failed = listReducer(initialListData<typeof row>(), { type: "failure", message: "Server unavailable", status: 503 });
+    const afterSilent = listReducer(failed, { type: "request", silent: true });
+    expect(afterSilent).toBe(failed);
+    expect(afterSilent).toMatchObject({ phase: "failed", error: "Server unavailable", hasLoaded: false, refreshing: false });
+  });
+
   it("shows the failed state when the first load fails, and the skeleton again on retry", () => {
     let state = listReducer(initialListData<typeof row>(), { type: "failure", message: "Internal server error" });
     expect(state).toMatchObject({ phase: "failed", error: "Internal server error", rows: [], hasLoaded: false });
