@@ -48,7 +48,7 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
       { actorId: user.id, action: "shift.cancel", outcome: "ok", target: id, detail: { reason, previousNurseId } },
       tx,
     );
-    toSend.push(...(await notifyShiftCancelled(tx, shift, reason, previousNurseId, user))); // logged (B8); never fails the cancel
+    toSend.push(...(await notifyShiftCancelled(tx, shift, reason, previousNurseId, user.id))); // logged (B8); never fails the cancel
     return true;
   });
   if (!cancelled) await deny(user, request, "Shift is not claimed", 409);

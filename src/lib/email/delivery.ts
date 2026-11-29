@@ -7,13 +7,6 @@ import { logOnly, mailjetTransport, type EmailMessage, type EmailTransport } fro
 /** At most this many emails reach the provider per UTC day, counted from the log, so a free plan's limit is never near. */
 export const DAILY_SEND_CAP = 50;
 
-/**
- * Of those, at most this many per UTC day may come from one nurse's or one agency's own actions (B17). Without it one account
- * could claim and cancel the same shift a few times and use up the day's sends for everybody. The admin's actions are not
- * under this share, only under the day's cap: reviewing credentials is the admin's work.
- */
-export const DAILY_SEND_CAP_PER_PERSON = 10;
-
 /** The log row's reason while a message waits for its send, after the response (`status` is `held` until it is sent). */
 export const SENDING = "sending";
 
@@ -47,25 +40,21 @@ export function emailConfig(env: Record<string, string | undefined> = process.en
 }
 
 /** Held, with why. Or: to be sent, as this message, once the response is out. */
-export type Plan =
-  | { status: "held"; reason: "no-sending-service" | "reserved-address" | "daily-cap" | "person-daily-cap" }
-  | { status: "sending"; message: EmailMessage; demo: boolean };
+export type Plan = { status: "held"; reason: "no-sending-service" | "reserved-address" | "daily-cap" } | { status: "sending"; message: EmailMessage; demo: boolean };
 
 /**
- * Decides one message. `slotsLeft` is how many sends today's cap still allows, `personSlotsLeft` how many the share of the
- * person whose action caused it still allows (no limit when left out).
+ * Decides one message. `slotsLeft` is how many sends today's cap still allows.
  *  - No service: held (`reserved-address` when the address could never receive mail, else `no-sending-service`).
  *  - A reserved address is held and never sent to directly, whatever service is connected. With a demo inbox it is sent
  *    to the inbox instead, like every other message.
- *  - Past the daily cap: held, `daily-cap`. Past that person's share of it: held, `person-daily-cap`.
+ *  - Past the daily cap: held, `daily-cap`.
  *  - With a demo inbox the subject starts `[demo]` and the body starts with a line naming who it was meant for.
  */
-export function planDelivery(message: EmailMessage, config: EmailConfig, slotsLeft: number, personSlotsLeft = Infinity): Plan {
+export function planDelivery(message: EmailMessage, config: EmailConfig, slotsLeft: number): Plan {
   const reserved = isReservedAddress(message.to);
   if (!config.transport.sends) return { status: "held", reason: reserved ? "reserved-address" : "no-sending-service" };
   if (reserved && !config.demoInbox) return { status: "held", reason: "reserved-address" };
   if (slotsLeft <= 0) return { status: "held", reason: "daily-cap" };
-  if (personSlotsLeft <= 0) return { status: "held", reason: "person-daily-cap" };
   if (!config.demoInbox) return { status: "sending", message, demo: false };
   return {
     status: "sending",

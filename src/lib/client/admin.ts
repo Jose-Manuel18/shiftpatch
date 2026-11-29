@@ -59,7 +59,6 @@ export function emailReasonText(status: string, reason: string | null): string {
   if (reason === "no-sending-service") return "No sending service is connected";
   if (reason === "reserved-address") return "Reserved address: it can never receive mail";
   if (reason === "daily-cap") return "Daily sending limit reached";
-  if (reason === "person-daily-cap") return "Daily limit for one person's actions reached";
   if (reason === "sending") return "Being sent";
   if (reason === "demo-inbox") return "Sent to the demo inbox, not to this address";
   if (reason === "timeout") return "Could not send: no answer in time";

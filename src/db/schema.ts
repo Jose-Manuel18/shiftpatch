@@ -196,7 +196,7 @@ export const loginAttempts = pgTable(
 /**
  * Every notification (B8, `src/lib/email/`). Written in the same transaction as the change it tells about, so a row never
  * exists for a change that did not happen. `status` and `reason` say what became of it: `held` with `no-sending-service`,
- * `reserved-address` (an address that can never receive mail), `daily-cap` or `person-daily-cap`; `held` with `sending` for the moment between the
+ * `reserved-address` (an address that can never receive mail) or `daily-cap`; `held` with `sending` for the moment between the
  * write and the send; then `sent` (reason `demo-inbox` when it went to the demo inbox instead) or `failed` with a short reason.
  * `recipient_address` is the intended recipient's address at that time, never the demo inbox's. No document contents and no
  * file names are ever put in `subject` or `body`.
@@ -216,8 +216,6 @@ export const emailLog = pgTable(
     credentialId: text("credential_id").references(() => credentials.id),
     status: emailStatus().notNull(),
     reason: text(),
-    /** Whose action made this email (the nurse who claimed, whoever cancelled, the admin who reviewed). Null on rows from before B17. */
-    causedBy: text("caused_by").references(() => users.id),
     createdAt: createdAt(),
   },
   (t) => [
@@ -229,8 +227,6 @@ export const emailLog = pgTable(
     index("email_log_status_idx").on(t.status, t.createdAt, t.id),
     // `q` on the recipient's name goes through the foreign key.
     index("email_log_recipient_idx").on(t.recipientId, t.createdAt, t.id),
-    // One person's share of the day's sends (B17) is counted from this.
-    index("email_log_caused_by_idx").on(t.causedBy, t.createdAt),
     // `q` on the subject and on the address, found with a trigram index each (src/lib/search.ts).
     index("email_log_subject_trgm_idx").using("gin", t.subject.op("gin_trgm_ops")),
     index("email_log_address_trgm_idx").using("gin", t.recipientAddress.op("gin_trgm_ops")),

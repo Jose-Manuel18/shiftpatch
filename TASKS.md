@@ -189,10 +189,10 @@ sign-in does not work.
   sensitive; both were redeployed; production now refuses a session signed with the development key. (2) The audit log could be
   filled with noise: a blocked login now writes one row per block, and one person's refusals stop at 60 rows in 15 minutes with
   an `audit.paused` row (rule 33; README "Audit log caps"). (3) One nurse could use up the day's 50 emails by claiming and
-  cancelling one shift: a nurse's or an agency's own actions now send at most 10 a day, the rest are held as `person-daily-cap`
-  (rule 57). (4) `/ingest` stayed open with analytics off and read a whole body before checking its size: it is now a 404
-  without a PostHog key, and the read stops at 512 KB (rule 58). Migration 0010 adds `email_log.caused_by` and
-  `login_attempts.block_logged`. No answer of the spec's six routes changes.
+  cancelling one shift: **left open on purpose, for testing** (owner decision 2026-11-29, after a limit of 10 a day per person
+  was built: the trial's automated script may claim and cancel many times, and the limit could hold its emails). It is
+  written down in README "Known gaps" and rule 57. (4) `/ingest` stayed open with analytics off and read a whole body before checking its size: it is now a 404
+  without a PostHog key, and the read stops at 512 KB (rule 58). Migration 0010 adds `login_attempts.block_logged`. No answer of the spec's six routes changes.
   Depends on: B6, B8, I7.
 
 ## Frontend

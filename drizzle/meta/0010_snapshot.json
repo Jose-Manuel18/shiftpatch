@@ -1,5 +1,5 @@
 {
-  "id": "5a80ce9e-d991-4bec-89d7-badcf0e802fe",
+  "id": "03e93b20-f213-4b42-8eba-5ed4f61cb767",
   "prevId": "dc267449-e8f3-44e0-92ab-7bf92b6c33df",
   "version": "7",
   "dialect": "postgresql",
@@ -836,12 +836,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "caused_by": {
-          "name": "caused_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -953,27 +947,6 @@
           "method": "btree",
           "with": {}
         },
-        "email_log_caused_by_idx": {
-          "name": "email_log_caused_by_idx",
-          "columns": [
-            {
-              "expression": "caused_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "email_log_subject_trgm_idx": {
           "name": "email_log_subject_trgm_idx",
           "columns": [
@@ -1040,19 +1013,6 @@
           "tableTo": "credentials",
           "columnsFrom": [
             "credential_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "email_log_caused_by_users_id_fk": {
-          "name": "email_log_caused_by_users_id_fk",
-          "tableFrom": "email_log",
-          "tableTo": "users",
-          "columnsFrom": [
-            "caused_by"
           ],
           "columnsTo": [
             "id"

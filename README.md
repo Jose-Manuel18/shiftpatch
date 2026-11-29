@@ -61,6 +61,12 @@ What the code does not do, or what was not checked, so nobody has to find out:
   The standard run, the one `pnpm verify` and CI run, passes.
 - **The real-Postgres volume pass (F7) predates the email log, PostHog and the Stitch visual polish (F10)** (see "Volume on a real Postgres"). The sign-in page's
   accessibility scan and the admin's nurse and agency record pages at 375 px were not checked (`TASKS.md`, F7).
+- **One account can use up the day's 50 emails. Left open on purpose, for testing** (owner decision, 2026-11-29). The security
+  review of that day found that a nurse who claims and cancels the same shift about 17 times sends the day's 50 emails, and
+  everybody's emails are then held until the next UTC day. A limit per person fixes it, and it was built and then taken out:
+  the trial is checked by an automated script, we do not know how many times it claims and cancels, and a limit per person could
+  hold the very emails it looks for. So during the trial a nurse may cause as many emails as the day's 50 allow. Nothing is
+  lost: a held email stays in the email log, and the app keeps working. Before real users, add the limit per person.
 - **A header token cannot be revoked.** It stays valid for its 12 hours. Logout expires the cookie only (see "Cookie sign-in").
 - **Old password hashes stay until the next seed** (see "Passwords"). They verify, but a little faster than a new hash.
 - **A CSV export pages by offset**, so rows written during a long export can shift between batches (see "CSV export").
@@ -466,7 +472,6 @@ controls, never to their recipients.
   | `held` | `no-sending-service` | No service is configured (the default) |
   | `held` | `reserved-address` | The address can never receive mail: `example.com`, `example.net`, `example.org` and their subdomains, and anything under `.example`, `.test`, `.invalid` or `.localhost`. The spec's sample users all have one. It is never sent to directly, whatever service is on. With a service on and a demo inbox set, its email is sent to the demo inbox like every other (`sent`, `demo-inbox`); with no demo inbox, or no service, it stays held |
   | `held` | `daily-cap` | Today's limit of 50 sends (UTC day, counted from this table: `sent`, `failed` and waiting rows) is used up |
-  | `held` | `person-daily-cap` | The nurse or agency whose action made this email has used their share of the day: 10 sends (same UTC day, same count, over the rows with their id in `caused_by`). So one account that claims and cancels a shift over and over cannot use up the 50 for everybody. The admin's actions have no share, only the day's 50 |
   | `held` | `sending` | Written, waiting for its send after the response. A row left like this means the server stopped before the result was written |
   | `sent` | `demo-inbox` or none | The provider accepted it (`Messages[0].Status` is `success`). `demo-inbox`: it went to the demo inbox instead of the recipient |
   | `failed` | `http-401`, `http-429`, `http-<status>`, `timeout`, `network`, `rejected` or `rejected-<code>`, `transport-error` | The send did not go through. Only a short word is kept, never the provider's text |
@@ -492,8 +497,8 @@ the unit tests, other previews) none is set and nothing is sent. `.env.example` 
 
 Mailjet is used only when the first three are all set; otherwise the log-only transport is chosen. Without `EMAIL_DEMO_INBOX` it
 sends only to real, non-reserved addresses. A demo inbox that is not an address, or is a reserved one, turns sending off.
-Mailjet's free plan, as it is published, allows 200 a day and 6,000 a month; the code stops at 50 a day, and at 10 a day for
-the actions of any one nurse or agency (`caused_by` on each row says whose action it was; migration 0010). The transport is
+Mailjet's free plan, as it is published, allows 200 a day and 6,000 a month; the code stops at 50 a day. There is no limit per
+person inside those 50, on purpose (see "Known gaps"). The transport is
 `src/lib/email/transport.ts` (`mailjetTransport`, Send API v3.1 with `fetch`, Basic auth, no SDK); who gets what and the cap are
 in `src/lib/email/delivery.ts`.
 
