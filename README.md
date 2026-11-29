@@ -269,7 +269,7 @@ Windows disk). In WSL run pnpm through Corepack, one step at a time: `corepack p
 lint`, `corepack pnpm test` (`packageManager` in `package.json` pins pnpm 11.4.0). Copy the project into a scratch folder that has a
 `.git` (the `prepare` script runs `git config`), and delete the folder when done. On 2026-11-28 the type check, the lint, the unit
 tests (31 files) and the production build ran there in about 5 minutes. The browser suite cannot run in that WSL yet: Chromium needs
-`libnspr4`, `libnss3` and `libasound2`, which are not installed. `pnpm e2e` runs on the Mac: all 80 browser tests passed on 2026-11-29,
+`libnspr4`, `libnss3` and `libasound2`, which are not installed. `pnpm e2e` runs on the Mac: all 81 browser tests passed on 2026-11-29,
 in under 2 minutes. A big build or a long script that is not a test can still go to the Windows PC.
 
 ```sh
