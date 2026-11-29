@@ -1783,22 +1783,12 @@
 .shifts.stack .act {
   flex: none;
 }
-/*
- * The cancel pair in a nurse's row: the select and the button, and under them the hint when there is one ("Shift started.
- * Pick advance only if notice came before the start."). The hint takes the pair's width and never widens it, so a row with a
- * hint keeps the shape of the rows around it.
- */
+/* The cancel pair in a nurse's row: the select and the button, side by side. A nurse gets no hint under them (task F15). */
 .shifts.stack-pair .act {
   display: grid;
   grid-template-columns: auto auto;
   justify-content: start;
   gap: 0.25rem 0.375rem;
-}
-.shifts.stack-pair .cancel-hint {
-  grid-column: 1 / -1;
-  width: 0;
-  min-width: 100%;
-  text-align: left;
 }
 
 /*

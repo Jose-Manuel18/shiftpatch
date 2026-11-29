@@ -23,6 +23,23 @@ test.describe("nurse", () => {
     await expect(mine.getByTestId("shift-cancel-button")).toHaveCount(2);
   });
 
+  test("a nurse sees no hint under the cancel pair of a shift that has started", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    const mine = section(page, "My shifts");
+    await expect(mine).toContainText("shift-2");
+    const reason = mine.getByLabel("Reason for cancelling shift-2");
+    await expect(reason).toHaveValue("advance");
+    await expect(mine.getByText("Shift started.", { exact: false })).toHaveCount(0);
+    // Picking the other reason and coming back does not bring it either.
+    await reason.selectOption("no-show");
+    await reason.selectOption("advance");
+    await expect(mine.getByText("Shift started.", { exact: false })).toHaveCount(0);
+    // Her shift's own page has the same pair, and no hint.
+    await page.goto("/shifts/shift-2");
+    await expect(page.getByTestId("shift-cancel-button")).toBeVisible();
+    await expect(page.getByText("Shift started.", { exact: false })).toHaveCount(0);
+  });
+
   test("the nurse with the expired credential is refused, in the banner, and the shift stays open", async ({ page }) => {
     await signIn(page, PEOPLE.nurse2);
     await shiftRow(page, "shift-1").getByTestId("shift-claim-button").click();
