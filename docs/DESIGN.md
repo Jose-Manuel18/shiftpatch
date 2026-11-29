@@ -604,8 +604,7 @@ The signature component, and the one the automated checks read most.
   button. Where it does not fit beside them (the cancel pair in a column under about 620 px, or on a
   phone) it drops under them, left aligned, for every row of the list, so the rows keep one shape, and
   14 px under the words, so the shift id's touch area never reaches the cancel button.
-  The cancel pair's hint, when there is one, sits under the pair at the pair's own width, so a row
-  with a hint keeps the shape of the rows around it.
+  A nurse's cancel pair never has a hint under it (task F15), so every row keeps one shape.
   There is no heading row of column names.
 - **Table** (admin shifts, credentials, cancellations, audit log, timesheets): a real `<table>` with a
   heading row (`<th scope="col">`). A sortable heading is a button; the sorted one shows an arrow and
@@ -675,10 +674,14 @@ cancels with the reason shown:
   agency or the admin reports. The nurse can still pick `no-show`: the API allows either reason
   (AGENTS.md rule 29).
 - **For an agency and the admin:** `no-show` when the shift has started, `advance` when it has not.
-- **A hint, never a block.** When `advance` is picked on a shift that has started, one muted line in
-  the label size sits under the pair: "Shift started. Pick advance only if notice came before the
-  start." The select points to it (`aria-describedby`). The reason means when the notice came, not
-  when it is recorded, so the cancel still goes through with the reason shown (AGENTS.md rule 29).
+- **A hint, never a block, and only for an agency and the admin.** When one of them picks `advance`
+  on a shift that has started, one muted line in the label size sits under the pair: "Shift started.
+  Pick advance only if notice came before the start." The select points to it (`aria-describedby`).
+  The reason means when the notice came, not when it is recorded, so the cancel still goes through
+  with the reason shown (AGENTS.md rule 29).
+- **A nurse never gets the hint** (owner decision 2026-11-29, task F15). Her reason starts on
+  `advance`, so the line sat under every started shift she holds without her picking anything. That
+  is true on her page and on the shift's record page.
 
 There is no confirm dialog. The banner says "Shift cancelled", the row updates, and the cancellation
 is listed.

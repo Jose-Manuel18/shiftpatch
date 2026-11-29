@@ -84,6 +84,12 @@ describe("shift time", () => {
     expect(showLateAdvanceHint(shift, "no-show", at(2026, 11, 26, 20))).toBe(false);
     expect(showLateAdvanceHint(shift, "advance", undefined)).toBe(false);
   });
+
+  it("never hints for a nurse, whose reason is preset", () => {
+    const shift = { date: "2026-11-26", startTime: "19:00" };
+    expect(showLateAdvanceHint(shift, "advance", at(2026, 11, 26, 20), "advance")).toBe(false);
+    expect(showLateAdvanceHint(shift, "no-show", at(2026, 11, 26, 20), "advance")).toBe(false);
+  });
 });
 
 describe("post a shift", () => {

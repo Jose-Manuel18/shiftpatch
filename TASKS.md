@@ -334,7 +334,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   sentence; the credential list is three columns. Nothing asked, captured, shown or enforced is removed.
   `docs/DESIGN.md` (section 7, "Nurse") is updated in the same pull request.
   Depends on: F10, F11, F12.
-- [ ] **F14. Lay the agency's and the admin's pages out the same way: work on top, records two by two.**
+- [x] **F14. Lay the agency's and the admin's pages out the same way: work on top, records two by two.**
   Asked by the owner 2026-11-28, after F13 ("all the screens look the same, and only the nurse's was
   redesigned"). Each page stays one page, with every section and every test ID in it from the first
   paint, in the order it always had. What changes is how it is shown. The lists a person acts on keep the
@@ -347,6 +347,12 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   asked, captured, shown or enforced is removed. `docs/DESIGN.md` (section 7, "Agency" and "Admin") is
   updated in the same pull request.
   Depends on: F13.
+- [ ] **F15. No "Shift started" hint for a nurse.** Decided by the owner 2026-11-29. The hint from F12 shows
+  when `advance` is picked on a started shift. A nurse's reason starts on `advance`, so she saw the line
+  under every started shift she holds, without picking anything. Now only an agency and the admin get it.
+  Display only: a nurse can still cancel with either reason (rule 29). `docs/DESIGN.md` ("The cancel
+  pair") is updated in the same pull request.
+  Depends on: F12, F13.
 
 ## Delivery
 

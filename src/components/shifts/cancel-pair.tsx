@@ -3,8 +3,9 @@
 // The cancel pair (DESIGN.md "The cancel pair"): a reason select that is already set, and "Cancel shift". One click on the
 // button cancels with the reason shown. There is no confirm dialog. For an agency (and the admin) the reason starts as
 // `no-show` when the shift has started and `advance` when it has not. For a nurse it is always `advance` (`preset`). The
-// reason is never blank, and the button is never disabled. When `advance` is picked on a shift that has started, a one-line
-// hint says to pick it only if notice came before the start. It never blocks the cancel.
+// reason is never blank, and the button is never disabled. When an agency or the admin picks `advance` on a shift that has
+// started, a one-line hint says to pick it only if notice came before the start. It never blocks the cancel. A nurse never
+// gets the hint: her reason starts on `advance`, so it would sit under every started shift she holds.
 
 import { useId, useState } from "react";
 import { api } from "@/lib/client/api";
@@ -30,7 +31,7 @@ export function CancelPair({ shiftId, date, startTime, now, preset, onDone }: Pr
   const [chosen, setChosen] = useState<CancelReason | undefined>();
   const reason = chosen ?? preset ?? (now ? defaultCancelReason({ date, startTime }, now) : "advance");
   const hintId = useId();
-  const hint = showLateAdvanceHint({ date, startTime }, reason, now);
+  const hint = showLateAdvanceHint({ date, startTime }, reason, now, preset);
 
   async function cancel() {
     if (active()) return;
