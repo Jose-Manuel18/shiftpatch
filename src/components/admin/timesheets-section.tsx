@@ -6,7 +6,7 @@
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
 import { track } from "@/lib/client/analytics";
 import { exportHref } from "@/lib/client/export-url";
-import { fetchList } from "@/lib/client/fetch-list";
+import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import { formatTimesheetHours, shiftSpan } from "@/lib/client/shift-time";
 import type { Timesheet } from "@/lib/client/types";
@@ -15,6 +15,7 @@ import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { DateWindowControl, WindowCount, useDateWindow } from "@/components/list/date-window";
 import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
+import { SortSelect } from "@/components/list/sort-select";
 import { usePageSync, useReportUpdated } from "@/components/list/sync";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
@@ -30,6 +31,14 @@ export const TIMES_LIST: ListConfig = {
   sorts: ["date", "hours", "nurseName", "agencyName"],
   defaultRows: 10,
 };
+
+// The nurse and the agency share the date's second line, so they have no heading to sort by: the select sorts by them.
+const SORTS = sortOptions([
+  { field: "date", asc: "Earliest first", desc: "Latest first" },
+  { field: "hours", asc: "Fewest hours", desc: "Most hours" },
+  { field: "nurseName", asc: "Nurse A to Z", desc: "Nurse Z to A" },
+  { field: "agencyName", asc: "Agency A to Z", desc: "Agency Z to A" },
+]);
 
 /** Every timesheet (the admin page), or one nurse's or one agency's (a record page). Only the admin may ask for a nurse or an agency (README). */
 export type TimesheetsScope = { nurseId?: string; agencyId?: string };
@@ -58,6 +67,14 @@ export function TimesheetsSection({ scope = {} }: { scope?: TimesheetsScope }) {
       <ListBar label="Timesheets" filters={Number(hasWindow(range))}>
         <SearchField name="times.q" label="Search timesheets" placeholder="Search nurse, agency, role or shift id" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
         <DateWindowControl prefix="times" kind="timesheets" label="timesheets" window={dates.window} go={dates.go} />
+        <SortSelect
+          always
+          label="timesheets"
+          name="times.sort"
+          value={state.sort}
+          options={SORTS.filter((option) => !(scope.nurseId && option.value.endsWith("nurseName")) && !(scope.agencyId && option.value.endsWith("agencyName")))}
+          onSort={(sort) => go({ sort })}
+        />
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
         <Pager state={state} total={list.total} label="timesheets" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
@@ -67,22 +84,40 @@ export function TimesheetsSection({ scope = {} }: { scope?: TimesheetsScope }) {
         </a>
       </ListBar>
       <TableFrame busy={list.refreshing}>
-        <table className="tt" data-testid="timesheet-table">
+        <table className="tt tt-fit" data-testid="timesheet-table">
           <thead>
             <tr>
               <SortHeader field="date" label="Date" current={state.sort} onSort={(sort) => go({ sort })} />
               <th scope="col">Time</th>
               <SortHeader field="hours" label="Hours" current={state.sort} onSort={(sort) => go({ sort })} numeric />
-              <th scope="col">Role</th>
-              {!scope.nurseId && <SortHeader field="nurseName" label="Nurse" current={state.sort} onSort={(sort) => go({ sort })} />}
-              {!scope.agencyId && <SortHeader field="agencyName" label="Agency" current={state.sort} onSort={(sort) => go({ sort })} />}
               <th scope="col">Shift</th>
             </tr>
           </thead>
           <tbody>
             {list.rows.map((row) => (
               <tr key={row.shiftId}>
-                <td className="m strong">{row.date}</td>
+                <td>
+                  <span className="m strong">{row.date}</span>
+                  <span className="sub">
+                    {row.role}
+                    {!scope.nurseId && (
+                      <>
+                        {" · "}
+                        <RecordLink kind="nurse" id={row.nurseId}>
+                          {row.nurseName}
+                        </RecordLink>
+                      </>
+                    )}
+                    {!scope.agencyId && (
+                      <>
+                        {" · "}
+                        <RecordLink kind="agency" id={row.agencyId}>
+                          {row.agencyName}
+                        </RecordLink>
+                      </>
+                    )}
+                  </span>
+                </td>
                 <td className="m">
                   {row.startTime} – {row.endTime}
                   {shiftSpan(row.startTime, row.endTime).endsNextDay && (
@@ -90,21 +125,6 @@ export function TimesheetsSection({ scope = {} }: { scope?: TimesheetsScope }) {
                   )}
                 </td>
                 <td className="num">{formatTimesheetHours(row.hours)}</td>
-                <td className="strong">{row.role}</td>
-                {!scope.nurseId && (
-                  <td>
-                    <RecordLink kind="nurse" id={row.nurseId}>
-                      {row.nurseName}
-                    </RecordLink>
-                  </td>
-                )}
-                {!scope.agencyId && (
-                  <td>
-                    <RecordLink kind="agency" id={row.agencyId}>
-                      {row.agencyName}
-                    </RecordLink>
-                  </td>
-                )}
                 <td className="m">
                   <ShiftId id={row.shiftId} />
                 </td>
@@ -122,7 +142,7 @@ export function TimesheetsSection({ scope = {} }: { scope?: TimesheetsScope }) {
         filtered={false}
         dated={hasWindow(range) ? { text: windowText(range) ?? "", onShowAll: showAll } : undefined}
         empty={{ title: "No hours yet.", text: "A filled shift shows here from its date on." }}
-        skeleton={<SkeletonRows widths={[6, 8, 3, 2, 6, 7, 3]} />}
+        skeleton={<SkeletonRows widths={[10, 8, 3, 4]} />}
         onClearSearch={() => go({ q: "" })}
         onRetry={list.reload}
       >

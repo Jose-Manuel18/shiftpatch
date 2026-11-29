@@ -324,7 +324,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   button. Display only: either reason is still accepted (rule 29), so the spec's seed shifts, all dated in the
   past, can still be cancelled with `advance`.
   Depends on: F3, F4.
-- [ ] **F13. Lay the nurse's page out for a person: my shifts beside open shifts.** Asked by the owner
+- [x] **F13. Lay the nurse's page out for a person: my shifts beside open shifts.** Asked by the owner
   2026-11-28 ("it doesn't feel very human to use"; "my shifts first and then the open shifts on another
   side"). The page stays one page with every section and every test ID in it from the first paint. What
   changes is how it is shown: the order is My shifts, Open shifts, Credential, Timesheets; from 1024 px
@@ -334,6 +334,19 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   sentence; the credential list is three columns. Nothing asked, captured, shown or enforced is removed.
   `docs/DESIGN.md` (section 7, "Nurse") is updated in the same pull request.
   Depends on: F10, F11, F12.
+- [ ] **F14. Lay the agency's and the admin's pages out the same way: work on top, records two by two.**
+  Asked by the owner 2026-11-28, after F13 ("all the screens look the same, and only the nurse's was
+  redesigned"). Each page stays one page, with every section and every test ID in it from the first
+  paint, in the order it always had. What changes is how it is shown. The lists a person acts on keep the
+  whole width: Shifts on both pages, and Credentials for the admin. Under them the records of what
+  happened sit two by two from 1280 px: Cancellations beside Timesheets for the agency; Cancellations
+  beside the Audit log, then Timesheets beside Emails, for the admin. So that a table fits half a page,
+  a fact that had a column of its own becomes the second line of a cell (who cancelled, under the time;
+  role, nurse and agency, under the date; the action, target and detail, under the actor; kind and time
+  built, under the subject), and the sort select in the bar sorts by what lost its heading. Nothing
+  asked, captured, shown or enforced is removed. `docs/DESIGN.md` (section 7, "Agency" and "Admin") is
+  updated in the same pull request.
+  Depends on: F13.
 
 ## Delivery
 
