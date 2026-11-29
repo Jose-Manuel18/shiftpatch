@@ -38,9 +38,14 @@ const NewShift = z.object({
   endTime: time,
 });
 
+/**
+ * The nurse's marketplace (spec route 2): a nurse and the admin see every agency's shifts. An agency sees only its own, in the same
+ * answer shape, whatever it filters or searches (AGENTS.md rule 38, owner decision 2026-11-29).
+ */
 export const GET = route(async (request) => {
-  await requireUser(request);
-  const { shifts: list, total } = await listShifts(readQuery(request, Query));
+  const user = await requireUser(request);
+  const scope = user.role === "agency" ? { agencyId: user.id } : {};
+  const { shifts: list, total } = await listShifts({ ...readQuery(request, Query), ...scope });
   return json({ shifts: list }, 200, totalHeader(total));
 });
 

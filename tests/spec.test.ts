@@ -66,6 +66,21 @@ describe("2. GET /api/shifts", () => {
     expect(body).toEqual({ shifts: [SHIFT_1, SHIFT_2, SHIFT_3] });
   });
 
+  it("shows the admin every shift, and an agency only its own (rule 38)", async () => {
+    expect((await callJson(listShifts, "GET", "/api/shifts", { as: "admin-1" })).body).toEqual({ shifts: [SHIFT_1, SHIFT_2, SHIFT_3] });
+    expect((await callJson(listShifts, "GET", "/api/shifts", { as: "agency-a" })).body).toEqual({ shifts: [SHIFT_1, SHIFT_2] });
+    expect((await callJson(listShifts, "GET", "/api/shifts", { as: "agency-b" })).body).toEqual({ shifts: [SHIFT_3] });
+  });
+
+  it("keeps an agency to its own shifts whatever it searches or filters, with a total to match", async () => {
+    for (const query of ["?q=shift-3", "?q=Metro", "?claimedBy=nurse-1&status=filled", "?status=open&limit=5"]) {
+      const { body, headers } = await callJson(listShifts, "GET", `/api/shifts${query}`, { as: "agency-b" });
+      const ids = (body as { shifts: { agencyId: string }[] }).shifts.map((shift) => shift.agencyId);
+      expect(ids.every((id) => id === "agency-b")).toBe(true);
+      expect(headers.get("X-Total-Count")).toBe(String(ids.length));
+    }
+  });
+
   it("needs a token (rule 26)", async () => {
     expect(await callJson(listShifts, "GET", "/api/shifts")).toMatchObject({ status: 401, body: { error: "Not signed in" } });
   });
@@ -171,7 +186,9 @@ describe("5. POST /api/shifts/:id/cancel", () => {
 
   it.each(["nurse-2", "agency-b"] as const)("refuses %s, who neither holds nor owns the shift", async (as) => {
     expect(await cancelShift("shift-2", as, { reason: "advance" })).toMatchObject({ status: 403, body: { error: "Forbidden" } });
-    expect(await callJson(listShifts, "GET", "/api/shifts", { as })).toMatchObject({ body: { shifts: [SHIFT_1, SHIFT_2, SHIFT_3] } });
+    // Nothing changed: shift-2 is still filled (agency-b only lists its own shift, rule 38).
+    const unchanged = as === "agency-b" ? [SHIFT_3] : [SHIFT_1, SHIFT_2, SHIFT_3];
+    expect(await callJson(listShifts, "GET", "/api/shifts", { as })).toMatchObject({ body: { shifts: unchanged } });
   });
 
   it("answers 400 for an unknown reason and 409 for a shift nobody holds", async () => {

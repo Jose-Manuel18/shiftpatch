@@ -51,7 +51,7 @@ export const normalizeQuery = (raw: string): string => raw.trim().replace(/\s+/g
 export type JumpRequest = { group: "people" | "shifts"; path: string; query: Record<string, string | number> };
 
 /**
- * The requests one query makes, and nothing else. Shifts for every role (any signed-in role may list all shifts, rule 38).
+ * The requests one query makes, and nothing else. Shifts for every role: the server answers an agency with only its own (rule 38).
  * People only for the admin: a nurse's or an agency's page is the admin's, so for anyone else a person would be a result they
  * cannot open. An empty query asks for nothing.
  */

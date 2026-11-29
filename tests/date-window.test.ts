@@ -114,10 +114,11 @@ describe("B15 date window: GET /api/shifts", () => {
       expect((await shifts("?from=2026-10-31&to=2026-11-01&limit=1")).headers.get("X-Total-Count")).toBe("3");
     });
 
-    it("works for every role, because any signed-in role can list every shift", async () => {
-      for (const as of ["nurse-1", "agency-b", "admin-1"] as const) {
+    it("works for every role, and an agency's window holds only its own shifts (rule 38)", async () => {
+      for (const as of ["nurse-1", "agency-a", "admin-1"] as const) {
         expect(ids((await shifts("?from=2026-10-03&to=2026-10-03", as)).body, "shifts")).toEqual(["shift-2"]);
       }
+      expect(ids((await shifts("?from=2026-10-03&to=2026-10-03", "agency-b")).body, "shifts")).toEqual([]);
     });
   });
 

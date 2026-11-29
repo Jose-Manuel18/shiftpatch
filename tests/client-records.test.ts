@@ -115,6 +115,7 @@ describe("loading one nurse or agency from the directory", () => {
 
   it("tells 'not found' from a failure", () => {
     expect(isNotFound(404)).toBe(true);
+    expect(isNotFound(403)).toBe(true); // another agency's shift: not this viewer's to open
     expect(isNotFound(500)).toBe(false);
     expect(isNotFound(0)).toBe(false);
     expect(isNotFound(undefined)).toBe(false);

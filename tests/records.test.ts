@@ -30,8 +30,8 @@ const auditRows = async () => (await db.select({ n: count() }).from(auditLog))[0
 describe("GET /api/shifts/:id", () => {
   const get = (id: string, as?: SeedUser) => callJson(getShift, "GET", `/api/shifts/${id}`, { as, params: { id } });
 
-  it("answers the spec's shift shape, exactly, for every role", async () => {
-    for (const as of ALL) {
+  it("answers the spec's shift shape, exactly, to the nurses, the agency that owns it and the admin", async () => {
+    for (const as of ALL.filter((user) => user !== "agency-b")) {
       const { status, body } = await get("shift-2", as);
       expect(status).toBe(200);
       expect(body).toEqual({
@@ -48,8 +48,8 @@ describe("GET /api/shifts/:id", () => {
     }
   });
 
-  it("shows an open shift with claimedBy null, and another agency's shift (rule 38: every role sees every shift)", async () => {
-    expect((await get("shift-3", "agency-a")).body).toEqual({
+  it("shows an open shift with claimedBy null to the agency that owns it, and to any nurse", async () => {
+    expect((await get("shift-3", "agency-b")).body).toEqual({
       id: "shift-3",
       agencyId: "agency-b",
       agencyName: "Metro Care Partners",
@@ -61,6 +61,20 @@ describe("GET /api/shifts/:id", () => {
       claimedBy: null,
     });
     expect((await get("shift-3", "nurse-2")).status).toBe(200);
+  });
+
+  it("refuses an agency another agency's shift with 403 and an audit row (rules 27 and 38)", async () => {
+    expect(await get("shift-3", "agency-a")).toMatchObject({ status: 403, body: { error: "Forbidden" } });
+    expect(await get("shift-1", "agency-b")).toMatchObject({ status: 403, body: { error: "Forbidden" } });
+    const denied = await db.select().from(auditLog).where(eq(auditLog.outcome, "denied"));
+    expect(denied.map((row) => [row.actorId, row.action])).toEqual([
+      ["agency-a", "GET /api/shifts/shift-3"],
+      ["agency-b", "GET /api/shifts/shift-1"],
+    ]);
+  });
+
+  it("answers an agency 404 for an unknown id, as it does everyone", async () => {
+    expect(await get("shift-999", "agency-a")).toMatchObject({ status: 404, body: { error: "Shift not found" } });
   });
 
   it("is the same object the list returns for that shift", async () => {

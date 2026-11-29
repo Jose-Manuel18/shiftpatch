@@ -41,8 +41,11 @@ export async function fetchPerson(id: string, role: "nurse" | "agency", get: Get
   return person;
 }
 
-/** What a record page shows for an error: not found (the id is wrong or hidden), or a failure to load. */
-export const isNotFound = (status: number | undefined): boolean => status === 404;
+/**
+ * What a record page shows for an error: not found (the id is wrong, or the record is not this viewer's: a 403 such as another
+ * agency's shift, rule 38), or a failure to load.
+ */
+export const isNotFound = (status: number | undefined): boolean => status === 404 || status === 403;
 
 // ---------- The shift page's lines ----------
 

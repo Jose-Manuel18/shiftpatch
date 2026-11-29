@@ -183,6 +183,13 @@ sign-in does not work.
   hashes use N=2^14, r=8, p=5 (OWASP's equal of N=2^17, r=8, p=1), with the cost written in the hash.
   Old hashes still verify until the next seed. The seed password stays `Trial2026!`. README "Passwords".
   Depends on: nothing.
+- [x] **B17. An agency sees only its own shifts.** Decided by the owner 2026-11-29. Before, any signed-in role
+  could list every shift (old rule 38), so an agency saw its competitors' shifts and which nurse held each one. Now
+  `GET /api/shifts` and `GET /api/shifts/counts` answer an agency with its own shifts only (same answer shape),
+  and `GET /api/shifts/:id` is a 403 with an audit row for another agency's shift. Nurses keep the full
+  marketplace (spec route 2), the admin keeps seeing everything. AGENTS.md rule 38, README routes table and
+  `docs/DESIGN.md` (shift page) updated in the same pull request.
+  Depends on: B14, B15.
 
 ## Frontend
 

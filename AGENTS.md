@@ -138,7 +138,9 @@ The spec defines none of these. `README.md` lists every route and its parameters
     inclusive, on the shift's start date; also on timesheets, their export and the two shift counts).
     With no parameters, or an empty `q`, `sort`, `from` or `to`, the two spec lists answer exactly as the
     spec shows. A bad date, or `from` after `to`, is a 400.
-38. Any signed-in role can list all shifts. The admin can read any agency's list.
+38. A nurse and the admin can list every agency's shifts (the nurse's marketplace). An agency sees only its own shifts,
+    everywhere: `GET /api/shifts` and its counts answer it with its own shifts only, and another agency's shift is a 403.
+    The admin can read any agency's list. (Owner decision 2026-11-29, task B17.)
 39. Shifts are listed in creation order. New ids continue the seed: `shift-4`, `shift-5`.
 40. A shift's `role` is any short name. The spec's data uses RN and LPN and lists no allowed values.
 41. Status codes: 400 bad input, 401 `Not signed in`, 403 `Forbidden`, 404 unknown id or address,

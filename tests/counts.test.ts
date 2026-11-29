@@ -15,8 +15,13 @@ const cancelShift2 = () =>
   callJson(cancel, "POST", "/api/shifts/shift-2/cancel", { as: "agency-a", params: { id: "shift-2" }, body: { reason: "no-show" } });
 
 describe("GET /api/shifts/counts", () => {
-  it.each(["admin-1", "agency-a", "nurse-1"] as const)("gives %s the seed counts: 2 open, 1 filled", async (as) => {
+  it.each(["admin-1", "nurse-1"] as const)("gives %s the seed counts: 2 open, 1 filled", async (as) => {
     expect(await getAll(as)).toMatchObject({ status: 200, body: { counts: { open: 2, filled: 1, cancelled: 0 }, total: 3 } });
+  });
+
+  it("counts only an agency's own shifts for an agency (rule 38)", async () => {
+    expect(await getAll("agency-a")).toMatchObject({ status: 200, body: { counts: { open: 1, filled: 1, cancelled: 0 }, total: 2 } });
+    expect((await getAll("agency-b")).body).toEqual({ counts: { open: 1, filled: 0, cancelled: 0 }, total: 1 });
   });
 
   it("counts a shift reopened by a cancel as open and cancelled, so open + filled is still the total", async () => {

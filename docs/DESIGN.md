@@ -1181,7 +1181,8 @@ short sentences, "sign in", no em dashes.
 Same top bar (with the theme choice) and banner. A back link to the role page, then the record's
 title.
 
-**Shift (`/shifts/[id]`), any role.** Title: the shift id in the mono cut, with its status badge (the
+**Shift (`/shifts/[id]`), any role.** An agency opens only its own shifts: another agency's answers 403 and the page
+shows "not found" (rule 38). Title: the shift id in the mono cut, with its status badge (the
 same element and test ID as the admin table). One line under it: "LPN at Sunrise Health Staffing."
 
 1. A pinned bar with the action this viewer can take: "Claim" for a nurse on an open shift

@@ -460,8 +460,9 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
     });
     const requests: Probe[] = [];
 
-    // (a) The spec's list, with no parameters, must return every shift.
-    for (const as of ["admin-1", "agency-a", "nurse-1"] as const) {
+    // (a) The spec's list, with no parameters, must return every shift. An agency gets only its own (rule 38): checked below with
+    // the agency list, which reads the same scoped query.
+    for (const as of ["admin-1", "nurse-1"] as const) {
       requests.push({ name: `GET /api/shifts (spec, every shift) as ${as}`, ...get(shiftList, "/api/shifts", as), allow: { full: "the spec lists every shift" }, total });
     }
     for (const as of ["admin-1", "agency-a", "nurse-1"] as const) {
@@ -755,7 +756,7 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       path: "/api/me/analytics",
       run: () => call(setMyAnalytics as never, "PUT", "/api/me/analytics", { as: "nurse-1", body: { optOut: true } }),
     });
-    for (const [as, id] of [["nurse-1", "shift-777"], ["agency-a", "shift-3"], ["admin-1", `shift-${SHIFTS}`]] as const) {
+    for (const [as, id] of [["nurse-1", "shift-777"], ["agency-a", "shift-1"], ["admin-1", `shift-${SHIFTS}`]] as const) {
       requests.push({ name: `shift by id (${id}) as ${as}`, ...get(shiftById, `/api/shifts/${id}`, as, { id }) });
     }
 

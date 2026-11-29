@@ -315,7 +315,7 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | Route | Who | What |
 |---|---|---|
 | `POST /api/auth/login` | anyone | Returns `{ token, user }` |
-| `GET /api/shifts` | any role | Every shift, as `{ shifts }`. Optional `from` and `to` (see "Date window") |
+| `GET /api/shifts` | any role, scoped | `{ shifts }`. A nurse and the admin get every agency's shifts; an agency gets only its own, whatever it filters or searches. Optional `from` and `to` (see "Date window") |
 | `POST /api/shifts` | agency | Posts an open shift for the agency in the token |
 | `POST /api/shifts/:id/claim` | nurse | Claims an open shift |
 | `POST /api/shifts/:id/cancel` | holder nurse, owning agency, admin | Reopens a claimed shift. Body `{ reason: "no-show" \| "advance" }` |
@@ -340,9 +340,9 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift dated today or earlier, with `hours`. A nurse sees their own, an agency its own; the admin sees all and may filter by `nurseId` and `agencyId`. Optional `from` and `to` |
 | `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export"). Same `from` and `to` |
 | `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason` |
-| `GET /api/shifts/:id` | any role | One shift in the spec's shape (the same object the lists return), so a shift page can load on its own. 404 `Shift not found`. Never cached |
+| `GET /api/shifts/:id` | any role, scoped | One shift in the spec's shape (the same object the lists return), so a shift page can load on its own. 404 `Shift not found`; 403 `Forbidden` (with an audit row) when an agency asks for another agency's shift. Never cached |
 | `GET /api/directory` | any role, scoped | `{ people: [{ id, name, role }] }` (`role` is `nurse`, `agency` or `admin`), sorted by name then id, total in `X-Total-Count`. Give **either** `ids` (a comma list of up to 100, which turns the ids the shapes carry into names) **or** `q` (part of a name, any case, at most 100 characters); neither, or both, is a 400. Optional: `role`, `limit` (1 to 100; default 50 with `q`, 100 with `ids`), `offset`. Never cached. Who sees whom: the admin sees everyone; an agency sees every agency and the nurses who hold one of its shifts or held one and cancelled; a nurse sees every agency and themself. A person the caller may not see is left out, like an unknown id: no 403, no hint they exist |
-| `GET /api/shifts/counts` | any role | `{ counts: { open, filled, cancelled }, total }` across every agency. Optional `from` and `to` |
+| `GET /api/shifts/counts` | any role, scoped | `{ counts: { open, filled, cancelled }, total }`: across every agency for a nurse or the admin, only its own shifts for an agency. Optional `from` and `to` |
 | `GET /api/agencies/:agencyId/shifts/counts` | that agency, admin | `{ agencyId, counts: { open, filled, cancelled }, total }`. Optional `from` and `to` |
 
 In the counts, `cancelled` means open now and reopened by a cancel. Those shifts are also counted in
