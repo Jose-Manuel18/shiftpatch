@@ -187,8 +187,9 @@ sign-in does not work.
   second review by Gemini). The owner picked four findings and dropped the rest. (1) Production accepted sessions signed with the
   development key: fixed in Vercel, not in code. Production and Preview each got a new `JWT_SECRET` of their own, both
   sensitive; both were redeployed; production now refuses a session signed with the development key. (2) The audit log could be
-  filled with noise: a blocked login now writes one row per block, and one person's refusals stop at 60 rows in 15 minutes with
-  an `audit.paused` row (rule 33; README "Audit log caps"). (3) One nurse could use up the day's 50 emails by claiming and
+  filled with noise: a blocked login now writes one row per block (rule 33; README "Audit log caps"). A cap of 60 rows per
+  15 minutes on one signed-in person's refusals was built and taken out: **left open on purpose, for testing** (owner decision
+  2026-11-29: the trial's automated script may look for every refusal in the audit log). README "Known gaps". (3) One nurse could use up the day's 50 emails by claiming and
   cancelling one shift: **left open on purpose, for testing** (owner decision 2026-11-29, after a limit of 10 a day per person
   was built: the trial's automated script may claim and cancel many times, and the limit could hold its emails). It is
   written down in README "Known gaps" and rule 57. (4) `/ingest` stayed open with analytics off and read a whole body before checking its size: it is now a 404

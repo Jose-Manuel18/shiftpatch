@@ -61,6 +61,11 @@ What the code does not do, or what was not checked, so nobody has to find out:
   The standard run, the one `pnpm verify` and CI run, passes.
 - **The real-Postgres volume pass (F7) predates the email log, PostHog and the Stitch visual polish (F10)** (see "Volume on a real Postgres"). The sign-in page's
   accessibility scan and the admin's nurse and agency record pages at 375 px were not checked (`TASKS.md`, F7).
+- **A signed-in person can fill the audit log with refusals. Left open on purpose, for testing** (owner decision, 2026-11-29).
+  Every refused attempt of a signed-in person writes a row (rule 33), and nothing limits how many requests they send, so one
+  account that keeps asking for what it may not have can write rows without end. A cap of 60 rows per person per 15 minutes was
+  built and then taken out: the trial is checked by an automated script, we do not know how many refusals it causes, and it may
+  look for each one in the audit log. Before real users, add the cap, or a limit on requests per person.
 - **One account can use up the day's 50 emails. Left open on purpose, for testing** (owner decision, 2026-11-29). The security
   review of that day found that a nurse who claims and cancels the same shift about 17 times sends the day's 50 emails, and
   everybody's emails are then held until the next UTC day. A limit per person fixes it, and it was built and then taken out:
@@ -340,7 +345,7 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | `POST /api/credentials/:id/review` | admin | Body `{ decision: "approved" \| "rejected" }` |
 | `GET /api/credentials/:id` | owner nurse, admin | One credential, the same object the list returns (never the file), so a credential page can load on its own. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 `Credential not found`. Never cached |
 | `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 for an unknown id |
-| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token. Two caps keep one caller from burying the log (see "Audit log caps"): a blocked login (429) is one row per block, and one person's refusals stop at 60 rows in 15 minutes |
+| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token. A blocked login (429) is one row per block, not one per try (see "Audit log caps") |
 | `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters, `q` and `sort` as the list |
 | `GET /api/emails` | admin | `{ emails, mode }`, newest first: every notification the app built, with what became of it (see "Email notifications"). Filters: `kind` (`shift-claimed`, `shift-cancelled`, `credential-reviewed`), `status` (`held`, `sent`, `failed`). Each row: `id, createdAt, recipientId, recipientName, recipientAddress, kind, subject, body, shiftId, credentialId, status, reason`. Default `limit` 50 |
 | `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift dated today or earlier, with `hours`. A nurse sees their own, an agency its own; the admin sees all and may filter by `nurseId` and `agencyId`. Optional `from` and `to` |
@@ -529,22 +534,15 @@ later ones in the same 15 minutes write nothing (see "Audit log caps").
 #### Audit log caps
 
 Rule 33 logs every refused attempt. Left alone, that lets one caller write rows without end, so the real ones are hard to find
-(security review of 2026-11-29, finding 5; the owner asked for the fix the same day). Two caps, and neither changes any answer:
+(security review of 2026-11-29, finding 5; the owner asked for the fix the same day). One cap, and it changes no answer:
 
 - **A blocked login is one row per block.** Once an address is over the login limit, every further try is a 429. Only the first
   one writes the `rate-limited` row (`login_attempts.block_logged`, migration 0010, set in one statement so two tries at once
   cannot both write). An address can block at most its 5 emails and itself in a window, so it writes at most 6 such rows per 15
   minutes, after its 100 failed-login rows. The next window's block is logged again.
-- **One person's refusals stop at 60 rows in any 15 minutes** (`MAX_REFUSALS_LOGGED` in `src/lib/audit.ts`). It covers every
-  refusal a signed-in person can get: 403, 409, and 400 or 404. Rows 1 to 59 are the refusals. Row 60 is
-  `audit.paused`, `denied`, with `detail: { reason, limit: 60, action }` (`action` is the refusal it stands for), so the log says
-  in its own rows that it stopped. After it nothing is written for that person until older rows are more than 15 minutes old.
-  Changes (`ok` rows) are always written. Failed logins are not counted, so a stranger guessing at someone's password cannot
-  use up that person's 60. The count and the write are one statement; a burst of requests at the very same moment can pass
-  the cap by the few that were in flight together.
 
-There is still no limit on how many requests a signed-in person may send: the answers stay the spec's, and Vercel's own
-protection is what slows a flood.
+A signed-in person's refusals (403, 409, and 400 or 404) have no cap: every one is a row, as rule 33 says. That is on purpose,
+for testing (see "Known gaps").
 
 #### Passwords
 

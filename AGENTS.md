@@ -116,10 +116,10 @@ examples depend on them, so "fixing" them fails the automated checks.
 33. The audit log gets a row for every change and every denied attempt: 403, 409,
     failed logins, and 400 or 404 answers to a signed-in user. Nothing is logged for
     a request without a valid token (401), a wrong method (405) or an unknown address.
-    Two caps keep one caller from burying the log (asked by the owner 2026-11-29, task B17; README,
-    "Audit log caps"): a blocked login (429) is one row per block, not one per try; and one person's
-    denied attempts stop at 60 rows in any 15 minutes, the 60th being an `audit.paused` row that
-    says so. Changes are always logged, and no answer changes.
+    One exception (asked by the owner 2026-11-29, task B17; README, "Audit log caps"): a blocked
+    login (429) is one row per block, not one per try. A signed-in person's denied attempts have no
+    cap, on purpose, for testing (owner decision 2026-11-29): the trial's automated script may look
+    for each one. Do not add a cap without the owner's OK. README, "Known gaps".
 34. Passwords are stored hashed. No secrets in code.
 35. Our own lists get server-side search and paging. The required answer shapes
     stay untouched.
