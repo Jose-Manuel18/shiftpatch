@@ -905,7 +905,10 @@ open "Filters", and returns focus to what opened it.
 
 ### Sign in (`/`)
 
-One narrow column, 23rem wide, centered, starting a sixth of the way down the window.
+One narrow card, 26rem wide at most, centered across the window and down it: it sits in the middle of the
+space above the Privacy line, at every width, phones included (owner decision 2026-11-29, task F16: on a
+phone it used to start at the top). When the window is shorter than the card, the card starts 2rem from
+the top and the page scrolls.
 
 1. The wordmark, large.
 2. One line: "Agencies post nursing shifts. Nurses claim them."
