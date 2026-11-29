@@ -44,6 +44,27 @@ const ROLE_PAGES = [
   { person: PEOPLE.admin, ready: (page: Page) => page.getByTestId("admin-shift-status-badge").first(), records: ["/shifts/shift-2", "/nurses/nurse-1", "/agencies/agency-a"] },
 ];
 
+test("on a phone the sign-in card sits in the middle, not at the top", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByTestId("login-submit-button")).toBeVisible();
+  // Measured until it settles, so a late font or a resize still being laid out cannot fail it.
+  await expect(async () => {
+    const card = await page.locator(".login-card").boundingBox();
+    const footer = await page.locator(".login-footer").boundingBox();
+    if (!card || !footer) throw new Error("the sign-in card or its footer is missing");
+    const above = card.y;
+    const below = footer.y - (card.y + card.height);
+    expect(above).toBeGreaterThan(80);
+    expect(Math.abs(above - below)).toBeLessThanOrEqual(2);
+  }).toPass();
+  // A window shorter than the card: the card starts under the top, whole, and the page scrolls.
+  await page.setViewportSize({ width: 390, height: 420 });
+  await expect(async () => {
+    expect((await page.locator(".login-card").boundingBox())?.y).toBeGreaterThanOrEqual(30);
+  }).toPass();
+});
+
 for (const width of [320, 375, 414]) {
   test(`at ${width} px no page scrolls sideways and every target is 44 px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });

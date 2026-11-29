@@ -358,12 +358,17 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   asked, captured, shown or enforced is removed. `docs/DESIGN.md` (section 7, "Agency" and "Admin") is
   updated in the same pull request.
   Depends on: F13.
-- [ ] **F15. No "Shift started" hint for a nurse.** Decided by the owner 2026-11-29. The hint from F12 shows
+- [x] **F15. No "Shift started" hint for a nurse.** Decided by the owner 2026-11-29. The hint from F12 shows
   when `advance` is picked on a started shift. A nurse's reason starts on `advance`, so she saw the line
   under every started shift she holds, without picking anything. Now only an agency and the admin get it.
   Display only: a nurse can still cancel with either reason (rule 29). `docs/DESIGN.md` ("The cancel
   pair") is updated in the same pull request.
   Depends on: F12, F13.
+- [ ] **F16. Center the sign-in card on a phone.** Asked by the owner 2026-11-29 ("it looks pushed up; it
+  should be centered"). Under 720 px the card started at the top of the window. Now it sits in the middle
+  of the space above the Privacy line, as it does on wider windows. Nothing on the form changes.
+  `docs/DESIGN.md` ("Sign in") is updated in the same pull request.
+  Depends on: F10.
 
 ## Delivery
 
