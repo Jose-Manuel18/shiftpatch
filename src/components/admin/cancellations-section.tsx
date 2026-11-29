@@ -63,21 +63,25 @@ export function CancellationsSection() {
         <Pager state={state} total={list.total} label="cancellations" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
       </ListBar>
       <TableFrame busy={list.refreshing}>
-        <table className="tt">
+        <table className="tt tt-fit">
           <thead>
             <tr>
               <SortHeader field="createdAt" label="Cancelled at" current={state.sort} onSort={(sort) => go({ sort })} />
               <SortHeader field="shiftId" label="Shift" current={state.sort} onSort={(sort) => go({ sort })} />
               <SortHeader field="reason" label="Reason" current={state.sort} onSort={(sort) => go({ sort })} />
               <th scope="col">Nurse who held it</th>
-              <th scope="col">Cancelled by</th>
             </tr>
           </thead>
           <tbody>
             {list.rows.map((row) => (
               <tr key={row.id}>
-                <td className="m">
-                  <time dateTime={row.createdAt}>{formatStamp(row.createdAt)}</time>
+                <td>
+                  <time className="m" dateTime={row.createdAt}>
+                    {formatStamp(row.createdAt)}
+                  </time>
+                  <span className="sub">
+                    by <PersonName id={row.cancelledBy} people={people} />
+                  </span>
                 </td>
                 <td className="m">
                   <ShiftId id={row.shiftId} />
@@ -87,9 +91,6 @@ export function CancellationsSection() {
                 </td>
                 <td>
                   <PersonName id={row.previousNurseId} people={people} kind="nurse" />
-                </td>
-                <td>
-                  <PersonName id={row.cancelledBy} people={people} />
                 </td>
               </tr>
             ))}
@@ -104,7 +105,7 @@ export function CancellationsSection() {
         searchHint="Search finds a nurse's name or a shift id."
         filtered={state.filter !== ALL}
         empty={{ title: "No cancellations yet.", text: "When a filled shift is cancelled, the shift opens again and the cancellation is listed here." }}
-        skeleton={<SkeletonRows widths={[9, 4, 4, 7, 6]} />}
+        skeleton={<SkeletonRows widths={[9, 4, 4, 7]} />}
         onClearSearch={() => go({ q: "" })}
         onRetry={list.reload}
       >

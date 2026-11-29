@@ -1893,7 +1893,7 @@
 }
 
 @media (min-width: 1024px) {
-  .duo {
+  .duo:not(.duo-wide) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 2.5rem;
     row-gap: 3rem;
@@ -1904,38 +1904,38 @@
    * in it. The spacer between the two halves of a bar becomes the line break. All the bars break the same way, so two lists
    * side by side start on the same line.
    */
-  .duo .toolbar {
+  .duo:not(.duo-wide) .toolbar {
     row-gap: 0.3125rem;
   }
-  .duo .toolbar .search {
+  .duo:not(.duo-wide) .toolbar .search {
     flex: 1 1 11rem;
     min-width: 9rem;
   }
-  .duo .toolbar .grow {
+  .duo:not(.duo-wide) .toolbar .grow {
     flex: 0 0 100%;
     height: 0;
   }
   /* A bar that opens with the spacer (the credentials: a count and paging only) has no first row to break after. */
-  .duo .toolbar > .grow:first-child {
+  .duo:not(.duo-wide) .toolbar > .grow:first-child {
     display: none;
   }
-  .duo .toolbar .count {
+  .duo:not(.duo-wide) .toolbar .count {
     flex: 1 1 8rem;
     min-width: 0;
     white-space: normal;
   }
   /* The upload form: the file takes the row, the date and the button sit under it. */
-  .duo .upload {
+  .duo:not(.duo-wide) .upload {
     grid-template-columns: 11rem max-content;
   }
-  .duo .upload > .field:first-child {
+  .duo:not(.duo-wide) .upload > .field:first-child {
     grid-column: 1 / -1;
   }
 }
 
 /* In the narrowest two columns the search gives up room, so the bar is still two rows and the two lists start level. */
 @media (min-width: 1024px) and (max-width: 1179px) {
-  .duo .toolbar .search {
+  .duo:not(.duo-wide) .toolbar .search {
     flex: 1 1 7rem;
     min-width: 7rem;
   }
@@ -1945,11 +1945,79 @@
  * range, so a control that takes focus is scrolled further clear than on the other pages.
  */
 @media (min-width: 1024px) {
-  .duo .shifts > li,
-  .duo .shifts > li :is(a, button, select, input),
-  .duo .tt tbody tr,
-  .duo .tt tbody :is(a, button, select, input, summary) {
+  .duo:not(.duo-wide) .shifts > li,
+  .duo:not(.duo-wide) .shifts > li :is(a, button, select, input),
+  .duo:not(.duo-wide) .tt tbody tr,
+  .duo:not(.duo-wide) .tt tbody :is(a, button, select, input, summary) {
     scroll-margin-top: calc(var(--pinned-top) + var(--sections-top, 0px) + 11rem);
+  }
+}
+
+/*
+ * The agency's and the admin's records (task F14): the same two columns, from 1280 px. Their tables hold more than a nurse's
+ * lists, so half of a narrower page would make them scroll sideways. Under 1280 px they are one column.
+ */
+@media (min-width: 1280px) {
+  .duo-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2.5rem;
+    row-gap: 3rem;
+    align-items: start;
+  }
+  .duo-wide .toolbar {
+    row-gap: 0.3125rem;
+  }
+  .duo-wide .toolbar .search {
+    flex: 1 1 11rem;
+    min-width: 9rem;
+  }
+  .duo-wide .toolbar .grow {
+    flex: 0 0 100%;
+    height: 0;
+  }
+  .duo-wide .toolbar > .grow:first-child {
+    display: none;
+  }
+  .duo-wide .toolbar .count {
+    flex: 1 1 8rem;
+    min-width: 0;
+    white-space: normal;
+  }
+}
+
+@media (min-width: 1280px) {
+  .duo-wide .shifts > li,
+  .duo-wide .shifts > li :is(a, button, select, input),
+  .duo-wide .tt tbody tr,
+  .duo-wide .tt tbody :is(a, button, select, input, summary) {
+    scroll-margin-top: calc(var(--pinned-top) + var(--sections-top, 0px) + 11rem);
+  }
+}
+/* A cell's second line that is one long word (an audit detail, an address) never widens its table. */
+.tt .sub.detail,
+.tt .sub.address {
+  width: 0;
+  min-width: 100%;
+  max-width: none;
+}
+.tt .sub.address {
+  overflow-wrap: anywhere;
+}
+.tt .sub.what {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.duo-wide .tt .mail-cell {
+  min-width: 12rem;
+}
+/* An email's stamp moves to a line of its own before it breaks in the middle. */
+.tt.mails time {
+  white-space: nowrap;
+}
+/* The recipient keeps room for a name and an address on one line each. A longer address breaks where it must. */
+@media (min-width: 720px) {
+  .tt.mails td:first-child {
+    min-width: 14.5rem;
   }
 }
 

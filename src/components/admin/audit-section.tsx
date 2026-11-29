@@ -7,12 +7,13 @@ import { track } from "@/lib/client/analytics";
 import { useSyncExternalStore } from "react";
 import { actorText, auditExportHref, detailText, zoneLabel, type AuditEntry } from "@/lib/client/admin";
 import { formatStamp } from "@/lib/client/shift-time";
-import { fetchList } from "@/lib/client/fetch-list";
+import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
+import { SortSelect } from "@/components/list/sort-select";
 import { usePageSync, useReportUpdated } from "@/components/list/sync";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
@@ -32,6 +33,13 @@ export const AUDIT_LIST: ListConfig = {
   sorts: ["createdAt", "action", "actorName"],
   defaultRows: 10,
 };
+
+// The action is the actor's second line, with no heading of its own: the select sorts by it.
+const SORTS = sortOptions([
+  { field: "createdAt", asc: "Oldest first", desc: "Newest first" },
+  { field: "actorName", asc: "Actor A to Z", desc: "Actor Z to A" },
+  { field: "action", asc: "Action A to Z", desc: "Action Z to A" },
+]);
 
 const SHIFT_ID = /^shift-\d+$/;
 
@@ -76,6 +84,7 @@ export function AuditSection() {
           items={[{ value: ALL, label: "all", count: counts?.[ALL] }, ...OUTCOMES.map((outcome) => ({ value: outcome, label: outcome, count: counts?.[outcome] }))]}
         />
         <SearchField name="audit.q" label="Search the audit log" placeholder="Search actor, action or target" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
+        <SortSelect always label="the audit log" name="audit.sort" value={state.sort} options={SORTS} onSort={(sort) => go({ sort })} />
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} />
         <Pager state={state} total={list.total} label="audit log" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
@@ -85,15 +94,12 @@ export function AuditSection() {
         </a>
       </ListBar>
       <TableFrame busy={list.refreshing}>
-        <table className="tt" data-testid="audit-log-table">
+        <table className="tt tt-fit" data-testid="audit-log-table">
           <thead>
             <tr>
               <SortHeader field="createdAt" label="Time" current={state.sort} onSort={(sort) => go({ sort })} />
-              <SortHeader field="actorName" label="Actor" current={state.sort} onSort={(sort) => go({ sort })} />
-              <SortHeader field="action" label="Action" current={state.sort} onSort={(sort) => go({ sort })} />
+              <SortHeader field="actorName" label="Actor and action" current={state.sort} onSort={(sort) => go({ sort })} />
               <th scope="col">Outcome</th>
-              <th scope="col">Target</th>
-              <th scope="col">Detail</th>
             </tr>
           </thead>
           <tbody>
@@ -105,14 +111,20 @@ export function AuditSection() {
                   <td className="m">
                     <time dateTime={entry.createdAt}>{formatStamp(entry.createdAt)}</time>
                   </td>
-                  <td className={actor.known ? undefined : "muted"}>{actor.text}</td>
-                  <td className="m">{entry.action}</td>
+                  <td>
+                    <span className={actor.known ? "strong" : "muted"}>{actor.text}</span>
+                    <span className="sub mono what">
+                      {entry.action}
+                      {entry.target && <> {SHIFT_ID.test(entry.target) ? <ShiftId id={entry.target} /> : entry.target}</>}
+                    </span>
+                    {detail && (
+                      <span className="sub detail" title={detail}>
+                        {detail}
+                      </span>
+                    )}
+                  </td>
                   <td>
                     <Tag>{entry.outcome}</Tag>
-                  </td>
-                  <td className="m">{entry.target && SHIFT_ID.test(entry.target) ? <ShiftId id={entry.target} /> : entry.target}</td>
-                  <td className="detail" title={detail || undefined}>
-                    {detail}
                   </td>
                 </tr>
               );
@@ -128,7 +140,7 @@ export function AuditSection() {
         searchHint="Search finds an actor's name, an action or a target."
         filtered={state.filter !== ALL}
         empty={{ title: "Nothing logged yet.", text: "Every change and every refused attempt shows here as it happens." }}
-        skeleton={<SkeletonRows widths={[8, 6, 8, 3, 5, 9]} />}
+        skeleton={<SkeletonRows widths={[8, 12, 3]} />}
         onClearSearch={() => go({ q: "" })}
         onRetry={list.reload}
       >

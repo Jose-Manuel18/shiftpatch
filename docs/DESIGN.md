@@ -210,6 +210,18 @@ Each point is written into the section named here.
    names is gone, and the sort is the select in the bar (section 5, "The shift list and the tables").
 4. **A credential that blocks claims is a notice under the name**, tinted, with the way to the Credential section. In good standing
    it stays one quiet line (section 7, "Nurse").
+
+**Owner decision, 2026-11-28 (task F14): the agency's and the admin's pages follow.** The owner asked for it after F13 ("all the
+screens look the same, and only the nurse's was redesigned") and took the recommendation to fit each role, not to copy the nurse's
+page. Each is still one page, with every section and every test ID in it from the first paint, in the order it always had. None of
+it changes what a page asks, captures, shows or enforces.
+
+1. **What a person acts on keeps the whole width:** Shifts on both pages, Credentials for the admin (open the file, approve or
+   reject). These tables keep every column.
+2. **The records sit two by two from 1280 px:** Cancellations beside Timesheets (agency); Cancellations beside the Audit log, then
+   Timesheets beside Emails (admin). Under 1280 px it is one column (section 1, "Layout and spacing").
+3. **A record's table fits half a page.** A fact that had a column of its own is the second line of a cell, and the sort select in
+   the bar sorts by what lost its heading (section 7, "Agency" and "Admin").
 5. **The credential list is three columns** (credential, expires, status), so it fits half a page. The file and the upload time sit
    under the id. Nothing is left out (section 7, "Nurse").
 6. **Section links know about side-by-side sections** (section 5, "Navigation").
@@ -281,6 +293,13 @@ highlighter marks, and Linear's lists (row density, keyboard reach, no ornament)
   lists a nurse acts on are on screen together, so a claim is seen moving from one to the other and
   neither list pushes the other down. Under 1024 px it is one column in the same order. The order on
   screen is the order in the page at every width: nothing is reordered for the eye.
+- **The agency's and the admin's pages: work on top, records two by two** (task F14). The lists a person
+  acts on keep the whole width: Shifts on both pages, and Credentials for the admin. Under them, from
+  1280 px, the records of what happened sit in the same two equal columns: Cancellations beside
+  Timesheets for the agency; Cancellations beside the Audit log, then Timesheets beside Emails, for the
+  admin. Their tables hold more than a nurse's lists, so the two columns start at 1280 px, not 1024 px:
+  in half of a narrower page a table would scroll sideways. Under 1280 px it is one column. The order in
+  the page never changes.
 - **Rhythm.** 56 px between sections, 10 px from a section's heading to its bar, 0 between the bar and
   its list. Tight inside a group, wide between groups. Never the same gap everywhere.
 - **Rows.** A list row is 52 px tall on a desk. On a phone a shift row restacks to two or three lines
@@ -1049,6 +1068,14 @@ lists were last updated.
   "Post a shift" button. Cancellations: "No cancellations yet. When a nurse cancels or does not show,
   the shift opens again and the cancellation is listed here." Timesheets: "No hours yet. A filled
   shift shows here from its date on."
+- **Layout (task F14):** Shifts keeps the whole width. From 1280 px Cancellations and Timesheets sit side
+  by side under it; under 1280 px they are one column. Each bar in half a page is two rows, as on the
+  nurse's page.
+- **Cancellations** is four columns: cancelled at, with "by" and who cancelled as its second line; shift
+  (a link); reason; the nurse who held it.
+- **Timesheets** is four columns: date, with the role and the nurse as its second line ("LPN · Maria
+  Lopez"); time; hours; shift (a link). The nurse has no heading to sort by, so the sort select is in the
+  bar at every width.
 - **On a phone:** the Shifts bar is "Filters", the search and the paging arrows, then the count and
   "Post a shift" (106 px). The form shows two fields per row. Shift rows restack. The timesheet table
   scrolls sideways.
@@ -1089,16 +1116,26 @@ updated.
   "Credential approved" or "Credential rejected". Refused: the server's words, for example
   "Credential was already reviewed". **There is no bulk approve.** Approving means someone looked at
   the document, one at a time.
-- **Audit log:** time (the viewer's zone, named in the section's hint; the exact instant in the
-  cell's `<time datetime>`), actor (name, or "Not signed in" for a failed sign-in with no account),
-  action, outcome tag (`ok`, `denied`), target (a link when it is a shift), detail (the JSON as sent,
-  one line, cut with an ellipsis, the full text in `title`).
+- **Layout (task F14):** Shifts and Credentials keep the whole width, with every column: they are the
+  two lists the admin acts on. From 1280 px the four records sit two by two under them: Cancellations
+  beside the Audit log, then Timesheets beside Emails. Under 1280 px they are one column. The order in
+  the page is the table above at every width.
+- **Cancellations:** four columns, as on the agency page.
+- **Timesheets:** four columns: date, with the role, the nurse and the agency as its second line (the
+  two names are links); time; hours; shift. The sort select in the bar sorts by nurse and by agency.
+- **Audit log:** three columns. Time (the viewer's zone, named in the section's hint; the exact instant
+  in the cell's `<time datetime>`). Actor and action: the name (or "Not signed in" for a failed sign-in
+  with no account), under it the action and its target in the mono cut (a link when it is a shift), and
+  under that the detail (the JSON as sent, one line, cut with an ellipsis, the full text in `title`).
+  Outcome tag (`ok`, `denied`). The heading sorts by actor; the sort select in the bar also sorts by
+  action.
 - **Emails (task B8):** the log of every notification, and what became of it. The section's one-line hint says which mode the
   server is in, from `mode` in the answer, and never names an address: log-only, "Held, not sent: no email service is connected
   yet, so each notification waits here exactly as it would be sent."; demo, "Demo mode: every email is sent to one test inbox,
   not to the recipient shown. Sample addresses are never emailed directly."; live, "Each email is sent to the recipient shown.
-  Sample addresses, such as example.com, are held." Columns: built at (a `<time>`, the viewer's zone), to (the intended name, the
-  address under it in the mono cut), kind (a neutral chip: `claimed`, `cancelled`, `credential`), subject, status. The subject
+  Sample addresses, such as example.com, are held." Three columns (task F14): to (the intended name, the
+  address under it in the mono cut), subject, status. Under the subject: the kind (a neutral chip: `claimed`, `cancelled`,
+  `credential`) and when it was built (a `<time>`, the viewer's zone). The sort select in the bar sorts by those two as well. The subject
   is a `<details>` summary: it opens to the exact text, in the `sunken` tone with its line breaks, then the shift it is about (a
   link) or the credential id. No JavaScript, so it works with the keyboard and a screen reader as it is. The status cell is the
   word (`held`, `sent`, `failed`) with its reason under it in the muted `sub` line, in plain words ("Reserved address: it can
@@ -1218,6 +1255,7 @@ half of F7 and is not in this list.
 | **F1** App shell and sign-in | The tokens (below) with all three theme choices, the theme choice control and its cookie, both fonts, the base components of section 5 (lift the CSS from `design/mockups/states.html`), the top bar, the banner and its rules, "States of every action", the Sign in screen, the addresses table and its redirects. Also the shared list pieces every later task needs: the pinned bar, status filter, search, the "Dates" select (it sends `from` and `to` once B15 is in), count and paging, URL state, the 15-second refresh, and the five list states |
 | **F2** Nurse page | The Nurse screen: four sections, seven test IDs, the cancel pair preset to `advance`, the credential form that uploads by itself and by its button, the phone layout |
 | **F13** Nurse page, for a person | The Nurse screen's order, the two-by-two layout from 1024 px, the two-line shift, the credential notice and the three-column credential list. "Owner decision, 2026-11-28" at the top lists each point |
+| **F14** Agency and admin pages, laid out | "Owner decision, 2026-11-28 (task F14)" at the top; the layout rule in section 1; "Layout" and the column lists under Agency and Admin |
 | **F3** Agency page | The Agency screen: three sections, six test IDs, the post form, the Cancellations history |
 | **F4** Admin page | The Admin screen: five sections (B8 later added a sixth, Emails), six test IDs, the badge. Cancellations is a section here too (it was not in the task before) |
 | **F5** All-day tools | The three record pages, the quick jump, selection and "Cancel N shifts", names from the directory. No bulk approve |
