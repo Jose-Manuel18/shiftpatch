@@ -38,6 +38,8 @@ const smallTargets = (page: Page) =>
 
 const ROLE_PAGES = [
   { person: PEOPLE.nurse1, ready: (page: Page) => page.getByTestId("shift-claim-button").first(), records: ["/shifts/shift-1"] },
+  // The nurse whose credential expired: the notice under the name, with its link, is only on this nurse's page.
+  { person: PEOPLE.nurse2, ready: (page: Page) => page.locator(".standing"), records: [] },
   { person: PEOPLE.agencyA, ready: (page: Page) => page.getByTestId("agency-post-shift-button"), records: ["/shifts/shift-2"] },
   { person: PEOPLE.admin, ready: (page: Page) => page.getByTestId("admin-shift-status-badge").first(), records: ["/shifts/shift-2", "/nurses/nurse-1", "/agencies/agency-a"] },
 ];
@@ -182,18 +184,29 @@ test.describe("keyboard", () => {
     await expect(open.getByTestId("shift-list-item")).toBeFocused();
   });
 
-  test("a sorted column says so: aria-sort in a table, in the button's name on a shift list", async ({ page }) => {
+  test("a sorted column says so: aria-sort in a table, in the button's name on a shift list, in the select where a list has no headings", async ({ page }) => {
     await signIn(page, PEOPLE.admin);
     const table = page.getByTestId("admin-dashboard-shift-table");
     await table.getByRole("button", { name: "Role" }).click();
     await expect(table.getByRole("columnheader", { name: "Role" })).toHaveAttribute("aria-sort", "ascending");
     await expect(table.getByRole("button", { name: "Role" })).toBeFocused();
 
+    // The agency's shift list is a list with a heading row: the button says the order.
+    await signIn(page, PEOPLE.agencyA);
+    const shifts = section(page, "Shifts");
+    await expect(shifts.getByRole("button", { name: "Shift, sorted descending" })).toBeVisible();
+    await shifts.getByRole("button", { name: "Role" }).click();
+    await expect(shifts.getByRole("button", { name: "Role, sorted ascending" })).toBeVisible();
+
+    // The nurse's shift lists have no heading row at any width: the sort is a select in the bar, in plain words.
     await signIn(page, PEOPLE.nurse1);
     const open = section(page, "Open shifts");
-    await expect(open.getByRole("button", { name: "Date, sorted ascending" })).toBeVisible();
-    await open.getByRole("button", { name: "Role" }).click();
-    await expect(open.getByRole("button", { name: "Role, sorted ascending" })).toBeVisible();
+    const sort = open.getByRole("combobox", { name: "Sort open shifts" });
+    await expect(sort).toBeVisible();
+    await expect(sort.locator("option:checked")).toHaveText("Soonest first");
+    await sort.selectOption({ label: "Role A to Z" });
+    await expect(page).toHaveURL(/open\.sort=role/);
+    await expect(sort.locator("option:checked")).toHaveText("Role A to Z");
   });
 });
 

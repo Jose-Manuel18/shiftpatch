@@ -202,7 +202,8 @@ The spec defines none of these. `README.md` lists every route and its parameters
   spec's flows using the 15 test IDs. It starts its own throwaway Postgres (PGlite behind a local socket) and
   loads the seed data before every test, so it never touches `dev`, QA or production, and it is not part of
   `pnpm verify`. CI runs it as the `e2e` job. First time on a machine: `pnpm exec playwright install chromium`.
-  Run it before saying a change to a role page is done. Heavy local runs go to the Windows PC.
+  Run it before saying a change to a role page is done. Never run it, or any other test, on native Windows (owner,
+  2026-11-28: tests are very slow there). Run tests on the Mac, or inside WSL on the Windows PC (README, "Volume on a real Postgres").
 - `pnpm security`: dependency audit, Semgrep static scan (OWASP Top 10 and more) and gitleaks over
   the git history. Needs Docker. CI runs the same three as separate jobs. A false positive gets a
   narrow `nosemgrep` comment with its reason, never a blanket ignore.
@@ -218,7 +219,7 @@ The spec defines none of these. `README.md` lists every route and its parameters
   nurses, 50,000 shifts over three years, about 12,000 credentials, 5,000 cancellations, 100,000 audit rows, 50,000 emails). It refuses any database that
   is not on this machine (`localhost`, a loopback address or a Unix socket) and does not read `.env.local`, so it can never reach the
   shared `dev` database or production. `DATABASE_URL` must be set by hand. Check a running production build on it with
-  `pnpm exec tsx scripts/volume-check.mts http://localhost:3000`. Heavy runs go to the Windows PC (see README, "Volume on a real Postgres").
+  `pnpm exec tsx scripts/volume-check.mts http://localhost:3000`. Heavy runs go to WSL on the Windows PC, never native Windows (see README, "Volume on a real Postgres").
 - `pnpm smoke <url>`: replays the spec's examples against a running app and changes its data. It
   runs on `localhost` only, unless you pass `--production`. Previews sit behind Vercel's sign-in, so
   it cannot reach the QA site.

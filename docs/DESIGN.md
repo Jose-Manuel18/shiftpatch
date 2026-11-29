@@ -198,6 +198,22 @@ into the section named here.
 3. **Stitch visual polish (F10):** clinical teal primary (`--brand: #0f6b5e` light, `#2dd4bf` dark), blue `open` tag (`--marker`), green `filled`/`approved`/`sent`/`ok` and amber `pending`/`held` pill tags (`999px` radius), single-border paper containers (`--paper` on `--canvas`, no card shadows), plain borderless pinned bars (`.banner`, `.sectionbar`, `.toolbar`), centered `.login-card` with password visibility toggle, and WCAG 3:1 control borders (`--rule-strong: #8a94a6` light, `#64748b` dark). Typography remains Atkinson Hyperlegible Next and Mono with 16 px inputs.
 4. **Silent background refresh (F10):** the 15-second refresh, tab-focus refresh, and post-action syncs (`refreshKey`) update rows and `"Updated HH:MM:SS"` silently in place with no dimming or skeleton flicker. Only slow (>200 ms) user-triggered filter, search, sort or page changes dim old rows (`opacity: 0.65`).
 
+**Owner decision, 2026-11-28 (task F13): the nurse's page is laid out for a person.** The owner asked for it ("it doesn't feel
+very human to use"; "my shifts first and then the open shifts on another side"). It is still one page, with every section and every
+test ID in it from the first paint. Only how it is shown changes. None of it changes what the page asks, captures, shows or enforces.
+Each point is written into the section named here.
+
+1. **The order is the nurse's:** My shifts, Open shifts, Credential, Timesheets (section 7, "Nurse").
+2. **Two by two on a desk.** From 1024 px, My shifts sits beside Open shifts, and Credential beside Timesheets under them. Under
+   1024 px it is one column in the same order (section 1, "Layout and spacing"; section 7, "Nurse").
+3. **A shift is two lines at every width** on this page: when, then what, with its action beside them. The heading row of column
+   names is gone, and the sort is the select in the bar (section 5, "The shift list and the tables").
+4. **A credential that blocks claims is a notice under the name**, tinted, with the way to the Credential section. In good standing
+   it stays one quiet line (section 7, "Nurse").
+5. **The credential list is three columns** (credential, expires, status), so it fits half a page. The file and the upload time sit
+   under the id. Nothing is left out (section 7, "Nurse").
+6. **Section links know about side-by-side sections** (section 5, "Navigation").
+
 **Design lead decisions, 2026-11-27 (task F7, the phone and accessibility pass).** Each one is written
 into the section named here. None changes what a screen asks, captures, shows or enforces.
 
@@ -260,6 +276,11 @@ highlighter marks, and Linear's lists (row density, keyboard reach, no ornament)
 
 - **One column of sections.** A role page is a page head, then its sections stacked in order of
   importance. Width is capped at 78rem and centered. The gutter is 24 px, 16 px on a phone.
+- **The nurse's page is two by two on a desk** (task F13). From 1024 px its four sections sit in two
+  equal columns, 40 px apart: My shifts beside Open shifts, then Credential beside Timesheets. The two
+  lists a nurse acts on are on screen together, so a claim is seen moving from one to the other and
+  neither list pushes the other down. Under 1024 px it is one column in the same order. The order on
+  screen is the order in the page at every width: nothing is reordered for the eye.
 - **Rhythm.** 56 px between sections, 10 px from a section's heading to its bar, 0 between the bar and
   its list. Tight inside a group, wide between groups. Never the same gap everywhere.
 - **Rows.** A list row is 52 px tall on a desk. On a phone a shift row restacks to two or three lines
@@ -274,11 +295,14 @@ highlighter marks, and Linear's lists (row density, keyboard reach, no ornament)
   the quick jump and the theme choice, then the name and "Sign out"), and wide tables scroll sideways
   inside their own box. Two smaller steps only tidy what is already there: under 420 px the "From" and
   "To" dates each take a row, and under 360 px the "Filters" button is its icon alone.
-- **A shift list restacks where its line stops fitting.** One line per shift needs 1024 px on the
-  nurse's lists and 1240 px on the agency's (it also carries the status, the nurse and the cancel
-  pair). Under that the rows restack as on a phone and the sort is the select in the bar, while the
-  bar itself stays the desk's bar. Before, these two pages scrolled sideways on a tablet and in a
-  narrow window.
+- **A shift list restacks where its line stops fitting.** One line per shift needs 1240 px on the
+  agency's list (it carries the status, the nurse and the cancel pair). Under that the rows restack as
+  on a phone and the sort is the select in the bar, while the bar itself stays the desk's bar. The
+  nurse's lists are two lines at every width (section 5, "The shift list and the tables").
+- **A bar in half a page** (the nurse's page from 1024 px) is two short rows: what narrows the list
+  (search, dates, sort), then where you are in it (the count, rows per page, the arrows, "Export CSV").
+  Every bar breaks the same way, so two lists side by side start level. A custom date range adds a row.
+  A control that takes focus is scrolled 176 px clear of the pinned bars there, not 120 px.
 - **Touch, at any width.** On a touch screen (`pointer: coarse`) every target is 44 px, so a tablet
   gets the desk's layout with a finger's targets.
 - **Stacking order:** section bar 20, section links 25, banner 30, quick jump 40.
@@ -514,7 +538,11 @@ One small group of three, in the signed-in top bar: **System**, **Light**, **Dar
   IDs are always there (owner, 2026-11-27, after weighing tabs against the automated checks). The bar pins under the
   banner (a plain `surface` strip, no border, no rounding), and each section's own bar pins under it. The section being
   read is marked like the current filter (`aria-current="location"`, ink fill). A link that was just pressed stays
-  marked even when the page is too short to scroll to its section. On a phone it stays one row, links 44 px tall,
+  marked even when the page is too short to scroll to its section. Sections that sit side by side (the nurse's page on a
+  desk) share a top edge, so scrolling cannot tell them apart: the first of the row is marked, unless the person just chose
+  another one in that row. That holds at the bottom of the page too: the first of the last row, not always the last section. Any link
+  to a section chooses it, not only a section link (the nurse's "Go to Credential", the quick jump). A page that fits in the window
+  was never scrolled, so its first section is the one marked. On a phone it stays one row, links 44 px tall,
   with no padding above or below (44 px in all). When the row is wider than the screen it scrolls sideways, and the link of
   the section being read is brought into view. Only the row moves, never the page.
 - **Back link:** on a record page, an arrow and the name of the role page.
@@ -548,15 +576,26 @@ The signature component, and the one the automated checks read most.
 
 ### The shift list and the tables
 
-- **Shift list** (nurse and agency): one line per shift, in timetable order: weekday and date, time
+- **Shift list** (agency): one line per shift, in timetable order: weekday and date, time
   and length, role, then who and which. The action sits at the right end of the line. Under 720 px a
   line restacks: when, then what, then the action.
+- **Shift list** (nurse, task F13): two lines per shift at every width, read the way a person says
+  it. The first line is when: weekday, date, start and end, length. The second is what: role, agency,
+  shift id. The action sits beside the two lines, so the eye never crosses the page to find the
+  button. Where it does not fit beside them (the cancel pair in a column under about 620 px, or on a
+  phone) it drops under them, left aligned, for every row of the list, so the rows keep one shape, and
+  14 px under the words, so the shift id's touch area never reaches the cancel button.
+  The cancel pair's hint, when there is one, sits under the pair at the pair's own width, so a row
+  with a hint keeps the shape of the rows around it.
+  There is no heading row of column names.
 - **Table** (admin shifts, credentials, cancellations, audit log, timesheets): a real `<table>` with a
   heading row (`<th scope="col">`). A sortable heading is a button; the sorted one shows an arrow and
   sets `aria-sort` on its `<th>`. Only the fields the API can sort by are sortable.
-- **Sort on a shift list.** The nurse's and the agency's shift lists are lists, not tables, so their
+- **Sort on a shift list.** The agency's shift list is a list, not a table, so its
   heading row has no column headings and `aria-sort` would mean nothing there. The sorted heading's
-  button says it instead: "Date, sorted ascending". The arrow looks the same.
+  button says it instead: "Date, sorted ascending". The arrow looks the same. The nurse's shift lists
+  have no heading row: their sort is the select in the bar at every width, and it says the order in
+  plain words ("Soonest first", "Role A to Z").
 - **A wide table's box.** A table scrolls sideways inside its own box. While it really overflows, the
   box is a Tab stop named after its section ("Timesheets table, scrolls sideways"), so the arrow keys
   scroll it even when no cell holds a link. When the table fits, the box is not a stop.
@@ -873,16 +912,30 @@ One narrow column, 23rem wide, centered, starting a sixth of the way down the wi
 
 ### Nurse (`/nurse`)
 
-Designed for a phone first. Page title: the nurse's name. Under it, the id and one line on where they
-stand: "Credential approved. It covers shifts dated through 2027-01-01." For James Cook: "Credential
-expired on 2026-06-01. Claims for later shifts are refused until an admin approves a new one." with a
-link to the Credential section. With no credential at all: "No approved credential yet. Upload one
-below." That line is information only. It never disables a claim button.
+Designed for a phone first, and laid out for a person (task F13, owner's request 2026-11-28). Page
+title: the nurse's name, with the id under it.
+
+**Where the credential stands** is said under the name, in the same words as before. It is information
+only. It never disables a claim button.
+
+- *In good standing:* one quiet line beside the id, with a green tick: "Credential approved. It covers
+  shifts dated through 2027-01-01."
+- *Blocking claims:* a notice under the name, with one plain border and a tinted fill (no stripe), an
+  icon, the sentence and a "Go to Credential" link drawn as a secondary button. For James Cook, in
+  red, as the `expired` tag is: "Credential expired on 2026-06-01. Claims for later shifts are refused
+  until an admin approves a new one." With no approved credential, in amber, as `pending` is: "No
+  approved credential yet. Upload one below." or "No approved credential yet. An upload is waiting for
+  review." On a phone the link sits under the sentence. The notice appears once the server has
+  answered, and is not a live region: it is a standing fact, not the result of an action.
+
+**The order is the nurse's:** what I hold, what I can pick up, whether I am cleared, what I worked.
+From 1024 px the sections sit two by two: My shifts beside Open shifts, then Credential beside
+Timesheets. Under 1024 px they are one column in this order.
 
 | # | Section | Lists | Bar | Request |
 |---|---|---|---|---|
-| 1 | Open shifts | Every open shift from every agency, soonest first, 25 rows | Search (role, agency, shift id); dates; sort by date, role or agency; count; paging | `GET /api/shifts?status=open&sort=date` |
-| 2 | My shifts | Shifts this nurse holds, latest first, 10 rows | Dates; sort; count; paging | `GET /api/shifts?claimedBy={me}&sort=-date` |
+| 1 | My shifts | Shifts this nurse holds, latest first, 10 rows | Dates; sort; count; paging | `GET /api/shifts?claimedBy={me}&sort=-date` |
+| 2 | Open shifts | Every open shift from every agency, soonest first, 25 rows | Search (role, agency, shift id); dates; sort by date, role or agency; count; paging | `GET /api/shifts?status=open&sort=date` |
 | 3 | Credential | The upload form, then this nurse's credentials, newest first, 10 rows | The form itself | `GET /api/credentials`, `POST /api/credentials` |
 | 4 | Timesheets | One line per shift this nurse filled up to today, latest first, 10 rows | Search; dates; sort by date or hours; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
 
@@ -897,7 +950,12 @@ below." That line is information only. It never disables a claim button.
 | `notification-banner` | The pinned strip under the top bar |
 
 - **A row of Open shifts** prints: weekday, date, start and end time (`+1` if it ends the next day),
-  length, role, agency name, shift id (a link to `/shifts/[id]`), and "Claim".
+  length, role, agency name, shift id (a link to `/shifts/[id]`), and "Claim". It is two lines: when,
+  then what, with "Claim" beside them (section 5, "The shift list and the tables"). A row of My shifts
+  is the same two lines with the cancel pair.
+- **Why side by side:** with the two lists stacked, a claimed shift vanished from one table and turned
+  up in another one off screen. Side by side, the nurse sees it leave Open shifts and arrive, marked,
+  in My shifts, and can check what they already hold while reading what is open.
 - **Claim:** one click. Success: "Shift claimed". The row leaves Open shifts and appears, marked, in
   My shifts. Refused: the server's words, for example "Credential expired, cannot claim shift",
   "Shift is no longer open" or "Shift overlaps with a shift you already hold".
@@ -928,17 +986,26 @@ below." That line is information only. It never disables a claim button.
   words in the banner, for example "File must be a PDF, JPG or PNG under 4 MB". The fields keep what
   they held so the person can change one. No answer: "Could not reach the server. Check the list
   before trying again."
-- **Credential list:** id (a link to the credential's page, task F11), file name (a link that opens the
-  nurse's own file) or "No file (seed data)" for a seed credential, expiry date (with an `expired` tag when the date has passed), the server's
-  status (`pending`, `approved`, `rejected`), and when it was uploaded.
+- **Credential list:** three columns, so it fits half a page (task F13). "Credential": the id (a link to
+  the credential's page, task F11), and under it the file name (a link that opens the nurse's own file)
+  or "No file (seed data)" for a seed credential, then when it was uploaded ("No file (seed data),
+  uploaded 2026-11-27 21:54"). "Expires": the expiry date, with an `expired` tag when the date has
+  passed. "Status": the server's word (`pending`, `approved`, `rejected`). The upload time shows on a
+  phone too.
+- **The upload form in half a page:** the file takes the row, the expiry date and "Upload credential"
+  sit under it.
+- **Two links in one cell, on a touch screen:** the id and the file each get a line 44 px tall of their
+  own, so their touch areas never overlap.
 - **Empty states:** Open shifts: "No open shifts right now. New shifts appear here as agencies post
-  them." My shifts: "You hold no shifts. Claim one above and it shows here." Credentials: "No
+  them." My shifts: "You hold no shifts. Claim an open shift and it shows here." (Open shifts is no
+  longer "above": it is beside on a desk and below on a phone.) Credentials: "No
   credential on record. Upload your license above. An admin reviews it before you can claim."
   Timesheets: "No hours yet. A shift you filled shows here from its date on."
 - **On a phone:** the top bar is two lines: the wordmark and the theme choice, then the name and
-  "Sign out". Shift rows restack to three lines with
+  "Sign out". One column: My shifts, Open shifts, Credential, Timesheets. A shift row is its two lines
+  (three when a line wraps) with
   "Claim" on the right, 44 px tall. In My shifts the reason and the cancel button go on their own
-  line. The upload form stacks. Sorting moves from the column headings to a select, next to the
+  line. The upload form stacks. The sort select is next to the
   "Dates" select, behind the bar's "Filters" button. The parts of a shift's second line (role, agency,
   shift id) are set apart by space, weight and face, with no dots between them, so a part that wraps
   never starts its line with a dot. An agency's name wraps and is never cut with an ellipsis.
@@ -1150,6 +1217,7 @@ half of F7 and is not in this list.
 |---|---|
 | **F1** App shell and sign-in | The tokens (below) with all three theme choices, the theme choice control and its cookie, both fonts, the base components of section 5 (lift the CSS from `design/mockups/states.html`), the top bar, the banner and its rules, "States of every action", the Sign in screen, the addresses table and its redirects. Also the shared list pieces every later task needs: the pinned bar, status filter, search, the "Dates" select (it sends `from` and `to` once B15 is in), count and paging, URL state, the 15-second refresh, and the five list states |
 | **F2** Nurse page | The Nurse screen: four sections, seven test IDs, the cancel pair preset to `advance`, the credential form that uploads by itself and by its button, the phone layout |
+| **F13** Nurse page, for a person | The Nurse screen's order, the two-by-two layout from 1024 px, the two-line shift, the credential notice and the three-column credential list. "Owner decision, 2026-11-28" at the top lists each point |
 | **F3** Agency page | The Agency screen: three sections, six test IDs, the post form, the Cancellations history |
 | **F4** Admin page | The Admin screen: five sections (B8 later added a sixth, Emails), six test IDs, the badge. Cancellations is a section here too (it was not in the task before) |
 | **F5** All-day tools | The three record pages, the quick jump, selection and "Cancel N shifts", names from the directory. No bulk approve |

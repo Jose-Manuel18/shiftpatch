@@ -1661,12 +1661,6 @@
 
 /* ---------- Nurse page ---------- */
 @layer components {
-  #open-shifts {
-    --cols: 9.75rem 13.25rem 4rem minmax(8rem, 1fr) 5rem 5rem;
-  }
-  #my-shifts {
-    --cols: 9.75rem 13.25rem 4rem minmax(8rem, 1fr) 5rem 14.5rem;
-  }
   .toolbar .range {
     display: inline-flex;
     flex-wrap: wrap;
@@ -1713,6 +1707,249 @@
   }
   .tt .hide-phone {
     display: none;
+  }
+}
+
+/*
+ * The nurse's page, laid out for a person (task F13). These rules are outside the layer on purpose: the phone and tablet
+ * rules above are too, and a layered rule would lose to them whatever its selector.
+ *
+ * `.duo`: the sections two by two on a desk (My shifts beside Open shifts, then Credential beside Timesheets) and one column
+ * under 1024 px, in the same order. Nothing is reordered for the eye: the order on screen is the order in the page.
+ */
+.duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 2.75rem;
+  margin-top: 1.75rem;
+}
+.duo > .section {
+  margin-top: 0;
+  min-width: 0;
+}
+
+/*
+ * A shift as two lines at every width: when, then what, with the action beside them. Where the action does not fit beside
+ * the words (a cancel pair in a narrow column, or on a phone) it wraps under them, so no width needs a rule of its own.
+ */
+.shifts.stack > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  /* 14 px between the words and an action under them: on a touch screen the shift id's touch area reaches 13 px below it. */
+  gap: 0.875rem 1rem;
+  padding: 0.75rem 1rem;
+}
+.shifts.stack .info {
+  flex: 1 1 12rem;
+  min-width: 0;
+  display: grid;
+  row-gap: 0.125rem;
+}
+/*
+ * The cancel pair is a select and a button. It sits beside the words only where the longest first line ("8 h 30 min") still
+ * fits on one line. Narrower than that it drops under them for every row, so the rows of a list are all the same shape.
+ */
+.shifts.stack-pair .info {
+  flex-basis: 21.5rem;
+}
+.shifts.stack .when,
+.shifts.stack .what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.75rem;
+}
+.shifts.stack .time {
+  font-weight: 600;
+}
+.shifts.stack .dur {
+  font-weight: 400;
+}
+.shifts.stack .what {
+  color: var(--ink-muted);
+}
+.shifts.stack .role,
+.shifts.stack .agency {
+  color: var(--ink);
+}
+/* A name wraps and is never cut with an ellipsis. */
+.shifts.stack .agency {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shifts.stack .act {
+  flex: none;
+}
+/*
+ * The cancel pair in a nurse's row: the select and the button, and under them the hint when there is one ("Shift started.
+ * Pick advance only if notice came before the start."). The hint takes the pair's width and never widens it, so a row with a
+ * hint keeps the shape of the rows around it.
+ */
+.shifts.stack-pair .act {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 0.25rem 0.375rem;
+}
+.shifts.stack-pair .cancel-hint {
+  grid-column: 1 / -1;
+  width: 0;
+  min-width: 100%;
+  text-align: left;
+}
+
+/*
+ * Under a credential's id: its file and when it went up. The time never breaks in the middle, except on the narrowest
+ * phones. A long file name with no spaces breaks where it must, so it cannot widen the table.
+ */
+#credential .tt .sub {
+  overflow-wrap: anywhere;
+}
+#credential .tt .sub .mono {
+  white-space: nowrap;
+}
+@media (max-width: 359px) {
+  #credential .tt .sub .mono {
+    white-space: normal;
+  }
+}
+/*
+ * On a touch screen a link is a 44 px target. A credential's id and its file are two links, one under the other: each gets a
+ * line 44 px tall of its own, so their touch areas never overlap (the padding other table links use would make them).
+ */
+@media (max-width: 719px), (pointer: coarse) {
+  #credential .tt td:first-child a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding-block: 0;
+  }
+}
+
+/* Where the nurse's credential stands. In good standing it is one quiet line beside the id. */
+.standing-ok {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+}
+/* The tick sits on the first line, also when the sentence wraps on a phone. */
+.standing-ok svg {
+  margin-top: 0.25rem;
+  color: var(--ok);
+}
+/* A credential that blocks claims: a tinted notice under the name. One plain border, no stripe. */
+.standing {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem 0.75rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid;
+  border-radius: var(--radius-card);
+  font-size: var(--text-data);
+}
+.standing strong {
+  font-weight: 700;
+}
+.standing-bad {
+  background: var(--bad-tint);
+  border-color: var(--bad-border);
+}
+.standing-bad svg {
+  color: var(--bad);
+}
+.standing-warn {
+  background: var(--warn-tint);
+  border-color: var(--warn-border);
+}
+.standing-warn svg {
+  color: var(--warn);
+}
+
+@media (max-width: 719px) {
+  .duo {
+    row-gap: 2.5rem;
+  }
+  .shifts.stack > li {
+    padding: 0.875rem var(--gutter);
+  }
+  /* The words take the line, and the way to the Credential section sits under them. */
+  .standing {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .standing svg {
+    margin-top: 0.2rem;
+  }
+  .standing .btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+@media (min-width: 1024px) {
+  .duo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2.5rem;
+    row-gap: 3rem;
+    align-items: start;
+  }
+  /*
+   * Half a page is too narrow for a bar on one line. Every bar is two short rows: what narrows the list, then where you are
+   * in it. The spacer between the two halves of a bar becomes the line break. All the bars break the same way, so two lists
+   * side by side start on the same line.
+   */
+  .duo .toolbar {
+    row-gap: 0.3125rem;
+  }
+  .duo .toolbar .search {
+    flex: 1 1 11rem;
+    min-width: 9rem;
+  }
+  .duo .toolbar .grow {
+    flex: 0 0 100%;
+    height: 0;
+  }
+  /* A bar that opens with the spacer (the credentials: a count and paging only) has no first row to break after. */
+  .duo .toolbar > .grow:first-child {
+    display: none;
+  }
+  .duo .toolbar .count {
+    flex: 1 1 8rem;
+    min-width: 0;
+    white-space: normal;
+  }
+  /* The upload form: the file takes the row, the date and the button sit under it. */
+  .duo .upload {
+    grid-template-columns: 11rem max-content;
+  }
+  .duo .upload > .field:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* In the narrowest two columns the search gives up room, so the bar is still two rows and the two lists start level. */
+@media (min-width: 1024px) and (max-width: 1179px) {
+  .duo .toolbar .search {
+    flex: 1 1 7rem;
+    min-width: 7rem;
+  }
+}
+/*
+ * Focus is never hidden under the pinned bars (WCAG 2.2, 2.4.11). A bar in half a page is two rows, three with a custom date
+ * range, so a control that takes focus is scrolled further clear than on the other pages.
+ */
+@media (min-width: 1024px) {
+  .duo .shifts > li,
+  .duo .shifts > li :is(a, button, select, input),
+  .duo .tt tbody tr,
+  .duo .tt tbody :is(a, button, select, input, summary) {
+    scroll-margin-top: calc(var(--pinned-top) + var(--sections-top, 0px) + 11rem);
   }
 }
 
@@ -2067,9 +2304,9 @@
 }
 
 /*
- * A shift list is one line per shift only where the line fits. The nurse's lists need 1024 px and the agency's, with its
- * status, nurse and cancel pair, needs 1240 px. Under that the list restacks the way it does on a phone, so a tablet or a
- * narrow window never scrolls sideways. The bar stays the desk's bar.
+ * A shift list is one line per shift only where the line fits. The agency's, with its status, nurse and cancel pair, needs
+ * 1240 px. Under that the list restacks the way it does on a phone, so a tablet or a narrow window never scrolls sideways.
+ * The bar stays the desk's bar. (The nurse's lists are two lines at every width: `.shifts.stack`.)
  */
 @media (min-width: 720px) and (max-width: 1023px) {
   .shifts-head {

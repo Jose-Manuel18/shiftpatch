@@ -117,6 +117,75 @@ test.describe("nurse", () => {
     await expect(page.getByTestId("notification-banner")).toHaveText("File must be a PDF, JPG or PNG under 4 MB");
   });
 
+  test("the page reads in a person's order: my shifts, open shifts, credential, timesheets, with every test ID there from the start", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await expect(page.getByTestId("shift-claim-button").first()).toBeVisible();
+    // Nothing is behind a tab or a menu: all four sections and their test IDs are on the page with no click.
+    for (const id of ["shift-list-item", "shift-claim-button", "shift-cancel-button", "credential-upload-input", "credential-expiry-date-input", "timesheet-table"]) {
+      await expect(page.getByTestId(id).first()).toBeVisible();
+    }
+    const order = await page.locator("main section h2").allTextContents();
+    expect(order).toEqual(["My shifts", "Open shifts", "Credential", "Timesheets"]);
+    await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link")).toHaveText(["My shifts", "Open shifts", "Credential", "Timesheets"]);
+  });
+
+  test("on a desk the sections sit two by two, and on a phone they are one column in the same order", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await expect(page.getByTestId("shift-claim-button").first()).toBeVisible();
+    const box = async (heading: string) => (await section(page, heading).boundingBox())!;
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const [mine, open, credential, times] = [await box("My shifts"), await box("Open shifts"), await box("Credential"), await box("Timesheets")];
+    // My shifts beside Open shifts, then Credential beside Timesheets under them.
+    expect(Math.abs(mine.y - open.y)).toBeLessThan(2);
+    expect(open.x).toBeGreaterThan(mine.x + mine.width);
+    expect(Math.abs(credential.y - times.y)).toBeLessThan(2);
+    expect(credential.y).toBeGreaterThan(Math.max(mine.y + mine.height, open.y + open.height));
+    expect(Math.abs(credential.x - mine.x)).toBeLessThan(2);
+    expect(Math.abs(times.x - open.x)).toBeLessThan(2);
+
+    await page.setViewportSize({ width: 375, height: 740 });
+    const tops = [];
+    for (const heading of ["My shifts", "Open shifts", "Credential", "Timesheets"]) tops.push((await box(heading)).y);
+    expect([...tops].sort((a, b) => a - b)).toEqual(tops);
+    expect(new Set(tops).size).toBe(4);
+  });
+
+  test("a claim is seen moving: the shift leaves Open shifts and arrives beside it in My shifts", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signIn(page, PEOPLE.nurse1);
+    const mine = section(page, "My shifts");
+    await expect(mine.locator(".shifts > li")).toHaveCount(1);
+    await shiftRow(page, "shift-1").getByTestId("shift-claim-button").click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift claimed");
+    const arrived = mine.locator(".shifts > li").filter({ hasText: "shift-1" });
+    await expect(arrived).toBeVisible();
+    // Both lists are on screen at once, so the nurse sees where the shift went without scrolling.
+    await expect(arrived).toBeInViewport();
+    await expect(section(page, "Open shifts").getByTestId("shift-list-item").first()).toBeInViewport();
+  });
+
+  test("a credential that blocks claims is said under the name, with the way to the Credential section", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse2);
+    const notice = page.locator(".standing");
+    await expect(notice).toContainText("Credential expired on 2026-06-01.");
+    await expect(notice).toContainText("Claims for later shifts are refused until an admin approves a new one.");
+    await expect(notice.getByRole("link", { name: "Go to Credential" })).toHaveAttribute("href", "#credential");
+    // It is information. The claim buttons stay as they are.
+    await expect(page.getByTestId("shift-claim-button")).toHaveCount(2);
+    for (const button of await page.getByTestId("shift-claim-button").all()) await expect(button).toBeEnabled();
+    // Its link goes to the Credential section, and the section links say so (not "Timesheets", which sits beside it).
+    await notice.getByRole("link", { name: "Go to Credential" }).click();
+    await expect(page).toHaveURL(/#credential$/);
+    await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Credential" })).toHaveAttribute("aria-current", "location");
+    await expect(page.getByTestId("credential-upload-input")).toBeInViewport();
+
+    // In good standing there is no notice, only the line beside the id.
+    await signIn(page, PEOPLE.nurse1);
+    await expect(page.locator(".page-head")).toContainText("Credential approved. It covers shifts dated through 2027-01-01.");
+    await expect(page.locator(".standing")).toHaveCount(0);
+  });
+
   test("the timesheet shows the filled shift the nurse worked", async ({ page }) => {
     await signIn(page, PEOPLE.nurse1);
     const table = page.getByTestId("timesheet-table");
