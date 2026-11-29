@@ -6,10 +6,12 @@
 //    two inputs and none to a button, so a check may fill only those two);
 //  - by the button or Enter, at once, with whatever is in the fields.
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/client/api";
 import { fetchList } from "@/lib/client/fetch-list";
 import { localToday } from "@/lib/client/date-window";
+import { recordHref } from "@/lib/client/links";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import {
   AUTO_UPLOAD_MS,
@@ -68,7 +70,7 @@ export function CredentialSection() {
         q=""
         filtered={false}
         empty={{ title: "No credential on record.", text: "Upload your license above. An admin reviews it before you can claim." }}
-        skeleton={<SkeletonRows widths={[4, 8, 6, 4, 7]} />}
+        skeleton={<SkeletonRows widths={[10, 6, 4]} />}
         onClearSearch={() => undefined}
         onRetry={list.reload}
       >
@@ -77,12 +79,8 @@ export function CredentialSection() {
             <thead>
               <tr>
                 <th scope="col">Credential</th>
-                <th scope="col">File</th>
                 <th scope="col">Expires</th>
                 <th scope="col">Status</th>
-                <th scope="col" className="hide-phone">
-                  Uploaded
-                </th>
               </tr>
             </thead>
             <tbody>
@@ -102,23 +100,29 @@ function CredentialRow({ credential, marked }: { credential: Credential; marked:
   const expired = credential.expiresOn < localToday();
   return (
     <tr className={marked ? "is-new" : undefined}>
-      <td className="m">{credential.id}</td>
-      <td className={credential.hasFile ? undefined : "muted"}>
-        {credential.hasFile ? (
-          <a href={`/api/credentials/${credential.id}/file`} target="_blank" rel="noopener">
-            {credential.fileName ?? "File"}
-          </a>
-        ) : (
-          "No file on record"
-        )}
+      {/* The id is the credential's name and the way to its own page. Its file and when it went up sit under it, so the list fits half a page. */}
+      <td>
+        <Link className="m" href={recordHref("credential", credential.id)}>
+          {credential.id}
+        </Link>
+        <span className="sub">
+          {credential.hasFile ? (
+            <a href={`/api/credentials/${credential.id}/file`} target="_blank" rel="noopener">
+              {credential.fileName ?? "File"}
+            </a>
+          ) : (
+            "No file (seed data)"
+          )}
+          , uploaded <span className="mono">{formatInstant(credential.createdAt)}</span>
+        </span>
       </td>
-      <td className="m strong">
-        {credential.expiresOn} {expired && <Tag tone="bad">expired</Tag>}
+      {/* The date never breaks. The tag may drop under it where the table is narrow, so the file's name keeps its room. */}
+      <td className="strong">
+        <span className="m">{credential.expiresOn}</span> {expired && <Tag tone="bad">expired</Tag>}
       </td>
       <td>
         <Tag>{credential.status}</Tag>
       </td>
-      <td className="m hide-phone">{formatInstant(credential.createdAt)}</td>
     </tr>
   );
 }

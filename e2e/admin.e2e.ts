@@ -74,4 +74,65 @@ test.describe("admin", () => {
     const busyCount = await page.evaluate(() => (window as unknown as { __busyCount: number }).__busyCount);
     expect(busyCount).toBe(0);
   });
+  test("an upload opens on its credential page, where the admin approves it", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse1);
+    await page.getByTestId("credential-upload-input").setInputFiles({ name: "license.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF\n") });
+    await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
+    await expect(page.getByTestId("notification-banner")).toHaveText("Credential uploaded");
+    await signIn(page, PEOPLE.admin);
+    await page.goto("/credentials/cred-3");
+    await expect(page.locator(".record-head")).toContainText("Maria Lopez's credential. Waiting for an admin.");
+    await expect(page.getByRole("link", { name: "Open file" })).toBeVisible();
+    await page.getByRole("button", { name: /^Approve cred-3/ }).click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Credential approved");
+    await expect(page.locator(".record-head")).toContainText("Approved. It covers shifts dated through 2027-12-31.");
+    await expect(page.getByText("Approved by Alex Kim")).toBeVisible();
+  });
+
+  test("the two lists the admin acts on keep the whole width, and the four records sit two by two on a wide desk", async ({ page }) => {
+    await signIn(page, PEOPLE.admin);
+    await expect(page.getByTestId("admin-shift-status-badge").first()).toBeVisible();
+    // Nothing is behind a tab or a menu, and the order in the page is the one it always had.
+    const order = ["Shifts", "Credentials", "Cancellations", "Audit log", "Timesheets", "Emails"];
+    expect(await page.locator("main section h2").allTextContents()).toEqual(order);
+    await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link")).toHaveText(order);
+    for (const id of ["admin-dashboard-shift-table", "audit-log-table", "timesheet-table"]) await expect(page.getByTestId(id)).toBeVisible();
+    const box = async (id: string) => (await page.locator(`#${id}`).boundingBox())!;
+    const all = async () => ({ shifts: await box("shifts"), credentials: await box("credentials"), cancellations: await box("cancellations"), audit: await box("audit-log"), times: await box("timesheets"), emails: await box("emails") });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    let at = await all();
+    expect(at.credentials.y).toBeGreaterThan(at.shifts.y + at.shifts.height);
+    expect(Math.abs(at.credentials.width - at.shifts.width)).toBeLessThan(2);
+    expect(at.cancellations.y).toBeGreaterThan(at.credentials.y + at.credentials.height);
+    expect(Math.abs(at.cancellations.y - at.audit.y)).toBeLessThan(2);
+    expect(at.audit.x).toBeGreaterThan(at.cancellations.x + at.cancellations.width);
+    expect(Math.abs(at.times.y - at.emails.y)).toBeLessThan(2);
+    expect(at.emails.x).toBeGreaterThan(at.times.x + at.times.width);
+    expect(at.times.y).toBeGreaterThan(Math.max(at.cancellations.y + at.cancellations.height, at.audit.y + at.audit.height));
+    // Half a page still holds each table whole: none scrolls sideways in its box.
+    expect(await page.evaluate(() => [...document.querySelectorAll(".duo .scroll-x")].filter((el) => el.scrollWidth > el.clientWidth + 1).length)).toBe(0);
+
+    for (const width of [1100, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      at = await all();
+      const tops = [at.shifts.y, at.credentials.y, at.cancellations.y, at.audit.y, at.times.y, at.emails.y];
+      expect([...tops].sort((a, b) => a - b), `${width} px`).toEqual(tops);
+      expect(new Set(tops).size, `${width} px`).toBe(6);
+    }
+  });
+
+  test("an audit line says who, then what under the name, and the bar sorts by action", async ({ page }) => {
+    await signIn(page, PEOPLE.admin);
+    const table = page.getByTestId("admin-dashboard-shift-table");
+    await table.getByRole("row").filter({ hasText: "shift-2" }).getByTestId("shift-cancel-button").click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift cancelled");
+    const line = page.getByTestId("audit-log-table").getByRole("row").filter({ hasText: "shift.cancel" });
+    await expect(line).toContainText("Alex Kim");
+    await expect(line.getByRole("link", { name: "shift-2" })).toBeVisible();
+    await expect(line).toContainText("ok");
+    const sort = page.locator("#audit-log").getByRole("combobox", { name: "Sort the audit log" });
+    await sort.selectOption({ label: "Action A to Z" });
+    await expect(page).toHaveURL(/audit\.sort=action/);
+  });
 });

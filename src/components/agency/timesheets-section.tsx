@@ -66,7 +66,7 @@ export function TimesheetsSection() {
       <ListBar label="Timesheets" filters={Number(hasWindow(range))}>
         <SearchField name="times.q" label="Search timesheets" placeholder="Search nurse, role or shift id" value={state.q} onSearch={(q) => url.go({ q }, { replace: true })} />
         <DateWindowControl prefix="times" kind="timesheets" label="timesheets" window={dates.window} go={dates.go} />
-        <SortSelect label="timesheets" name="times.sort" value={state.sort} options={SORTS} onSort={(sort) => url.go({ sort })} />
+        <SortSelect always label="timesheets" name="times.sort" value={state.sort} options={SORTS} onSort={(sort) => url.go({ sort })} />
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
         <Pager state={state} total={list.total} href={(page) => url.href({ page })} onRows={(rows) => url.go({ rows })} label="timesheets" />
@@ -80,21 +80,24 @@ export function TimesheetsSection() {
         </a>
       </ListBar>
       <TableFrame busy={list.refreshing}>
-        <table className="tt" data-testid="timesheet-table">
+        <table className="tt tt-fit" data-testid="timesheet-table">
           <thead>
             <tr>
               <SortHeader field="date" label="Date" current={state.sort} onSort={(sort) => url.go({ sort })} />
               <th scope="col">Time</th>
               <SortHeader field="hours" label="Hours" current={state.sort} onSort={(sort) => url.go({ sort })} numeric />
-              <th scope="col">Role</th>
-              <SortHeader field="nurseName" label="Nurse" current={state.sort} onSort={(sort) => url.go({ sort })} />
               <th scope="col">Shift</th>
             </tr>
           </thead>
           <tbody>
             {list.rows.map((row) => (
               <tr key={row.shiftId}>
-                <td className="m strong">{row.date}</td>
+                <td>
+                  <span className="m strong">{row.date}</span>
+                  <span className="sub">
+                    {row.role} · {row.nurseName}
+                  </span>
+                </td>
                 <td className="m">
                   {row.startTime} – {row.endTime}
                   {shiftSpan(row.startTime, row.endTime).endsNextDay && (
@@ -102,8 +105,6 @@ export function TimesheetsSection() {
                   )}
                 </td>
                 <td className="num">{formatTimesheetHours(row.hours)}</td>
-                <td className="strong">{row.role}</td>
-                <td>{row.nurseName}</td>
                 <td className="m">
                   <ShiftId id={row.shiftId} />
                 </td>
@@ -122,7 +123,7 @@ export function TimesheetsSection() {
         dated={hasWindow(range) ? { text: windowText(range) ?? "", onShowAll: () => dates.go({ dates: "", from: "", to: "" }) } : undefined}
         onClearSearch={() => url.go({ q: "" })}
         onRetry={list.reload}
-        skeleton={<SkeletonRows widths={[6, 8, 3, 3, 7, 4]} />}
+        skeleton={<SkeletonRows widths={[8, 8, 3, 4]} />}
         empty={{ title: "No hours yet.", text: "A filled shift shows here from its date on." }}
       >
         {null}

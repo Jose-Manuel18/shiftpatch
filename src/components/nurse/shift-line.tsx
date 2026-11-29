@@ -2,36 +2,25 @@
 
 import type { ReactNode } from "react";
 import type { Shift } from "@/lib/client/types";
-import { SortHeader } from "@/components/list/sort-header";
 import { ShiftId, ShiftWhen } from "@/components/shifts/shift-cells";
 
-/** The heading row of a shift list on a desk: weekday and date, time, role, agency, shift, then the action's column. */
-export function ShiftsHead({ sort, onSort }: { sort: string; onSort: (sort: string) => void }) {
-  return (
-    <div className="shifts-head">
-      <SortHeader as="span" field="date" label="Date" current={sort} onSort={onSort} />
-      <span>Time</span>
-      <SortHeader as="span" field="role" label="Role" current={sort} onSort={onSort} />
-      <SortHeader as="span" field="agencyName" label="Agency" current={sort} onSort={onSort} />
-      <span>Shift</span>
-      <span />
-    </div>
-  );
-}
-
 /**
- * One shift as one line, in timetable order (DESIGN.md "The shift list"): weekday and date, start and end (`+1` when it ends
- * the next day) and length, role, agency, the shift id as a link, and the action at the right end. The server's values are
- * printed as they came.
+ * One shift, read the way a person says it (DESIGN.md "The shift list"): when on the first line (weekday and date, start and
+ * end with `+1` when it ends the next day, and the length), what on the second (role, agency, the shift id as a link), and
+ * the action beside them. It is two lines at every width, so the eye never crosses the page to find the button. Where the
+ * action does not fit beside the words (a cancel pair in a narrow column or on a phone) it drops under them. The server's
+ * values are printed as they came.
  */
 export function ShiftLine({ shift, testId, marked, children }: { shift: Shift; testId?: string; marked?: boolean; children: ReactNode }) {
   return (
     <li data-testid={testId} className={marked ? "is-new" : undefined}>
-      <ShiftWhen date={shift.date} startTime={shift.startTime} endTime={shift.endTime} />
-      <div className="what">
-        <span className="role">{shift.role}</span>
-        <span className="agency">{shift.agencyName}</span>
-        <ShiftId id={shift.id} />
+      <div className="info">
+        <ShiftWhen date={shift.date} startTime={shift.startTime} endTime={shift.endTime} />
+        <div className="what">
+          <span className="role">{shift.role}</span>
+          <span className="agency">{shift.agencyName}</span>
+          <ShiftId id={shift.id} />
+        </div>
       </div>
       <div className="act">{children}</div>
     </li>

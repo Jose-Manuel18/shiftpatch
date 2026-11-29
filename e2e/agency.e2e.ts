@@ -67,10 +67,58 @@ test.describe("agency", () => {
     await expect(row.getByTestId("shift-cancel-button")).toHaveCount(0);
   });
 
+  test("advance on a started shift shows a hint and still cancels", async ({ page }) => {
+    await signIn(page, PEOPLE.agencyA);
+    const row = shiftRow(page, "shift-2");
+    const hint = row.getByText("Shift started. Pick advance only if notice came before the start.");
+    await expect(row.getByRole("combobox")).toHaveValue("no-show");
+    await expect(hint).toHaveCount(0);
+    await row.getByRole("combobox").selectOption("advance");
+    await expect(hint).toBeVisible();
+    await row.getByTestId("shift-cancel-button").click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift cancelled");
+    await expect(row).toContainText("open");
+  });
+
   test("the timesheet shows the filled shift", async ({ page }) => {
     await signIn(page, PEOPLE.agencyA);
     const table = page.getByTestId("timesheet-table");
     await expect(table).toBeVisible();
     await expect(table).toContainText("shift-2");
+  });
+
+  test("Shifts keeps the whole width, and the two records sit side by side on a wide desk and in one column under it", async ({ page }) => {
+    await signIn(page, PEOPLE.agencyA);
+    await expect(page.getByTestId("agency-post-shift-button")).toBeVisible();
+    // Nothing is behind a tab or a menu: the three sections are on the page with no click, in the order they always had.
+    expect(await page.locator("main section h2").allTextContents()).toEqual(["Shifts", "Cancellations", "Timesheets"]);
+    await expect(page.getByTestId("timesheet-table")).toBeVisible();
+    const box = async (id: string) => (await page.locator(`#${id}`).boundingBox())!;
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    let [shifts, cancellations, times] = [await box("shifts"), await box("cancellations"), await box("timesheets")];
+    expect(Math.abs(cancellations.y - times.y)).toBeLessThan(2);
+    expect(times.x).toBeGreaterThan(cancellations.x + cancellations.width);
+    expect(cancellations.y).toBeGreaterThan(shifts.y + shifts.height);
+    expect(shifts.width).toBeGreaterThan(cancellations.width + times.width);
+    // Half a page still holds each table whole: neither scrolls sideways in its box.
+    expect(await page.evaluate(() => [...document.querySelectorAll(".duo .scroll-x")].filter((el) => el.scrollWidth > el.clientWidth + 1).length)).toBe(0);
+
+    for (const width of [1100, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      [shifts, cancellations, times] = [await box("shifts"), await box("cancellations"), await box("timesheets")];
+      expect(cancellations.y, `${width} px`).toBeGreaterThan(shifts.y + shifts.height - 1);
+      expect(times.y, `${width} px`).toBeGreaterThan(cancellations.y + cancellations.height - 1);
+    }
+  });
+
+  test("a timesheet line says the role and the nurse under its date, and sorts by nurse from the bar", async ({ page }) => {
+    await signIn(page, PEOPLE.agencyA);
+    const row = page.getByTestId("timesheet-table").getByRole("row").filter({ hasText: "shift-2" });
+    await expect(row).toContainText("LPN · Maria Lopez");
+    const sort = page.locator("#timesheets").getByRole("combobox", { name: "Sort timesheets" });
+    await expect(sort).toBeVisible();
+    await sort.selectOption({ label: "Nurse A to Z" });
+    await expect(page).toHaveURL(/times\.sort=nurseName/);
   });
 });
