@@ -103,25 +103,29 @@ export function CancellationsSection() {
         filtered={state.filter !== ALL}
         onClearSearch={() => url.go({ q: "" })}
         onRetry={list.reload}
-        skeleton={<SkeletonRows widths={[9, 4, 4, 7, 6]} />}
+        skeleton={<SkeletonRows widths={[9, 4, 4, 7]} />}
         empty={{ title: "No cancellations yet.", text: "When a nurse cancels or does not show, the shift opens again and the cancellation is listed here." }}
       >
         <ScrollX>
-          <table className="tt">
+          <table className="tt tt-fit">
             <thead>
               <tr>
                 <SortHeader field="createdAt" label="Cancelled at" current={state.sort} onSort={(sort) => url.go({ sort })} />
                 <SortHeader field="shiftId" label="Shift" current={state.sort} onSort={(sort) => url.go({ sort })} />
                 <SortHeader field="reason" label="Reason" current={state.sort} onSort={(sort) => url.go({ sort })} />
                 <th scope="col">Nurse who held it</th>
-                <th scope="col">Cancelled by</th>
               </tr>
             </thead>
             <tbody>
               {list.rows.map((row) => (
                 <tr key={row.id}>
-                  <td className="m">
-                    <time dateTime={row.createdAt}>{formatStamp(row.createdAt)}</time>
+                  <td>
+                    <time className="m" dateTime={row.createdAt}>
+                      {formatStamp(row.createdAt)}
+                    </time>
+                    <span className="sub">
+                      by <PersonName id={row.cancelledBy} people={people} />
+                    </span>
                   </td>
                   <td className="m">
                     <ShiftId id={row.shiftId} />
@@ -131,9 +135,6 @@ export function CancellationsSection() {
                   </td>
                   <td>
                     <PersonName id={row.previousNurseId} people={people} kind="nurse" />
-                  </td>
-                  <td>
-                    <PersonName id={row.cancelledBy} people={people} />
                   </td>
                 </tr>
               ))}

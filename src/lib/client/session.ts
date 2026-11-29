@@ -70,6 +70,8 @@ export function guardRoute(pathname: string, session: Pick<SessionState, "status
   if (ROLES.some((role) => role === first)) return first === user.role ? { kind: "allow" } : { kind: "redirect", to: homeFor(user.role) };
 
   // Record pages (task F5). A shift is for any role. A nurse or an agency record is the admin's; a nurse or an agency who opens one (their own included) goes to their page.
+  // A credential is the nurse's private document: the nurse (the server shows only their own) and the admin. An agency goes home.
+  if (first === "credentials") return user.role === "agency" ? { kind: "redirect", to: homeFor(user.role) } : { kind: "allow" };
   if (first === "nurses" || first === "agencies") {
     if (user.role === "admin") return { kind: "allow" };
     return { kind: "redirect", to: homeFor(user.role) };

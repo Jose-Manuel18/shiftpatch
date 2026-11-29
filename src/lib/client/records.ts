@@ -1,11 +1,12 @@
-// What a record page loads and says (DESIGN.md "Record pages"): one shift from `GET /api/shifts/:id`, one nurse or agency from
+// What a record page loads and says (DESIGN.md "Record pages"): one shift from `GET /api/shifts/:id`, one credential from
+// `GET /api/credentials/:id`, one nurse or agency from
 // `GET /api/directory?ids=` (the same visibility rules as everywhere: a person the viewer may not see is simply absent, which
 // reads as "not found"), and the lines under a shift's title. No React in this file, so the rules are tested alone.
 
 import { ApiError } from "./api";
 import { parsePeople, type Person } from "./directory";
 import type { Role } from "./session";
-import type { CancelReason, Shift } from "./types";
+import type { CancelReason, Credential, Shift } from "./types";
 
 type Get = (path: string, query?: Record<string, string>) => Promise<{ data: unknown }>;
 
@@ -85,3 +86,67 @@ export function shiftAction(shift: Pick<Shift, "status" | "agencyId" | "claimedB
 
 /** The audit log page's address searched for this shift: the admin's link under the title. */
 export const auditHref = (shiftId: string): string => `/admin?${new URLSearchParams({ "audit.q": shiftId }).toString()}#audit-log`;
+
+// ---------- The credential page ----------
+
+const CREDENTIAL_STATUSES = ["pending", "approved", "rejected"];
+
+/** The credential out of a `GET /api/credentials/:id` answer, or undefined when it is not shaped like one. */
+export function parseCredential(data: unknown): Credential | undefined {
+  if (typeof data !== "object" || data === null) return undefined;
+  const row = data as Record<string, unknown>;
+  const text = (key: string) => typeof row[key] === "string";
+  const ok =
+    ["id", "nurseId", "nurseName", "expiresOn", "createdAt"].every(text) &&
+    CREDENTIAL_STATUSES.includes(row.status as string) &&
+    typeof row.hasFile === "boolean" &&
+    (row.fileName === null || typeof row.fileName === "string");
+  return ok ? (data as Credential) : undefined;
+}
+
+/**
+ * One credential. A nurse gets 403 for a credential that is not theirs and for one that does not exist (AGENTS.md rule 54), so
+ * the page reads both, and the admin's 404, as the same "not found": it never says whether someone else's credential exists.
+ */
+export async function fetchCredential(id: string, get: Get): Promise<Credential> {
+  let data: unknown;
+  try {
+    ({ data } = await get(`/api/credentials/${encodeURIComponent(id)}`));
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) throw new ApiError(404, "Credential not found");
+    throw error;
+  }
+  const credential = parseCredential(data);
+  if (!credential) throw new ApiError(200, "The server's answer could not be read.");
+  return credential;
+}
+
+/**
+ * The line under a credential's title: whether it lets claims through, and up to which shift date. The server judges a claim on
+ * the day of the shift (AGENTS.md rule 43), so an expired credential still covers the shifts dated on or before its expiry.
+ * `today` is the device's date, as on the nurse's page: this is information, the server decides.
+ */
+export function credentialCover(credential: Pick<Credential, "status" | "expiresOn">, today: string): { tone: "ok" | "warn" | "bad"; text: string } {
+  if (credential.status === "pending") return { tone: "warn", text: "Waiting for an admin. It allows no claims until it is approved." };
+  if (credential.status === "rejected") return { tone: "bad", text: "Rejected. It allows no claims." };
+  if (credential.expiresOn < today) return { tone: "bad", text: `Expired on ${credential.expiresOn}. It covers only shifts dated through that day.` };
+  return { tone: "ok", text: `Approved. It covers shifts dated through ${credential.expiresOn}.` };
+}
+
+/** The file: its name (a private link), or why there is none. Only a seed credential has no file: an upload always carries one. */
+export function credentialFile(credential: Pick<Credential, "hasFile" | "fileName">): { kind: "file"; name: string } | { kind: "seed"; text: string } {
+  if (credential.hasFile) return { kind: "file", name: credential.fileName ?? "Open file" };
+  return { kind: "seed", text: "No file. This credential comes from the seed data, which gives only its expiry date." };
+}
+
+/** Who reviewed it and when, or that it waits, or that it came already approved with the seed data (nobody reviewed it here). */
+export type CredentialReview =
+  | { kind: "waiting" }
+  | { kind: "seed" }
+  | { kind: "reviewed"; decision: "Approved" | "Rejected"; by: string; at: string | null };
+
+export function credentialReview(credential: Pick<Credential, "status" | "reviewedBy" | "reviewedAt">): CredentialReview {
+  if (credential.status === "pending") return { kind: "waiting" };
+  if (!credential.reviewedBy) return { kind: "seed" };
+  return { kind: "reviewed", decision: credential.status === "approved" ? "Approved" : "Rejected", by: credential.reviewedBy, at: credential.reviewedAt ?? null };
+}

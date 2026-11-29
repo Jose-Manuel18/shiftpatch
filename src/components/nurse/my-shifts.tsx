@@ -15,7 +15,7 @@ import { useClampPage } from "@/components/list/use-clamp-page";
 import { usePageSync, useMarked } from "@/components/list/sync";
 import { useSession } from "@/components/shell/session";
 import { NurseCancelPair } from "@/components/shifts/page-actions";
-import { ShiftLine, ShiftsHead } from "./shift-line";
+import { ShiftLine } from "./shift-line";
 
 export const MINE_LIST: ListConfig = { prefix: "mine", sorts: ["date", "role", "agencyName"], defaultSort: "-date", defaultRows: 10 };
 
@@ -53,7 +53,7 @@ export function MyShifts() {
     <Section id="my-shifts" title="My shifts" hint="Cancelling opens the shift again for other nurses.">
       <ListBar label="My shifts" filters={Number(hasWindow(range))}>
         <DateWindowControl prefix="mine" kind="shifts" label="my shifts" window={dates.window} go={dates.go} />
-        <SortSelect label="my shifts" name="mine.sort" value={state.sort} options={SORTS} onSort={(sort) => go({ sort })} />
+        <SortSelect always label="my shifts" name="mine.sort" value={state.sort} options={SORTS} onSort={(sort) => go({ sort })} />
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
         <Pager state={state} total={list.total} label="my shifts" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
@@ -65,13 +65,12 @@ export function MyShifts() {
         q=""
         filtered={false}
         dated={hasWindow(range) ? { text: windowText(range) ?? "", onShowAll: showAll } : undefined}
-        empty={{ title: "You hold no shifts.", text: "Claim one above and it shows here." }}
+        empty={{ title: "You hold no shifts.", text: "Claim an open shift and it shows here." }}
         skeleton={<SkeletonRows widths={[7, 8, 2, 9, 4]} />}
         onClearSearch={() => undefined}
         onRetry={list.reload}
       >
-        <ShiftsHead sort={state.sort} onSort={(sort) => go({ sort })} />
-        <ul className="shifts act-below" aria-labelledby="my-shifts-h">
+        <ul className="shifts stack stack-pair" aria-labelledby="my-shifts-h">
           {list.rows.map((shift) => (
             <ShiftLine key={shift.id} shift={shift} marked={marked.has(shift.id)}>
               <NurseCancelPair shift={shift} />

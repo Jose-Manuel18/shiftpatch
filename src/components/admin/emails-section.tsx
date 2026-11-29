@@ -9,12 +9,14 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { EMAIL_KIND_LABELS, emailModeText, emailReasonText, type EmailKind, type EmailMode, type EmailRow, type EmailStatus } from "@/lib/client/admin";
 import { api } from "@/lib/client/api";
+import { sortOptions } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import { formatStamp } from "@/lib/client/shift-time";
 import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
+import { SortSelect } from "@/components/list/sort-select";
 import { usePageSync, useReportUpdated } from "@/components/list/sync";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
@@ -34,6 +36,15 @@ export const EMAILS_LIST: ListConfig = {
   sorts: ["createdAt", "kind", "status", "subject", "recipientName"],
   defaultRows: 10,
 };
+
+// When it was built and its kind are the subject's second line, with no heading of their own: the select sorts by them.
+const SORTS = sortOptions([
+  { field: "createdAt", asc: "Oldest first", desc: "Newest first" },
+  { field: "recipientName", asc: "Recipient A to Z", desc: "Recipient Z to A" },
+  { field: "subject", asc: "Subject A to Z", desc: "Subject Z to A" },
+  { field: "kind", asc: "Kind A to Z", desc: "Kind Z to A" },
+  { field: "status", asc: "Status A to Z", desc: "Status Z to A" },
+]);
 
 const STATUS_KEY = `${EMAILS_LIST.prefix}.status`;
 const PAGE_KEY = `${EMAILS_LIST.prefix}.page`;
@@ -105,17 +116,16 @@ export function EmailsSection() {
           </select>
         </label>
         <SearchField name="emails.q" label="Search emails" placeholder="Search recipient or subject" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
+        <SortSelect always label="emails" name="emails.sort" value={state.sort} options={SORTS} onSort={(sort) => go({ sort })} />
         <BarSpacer />
         <CountText state={state} shown={list.rows.length} total={list.total} />
         <Pager state={state} total={list.total} label="emails" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
       </ListBar>
       <TableFrame busy={list.refreshing}>
-        <table className="tt">
+        <table className="tt tt-fit mails">
           <thead>
             <tr>
-              <SortHeader field="createdAt" label="Built at" current={state.sort} onSort={(sort) => go({ sort })} />
               <SortHeader field="recipientName" label="To" current={state.sort} onSort={(sort) => go({ sort })} />
-              <SortHeader field="kind" label="Kind" current={state.sort} onSort={(sort) => go({ sort })} />
               <SortHeader field="subject" label="Subject" current={state.sort} onSort={(sort) => go({ sort })} />
               <SortHeader field="status" label="Status" current={state.sort} onSort={(sort) => go({ sort })} />
             </tr>
@@ -123,15 +133,9 @@ export function EmailsSection() {
           <tbody>
             {list.rows.map((row) => (
               <tr key={row.id}>
-                <td className="m">
-                  <time dateTime={row.createdAt}>{formatStamp(row.createdAt)}</time>
-                </td>
                 <td>
                   {row.recipientName}
-                  <span className="sub mono">{row.recipientAddress}</span>
-                </td>
-                <td>
-                  <Tag tone="neutral">{EMAIL_KIND_LABELS[row.kind] ?? row.kind}</Tag>
+                  <span className="sub mono address">{row.recipientAddress}</span>
                 </td>
                 <td className="mail-cell">
                   <details className="mail">
@@ -147,6 +151,12 @@ export function EmailsSection() {
                       )}
                     </p>
                   </details>
+                  <span className="sub">
+                    <Tag tone="neutral">{EMAIL_KIND_LABELS[row.kind] ?? row.kind}</Tag>{" "}
+                    <time className="mono" dateTime={row.createdAt}>
+                      {formatStamp(row.createdAt)}
+                    </time>
+                  </span>
                 </td>
                 <td>
                   <Tag>{row.status}</Tag>
@@ -165,7 +175,7 @@ export function EmailsSection() {
         searchHint="Search finds a recipient's name or address, or a word of the subject."
         filtered={narrowing > 0}
         empty={{ title: "No emails yet.", text: "When a nurse claims or cancels a shift, or a credential is reviewed, its email is kept here." }}
-        skeleton={<SkeletonRows widths={[8, 9, 4, 12, 6]} />}
+        skeleton={<SkeletonRows widths={[9, 12, 6]} />}
         onClearSearch={() => go({ q: "" })}
         onRetry={list.reload}
       >

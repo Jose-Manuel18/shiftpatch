@@ -1,5 +1,13 @@
 import { count, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import {
+  DELETE as credentialDelete,
+  GET as getCredential,
+  PATCH as credentialPatch,
+  POST as credentialPost,
+  PUT as credentialPut,
+} from "@/app/api/credentials/[id]/route";
+import { GET as listCredentials } from "@/app/api/credentials/route";
 import { GET as directory, DELETE as directoryDelete, PATCH as directoryPatch, POST as directoryPost, PUT as directoryPut } from "@/app/api/directory/route";
 import {
   DELETE as shiftDelete,
@@ -10,7 +18,7 @@ import {
 } from "@/app/api/shifts/[id]/route";
 import { GET as listShifts } from "@/app/api/shifts/route";
 import { db } from "@/db/client";
-import { auditLog, cancellations, shifts, users } from "@/db/schema";
+import { auditLog, cancellations, credentials, shifts, users } from "@/db/schema";
 import { callJson, type SeedUser } from "./api";
 
 // B14: the two one-record routes. Both are outside the spec (AGENTS.md rule 36).
@@ -94,6 +102,85 @@ describe("GET /api/shifts/:id", () => {
     expect(await auditRows()).toBe(before + 1);
     await get("shift-999");
     expect(await auditRows()).toBe(before + 1);
+  });
+});
+
+describe("GET /api/credentials/:id", () => {
+  const get = (id: string, as?: SeedUser) => callJson(getCredential, "GET", `/api/credentials/${id}`, { as, params: { id } });
+  const deniedRows = () => db.select().from(auditLog).where(eq(auditLog.outcome, "denied"));
+
+  const addUpload = () =>
+    db.insert(credentials).values({
+      id: "cred-3",
+      nurseId: "nurse-1",
+      expiresOn: "2028-03-31",
+      fileName: "license.pdf",
+      fileType: "application/pdf",
+      fileData: Buffer.from("%PDF-1.4 test"),
+    });
+
+  it("answers a seed credential to its nurse: no file, approved, never reviewed by anyone", async () => {
+    const { status, body } = await get("cred-1", "nurse-1");
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      id: "cred-1",
+      nurseId: "nurse-1",
+      nurseName: "Maria Lopez",
+      expiresOn: "2027-01-01",
+      status: "approved",
+      fileName: null,
+      hasFile: false,
+      reviewedBy: null,
+      reviewedAt: null,
+    });
+    expect(typeof (body as { createdAt: unknown }).createdAt).toBe("string");
+  });
+
+  it("is the same object the list returns for that credential, and never carries the file bytes", async () => {
+    await addUpload();
+    const { body: list } = await callJson(listCredentials, "GET", "/api/credentials", { as: "admin-1" });
+    for (const row of (list as { credentials: { id: string }[] }).credentials) {
+      const { body } = await get(row.id, "admin-1");
+      expect(body).toEqual(row);
+      expect(Object.keys(body as object)).not.toContain("fileData");
+    }
+  });
+
+  it("lets the admin read any credential, and answers 404 { error: 'Credential not found' } for an unknown id", async () => {
+    expect((await get("cred-2", "admin-1")).status).toBe(200);
+    expect(await get("cred-99", "admin-1")).toMatchObject({ status: 404, body: { error: "Credential not found" } });
+  });
+
+  it("answers a nurse 403 for a credential that is not theirs, whether it exists or not (rule 54), with an audit row", async () => {
+    expect(await get("cred-2", "nurse-1")).toMatchObject({ status: 403, body: { error: "Forbidden" } });
+    expect(await get("cred-99", "nurse-1")).toMatchObject({ status: 403, body: { error: "Forbidden" } });
+    expect(await deniedRows()).toHaveLength(2);
+  });
+
+  it("refuses an agency with 403: a credential is the nurse's private document", async () => {
+    expect(await get("cred-1", "agency-a")).toMatchObject({ status: 403, body: { error: "Forbidden" } });
+    expect(await deniedRows()).toHaveLength(1);
+  });
+
+  it("answers 401 with no token, before anything else, and logs nothing", async () => {
+    const before = await auditRows();
+    expect(await get("cred-99")).toMatchObject({ status: 401, body: { error: "Not signed in" } });
+    expect(await auditRows()).toBe(before);
+  });
+
+  it("is never cached, and a successful read is not audited", async () => {
+    const before = await auditRows();
+    const { headers } = await get("cred-1", "nurse-1");
+    expect(headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await auditRows()).toBe(before);
+  });
+
+  it("answers 405 in the error shape for other methods", async () => {
+    for (const handler of [credentialPost, credentialPut, credentialPatch, credentialDelete]) {
+      const response = handler();
+      expect(response.status).toBe(405);
+      expect(await response.json()).toEqual({ error: "Method not allowed" });
+    }
   });
 });
 

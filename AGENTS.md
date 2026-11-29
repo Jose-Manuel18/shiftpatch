@@ -127,7 +127,8 @@ The spec defines none of these. `README.md` lists every route and its parameters
 36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
     who am I (`GET /api/me`), the person's own analytics switch (`GET` and `PUT /api/me/analytics`, rule 56), shift counts (all, and per agency), CSV export (audit log, timesheets), the email log (`GET /api/emails`, admin only: every notification, held or sent to a demo inbox only, see README, "Email notifications"),
     logout (`POST /api/auth/logout`), one shift (`GET /api/shifts/:id`, the spec's shift shape, 404
-    `Shift not found`), the directory (`GET /api/directory`: `ids` or `q`, answering `{ people: [{ id, name, role }] }`;
+    `Shift not found`), one credential (`GET /api/credentials/:id`, the list's shape without the file, owner nurse and admin,
+    rule 54 for a nurse; owner approved 2026-11-28), the directory (`GET /api/directory`: `ids` or `q`, answering `{ people: [{ id, name, role }] }`;
     the admin sees everyone, an agency every agency and the nurses of its own shifts, a nurse every agency and themself;
     people a caller may not see are left out, never a 403), and the opt-in cookie sign-in (login with `X-Auth-Mode: cookie`).
     Routes also accept that cookie when there is no `Authorization` header (the header wins), and a
@@ -201,7 +202,8 @@ The spec defines none of these. `README.md` lists every route and its parameters
   spec's flows using the 15 test IDs. It starts its own throwaway Postgres (PGlite behind a local socket) and
   loads the seed data before every test, so it never touches `dev`, QA or production, and it is not part of
   `pnpm verify`. CI runs it as the `e2e` job. First time on a machine: `pnpm exec playwright install chromium`.
-  Run it before saying a change to a role page is done. Heavy local runs go to the Windows PC.
+  Run it before saying a change to a role page is done. Never run it, or any other test, on native Windows (owner,
+  2026-11-28: tests are very slow there). Run tests on the Mac, or inside WSL on the Windows PC (README, "Volume on a real Postgres").
 - `pnpm security`: dependency audit, Semgrep static scan (OWASP Top 10 and more) and gitleaks over
   the git history. Needs Docker. CI runs the same three as separate jobs. A false positive gets a
   narrow `nosemgrep` comment with its reason, never a blanket ignore.
@@ -217,7 +219,7 @@ The spec defines none of these. `README.md` lists every route and its parameters
   nurses, 50,000 shifts over three years, about 12,000 credentials, 5,000 cancellations, 100,000 audit rows, 50,000 emails). It refuses any database that
   is not on this machine (`localhost`, a loopback address or a Unix socket) and does not read `.env.local`, so it can never reach the
   shared `dev` database or production. `DATABASE_URL` must be set by hand. Check a running production build on it with
-  `pnpm exec tsx scripts/volume-check.mts http://localhost:3000`. Heavy runs go to the Windows PC (see README, "Volume on a real Postgres").
+  `pnpm exec tsx scripts/volume-check.mts http://localhost:3000`. Heavy runs go to WSL on the Windows PC, never native Windows (see README, "Volume on a real Postgres").
 - `pnpm smoke <url>`: replays the spec's examples against a running app and changes its data. It
   runs on `localhost` only, unless you pass `--production`. Previews sit behind Vercel's sign-in, so
   it cannot reach the QA site.

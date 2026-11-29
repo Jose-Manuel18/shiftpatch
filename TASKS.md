@@ -309,6 +309,50 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   login 401, neutral `cancelled` email kind chip, and doc sync).
   Depends on: F7, F8, F9.
   Done 2026-11-27 (pull request #52, merged into `qa`).
+- [x] **F11. A page for each credential.** Asked by the owner 2026-11-28: Maria's credential showed only
+  "No file on record", with no way to see where it stands. Adds `/credentials/[id]` and `GET /api/credentials/:id`
+  (the list's credential shape, never the file bytes; the owner nurse and the admin; a nurse gets 403 for any id that is
+  not theirs, existing or not, and the page reads that as "not found"; the admin gets 404; an agency gets 403). The page
+  says whether the credential lets claims through and up to which shift date, who reviewed it and when (or that it came
+  approved with the seed data), and why a seed credential has no file. The admin approves or rejects from it. Credential
+  ids in the nurse's and the admin's lists link to it, and seed rows read "No file (seed data)". Not built: the quick jump
+  does not find credentials, because search does not match a credential id and that would need a new index.
+  Depends on: B14, F2, F4, F5.
+  Done 2026-11-28.
+- [x] **F12. Hint when "advance" is picked on a started shift.** Asked by the owner 2026-11-28. The cancel
+  pair shows "Shift started. Pick advance only if notice came before the start." under the select and the
+  button. Display only: either reason is still accepted (rule 29), so the spec's seed shifts, all dated in the
+  past, can still be cancelled with `advance`.
+  Depends on: F3, F4.
+- [x] **F13. Lay the nurse's page out for a person: my shifts beside open shifts.** Asked by the owner
+  2026-11-28 ("it doesn't feel very human to use"; "my shifts first and then the open shifts on another
+  side"). The page stays one page with every section and every test ID in it from the first paint. What
+  changes is how it is shown: the order is My shifts, Open shifts, Credential, Timesheets; from 1024 px
+  the sections sit two by two (My shifts beside Open shifts, Credential beside Timesheets); a shift is two
+  lines at every width (when, then what) with its action beside it, and the column headings give way to
+  the sort select; a credential that blocks claims is a tinted notice under the name, not a muted
+  sentence; the credential list is three columns. Nothing asked, captured, shown or enforced is removed.
+  `docs/DESIGN.md` (section 7, "Nurse") is updated in the same pull request.
+  Depends on: F10, F11, F12.
+- [x] **F14. Lay the agency's and the admin's pages out the same way: work on top, records two by two.**
+  Asked by the owner 2026-11-28, after F13 ("all the screens look the same, and only the nurse's was
+  redesigned"). Each page stays one page, with every section and every test ID in it from the first
+  paint, in the order it always had. What changes is how it is shown. The lists a person acts on keep the
+  whole width: Shifts on both pages, and Credentials for the admin. Under them the records of what
+  happened sit two by two from 1280 px: Cancellations beside Timesheets for the agency; Cancellations
+  beside the Audit log, then Timesheets beside Emails, for the admin. So that a table fits half a page,
+  a fact that had a column of its own becomes the second line of a cell (who cancelled, under the time;
+  role, nurse and agency, under the date; the action, target and detail, under the actor; kind and time
+  built, under the subject), and the sort select in the bar sorts by what lost its heading. Nothing
+  asked, captured, shown or enforced is removed. `docs/DESIGN.md` (section 7, "Agency" and "Admin") is
+  updated in the same pull request.
+  Depends on: F13.
+- [ ] **F15. No "Shift started" hint for a nurse.** Decided by the owner 2026-11-29. The hint from F12 shows
+  when `advance` is picked on a started shift. A nurse's reason starts on `advance`, so she saw the line
+  under every started shift she holds, without picking anything. Now only an agency and the admin get it.
+  Display only: a nurse can still cancel with either reason (rule 29). `docs/DESIGN.md` ("The cancel
+  pair") is updated in the same pull request.
+  Depends on: F12, F13.
 
 ## Delivery
 

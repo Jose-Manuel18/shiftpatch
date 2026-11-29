@@ -2,6 +2,11 @@
 
 // The admin's page (DESIGN.md section 7, "Admin"): six sections on one page, nothing behind a tab or a menu, so every test
 // ID is in the page from the first paint (AGENTS.md rule 32). They share the page's sync: after an action every list asks again.
+//
+// The two lists the admin acts on keep the whole width: Shifts (cancel, select many) and Credentials (open the file, approve
+// or reject). Under them the four records of what happened sit two by two on a wide desk (`.duo`): Cancellations beside
+// the Audit log, Timesheets beside Emails. Under 1280 px, and on a phone, it is one column. The order in the page is the
+// order it always had, at every width.
 
 import { Suspense } from "react";
 import { PageSyncProvider } from "@/components/list/sync";
@@ -31,10 +36,12 @@ export function AdminPage() {
         <Suspense fallback={null}>
           <ShiftsSection />
           <CredentialsSection />
-          <CancellationsSection />
-          <AuditSection />
-          <TimesheetsSection />
-          <EmailsSection />
+          <div className="duo duo-wide">
+            <CancellationsSection />
+            <AuditSection />
+            <TimesheetsSection />
+            <EmailsSection />
+          </div>
         </Suspense>
       </RolePage>
     </PageSyncProvider>

@@ -83,6 +83,20 @@ export const CANCEL_REASONS: readonly CancelReason[] = ["no-show", "advance"];
 export const defaultCancelReason = (shift: { date: string; startTime: string }, now: Date): CancelReason => (hasStarted(shift, now) ? "no-show" : "advance");
 
 /**
+ * DESIGN.md "The cancel pair": `advance` on a shift that has started is allowed (AGENTS.md rule 29), but easy to pick by mistake,
+ * so the pair says so. Only a hint: it never blocks the cancel or changes the reason sent. A nurse never gets it (task F15):
+ * her reason is `advance` from the start (`preset`), so the line would sit under every started shift she holds.
+ */
+export const LATE_ADVANCE_HINT = "Shift started. Pick advance only if notice came before the start.";
+
+export const showLateAdvanceHint = (
+  shift: { date: string; startTime: string },
+  reason: CancelReason,
+  now: Date | undefined,
+  preset?: CancelReason,
+): boolean => preset === undefined && reason === "advance" && now !== undefined && hasStarted(shift, now);
+
+/**
  * The Hours column of a timesheet: the decimal number the API and the CSV export carry, so the screen can be compared with the
  * file a payroll person opens. "12 h", "7.5 h", "3.33 h" (a length with more decimals is cut at two).
  */
