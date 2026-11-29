@@ -153,9 +153,6 @@
 
 /* Always emitted (static), because the component CSS below reads them as plain variables. */
 @theme static {
-  --color-brand-badge: #0f6b5e;
-  --color-brand-on-badge: #ffffff;
-
   --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-atkinson-mono), ui-monospace, "SF Mono", Menlo, monospace;
 
@@ -261,19 +258,29 @@
     white-space: nowrap;
     color: var(--ink);
   }
+  /* The roster mark (task F17): eight teal cells and the open-blue patch that fills the gap. */
   .wordmark-mark {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     width: 1.875rem;
     height: 1.875rem;
-    border-radius: 7px;
-    background: var(--color-brand-badge);
-    color: var(--color-brand-on-badge);
     flex: none;
+  }
+  .wordmark-mark svg {
+    width: 100%;
+    height: 100%;
+  }
+  .wordmark-cell {
+    fill: var(--brand);
+  }
+  .wordmark-patch {
+    fill: var(--on-marker);
+    stroke: var(--paper);
   }
   .wordmark-name {
     line-height: 1;
+  }
+  .wordmark-accent {
+    color: var(--brand-ink);
   }
 
   /* ---------- Top bar (scrolls away; it is not pinned) ---------- */
@@ -1252,7 +1259,6 @@
   .login .wordmark-mark {
     width: 2.25rem;
     height: 2.25rem;
-    border-radius: 9px;
   }
   .login .lede {
     margin-top: 0.5rem;
