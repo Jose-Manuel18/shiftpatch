@@ -183,6 +183,17 @@ sign-in does not work.
   hashes use N=2^14, r=8, p=5 (OWASP's equal of N=2^17, r=8, p=1), with the cost written in the hash.
   Old hashes still verify until the next seed. The seed password stays `Trial2026!`. README "Passwords".
   Depends on: nothing.
+- [ ] **B17. Fixes from the security review.** Asked by the owner 2026-11-29, after the review of the same day (Claude, with a
+  second review by Gemini). The owner picked four findings and dropped the rest. (1) Production accepted sessions signed with the
+  development key: fixed in Vercel, not in code. Production and Preview each got a new `JWT_SECRET` of their own, both
+  sensitive; both were redeployed; production now refuses a session signed with the development key. (2) The audit log could be
+  filled with noise: a blocked login now writes one row per block, and one person's refusals stop at 60 rows in 15 minutes with
+  an `audit.paused` row (rule 33; README "Audit log caps"). (3) One nurse could use up the day's 50 emails by claiming and
+  cancelling one shift: a nurse's or an agency's own actions now send at most 10 a day, the rest are held as `person-daily-cap`
+  (rule 57). (4) `/ingest` stayed open with analytics off and read a whole body before checking its size: it is now a 404
+  without a PostHog key, and the read stops at 512 KB (rule 58). Migration 0010 adds `email_log.caused_by` and
+  `login_attempts.block_logged`. No answer of the spec's six routes changes.
+  Depends on: B6, B8, I7.
 
 ## Frontend
 

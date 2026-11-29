@@ -1,6 +1,6 @@
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
-import { audit, rememberSignedIn, requestAction } from "./audit";
+import { auditRefused, rememberSignedIn, requestAction } from "./audit";
 import { HttpError } from "./http";
 
 const Session = z.object({
@@ -97,7 +97,7 @@ export async function requireUser(request: Request, ...allowed: Role[]): Promise
   return user;
 }
 
-/** Records the refused attempt in the audit log (rule 33), then answers with the error. */
+/** Records the refused attempt in the audit log (rule 33, up to the per-person cap in `auditRefused`), then answers with the error. */
 export async function deny(
   user: SessionUser,
   request: Request,
@@ -105,11 +105,6 @@ export async function deny(
   status = 403,
   reason = message,
 ): Promise<never> {
-  await audit({
-    actorId: user.id,
-    action: requestAction(request),
-    outcome: "denied",
-    detail: { reason },
-  });
+  await auditRefused({ actorId: user.id, action: requestAction(request), detail: { reason } });
   throw new HttpError(status, message);
 }

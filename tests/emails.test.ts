@@ -9,7 +9,7 @@ import { db } from "@/db/client";
 import { auditLog, emailLog, shifts, users } from "@/db/schema";
 import { seed } from "@/db/seed";
 import { isReservedAddress } from "@/lib/email/address";
-import { DAILY_SEND_CAP, emailConfig, modeOf, planDelivery, sendPlanned } from "@/lib/email/delivery";
+import { DAILY_SEND_CAP, DAILY_SEND_CAP_PER_PERSON, emailConfig, modeOf, planDelivery, sendPlanned } from "@/lib/email/delivery";
 import { logOnly, mailjetTransport, type EmailTransport } from "@/lib/email/transport";
 import { callJson, type SeedUser } from "./api";
 
@@ -101,6 +101,16 @@ describe("sending interface", () => {
       expect(plan).toMatchObject({ status: "sending", demo: true, message: { to: "owner@demo.org", subject: "[demo] s" } });
       expect(plan.status === "sending" && plan.message.body).toBe(`This demo email was meant for Maria <${to}>.\n\nb`);
     }
+  });
+
+  it("past one person's share of the day a message is held with person-daily-cap; the day's cap is named first (B17)", () => {
+    const live = emailConfig(mailjetEnv);
+    expect(DAILY_SEND_CAP_PER_PERSON).toBe(10);
+    expect(planDelivery(message, live, 40, 0)).toEqual({ status: "held", reason: "person-daily-cap" });
+    expect(planDelivery(message, live, 0, 0)).toEqual({ status: "held", reason: "daily-cap" });
+    expect(planDelivery(message, live, 40, 1)).toEqual({ status: "sending", message, demo: false });
+    expect(planDelivery({ ...message, to: "maria@example.com" }, live, 40, 0)).toEqual({ status: "held", reason: "reserved-address" });
+    expect(planDelivery(message, emailConfig({}), 40, 0)).toEqual({ status: "held", reason: "no-sending-service" });
   });
 
   it("past the daily cap a message is held with daily-cap", () => {
@@ -257,6 +267,68 @@ describe("sending, after the answer", () => {
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
     expect((await rows()).slice(-2).map((row) => [row.status, row.reason])).toEqual([["held", "daily-cap"], ["held", "daily-cap"]]);
+  });
+
+  // B17 (security review, finding 6): one account must not be able to use up the day's 50 sends for everybody.
+  const causedToday = (count: number, causedBy: SeedUser, when = sql`now()`) =>
+    db.insert(emailLog).values(
+      Array.from({ length: count }, () => ({ recipientId: "nurse-2", recipientAddress: "james.cook@example.com", kind: "shift-claimed" as const, subject: "s", body: "b", shiftId: "shift-3", status: "sent" as const, causedBy, createdAt: when })),
+    );
+
+  it("writes on each row whose action caused it", async () => {
+    await claim("shift-1");
+    await cancel("shift-1", "agency-a", "advance");
+    expect((await rows()).map((row) => [row.kind, row.recipientId, row.causedBy])).toEqual([
+      ["shift-claimed", "nurse-1", "nurse-1"],
+      ["shift-claimed", "agency-a", "nurse-1"],
+      ["shift-cancelled", "nurse-1", "agency-a"],
+    ]);
+  });
+
+  it("a nurse who claims and cancels the same shift over and over sends 10 emails, not the day's 50", async () => {
+    mailjet();
+    const fetchMock = fetchWith(ok);
+    for (let i = 0; i < 17; i++) {
+      expect((await claim("shift-1")).status).toBe(200);
+      expect((await cancel("shift-1", "nurse-1", "advance")).status).toBe(200);
+    }
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(DAILY_SEND_CAP_PER_PERSON);
+    const outcomes = (await rows()).map((row) => `${row.status}:${row.reason}`);
+    expect(outcomes).toHaveLength(51); // 17 rounds of 3: two for the claim, one for the cancel
+    expect(outcomes.filter((outcome) => outcome === "held:sending" || outcome === "sent:demo-inbox")).toHaveLength(10);
+    expect(outcomes.slice(10).every((outcome) => outcome === "held:person-daily-cap")).toBe(true);
+
+    // Everybody else still gets their email: the agency cancels a shift that nurse holds, and the admin reviews a credential.
+    const credentialId = await upload_();
+    await cancel("shift-2", "agency-a", "no-show");
+    await decide(credentialId, "approved");
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(DAILY_SEND_CAP_PER_PERSON + 2);
+    expect((await rows()).slice(-2).map((row) => [row.causedBy, row.status, row.reason])).toEqual([
+      ["agency-a", "sent", "demo-inbox"],
+      ["admin-1", "sent", "demo-inbox"],
+    ]);
+  });
+
+  it("the share is each person's own, per UTC day, and the admin has none", async () => {
+    mailjet();
+    const fetchMock = fetchWith(ok);
+    await causedToday(DAILY_SEND_CAP_PER_PERSON, "agency-a");
+    await causedToday(DAILY_SEND_CAP_PER_PERSON, "nurse-1", sql`now() - interval '2 days'`);
+    await causedToday(DAILY_SEND_CAP_PER_PERSON + 5, "admin-1");
+    await claim("shift-1"); // nurse-1: yesterday's do not count, and the agency's are not hers
+    await cancel("shift-2", "agency-a", "advance"); // agency-a is at its share: held
+    await cancel("shift-1", "admin-1", "advance"); // the admin is only under the day's cap: sent to the nurse and the agency
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect((await rows()).slice(-5).map((row) => [row.causedBy, row.status, row.reason])).toEqual([
+      ["nurse-1", "sent", "demo-inbox"],
+      ["nurse-1", "sent", "demo-inbox"],
+      ["agency-a", "held", "person-daily-cap"],
+      ["admin-1", "sent", "demo-inbox"],
+      ["admin-1", "sent", "demo-inbox"],
+    ]);
   });
 
   it("yesterday's sends do not count against today", async () => {

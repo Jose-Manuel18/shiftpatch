@@ -81,6 +81,7 @@ describe("the email log's words", () => {
     expect(emailReasonText("held", "no-sending-service")).toBe("No sending service is connected");
     expect(emailReasonText("held", "reserved-address")).toBe("Reserved address: it can never receive mail");
     expect(emailReasonText("held", "daily-cap")).toBe("Daily sending limit reached");
+    expect(emailReasonText("held", "person-daily-cap")).toBe("Daily limit for one person's actions reached");
     expect(emailReasonText("held", "sending")).toBe("Being sent");
     expect(emailReasonText("sent", "demo-inbox")).toBe("Sent to the demo inbox, not to this address");
     expect(emailReasonText("sent", null)).toBe("Sent to the recipient");

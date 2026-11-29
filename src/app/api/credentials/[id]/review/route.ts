@@ -30,7 +30,7 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
       .returning({ id: credentials.id });
     if (row) {
       await audit({ actorId: user.id, action: "credential.review", outcome: "ok", target: id, detail: { decision } }, tx);
-      toSend.push(...(await notifyCredentialReviewed(tx, id, decision))); // logged (B8); never fails the review
+      toSend.push(...(await notifyCredentialReviewed(tx, id, decision, user))); // logged (B8); never fails the review
     }
     return row !== undefined;
   });

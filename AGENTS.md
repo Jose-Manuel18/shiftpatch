@@ -116,6 +116,10 @@ examples depend on them, so "fixing" them fails the automated checks.
 33. The audit log gets a row for every change and every denied attempt: 403, 409,
     failed logins, and 400 or 404 answers to a signed-in user. Nothing is logged for
     a request without a valid token (401), a wrong method (405) or an unknown address.
+    Two caps keep one caller from burying the log (asked by the owner 2026-11-29, task B17; README,
+    "Audit log caps"): a blocked login (429) is one row per block, not one per try; and one person's
+    denied attempts stop at 60 rows in any 15 minutes, the 60th being an `audit.paused` row that
+    says so. Changes are always logged, and no answer changes.
 34. Passwords are stored hashed. No secrets in code.
 35. Our own lists get server-side search and paging. The required answer shapes
     stay untouched.
@@ -167,6 +171,11 @@ The spec defines none of these. `README.md` lists every route and its parameters
     says what is measured; each person has a "Don't measure my use" switch (`users.analytics_opt_out`, `GET` and `PUT /api/me/analytics`,
     any role, their own, under rules 25, 26 and 33); opted out means nothing is sent for them by the browser or the server; `Sec-GPC` or
     DNT (header or browser) always wins; `ANALYTICS_REQUIRE_CONSENT` (default off) makes it opt-in. README, "Analytics".
+57. Email: at most 50 sends a day in all, and at most 10 a day from the actions of any one nurse or agency
+    (`person-daily-cap`; asked by the owner 2026-11-29, task B17), so one account cannot use up the day for everybody. The admin's
+    actions are only under the 50. A held email is still in the email log. README, "Email notifications".
+58. `/ingest` answers 404 for everything when analytics is off (no `NEXT_PUBLIC_POSTHOG_KEY`), and stops reading a body at 512 KB
+    (asked by the owner 2026-11-29, task B17).
 
 ## E. Branches, pull requests and tasks (owner's rules, 2026-11-26)
 

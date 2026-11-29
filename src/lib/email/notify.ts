@@ -4,7 +4,7 @@ import { credentials, emailLog, users } from "@/db/schema";
 import { pgErrorCode } from "../http";
 import type { Shift } from "../shifts";
 import { cancelledDrafts, claimedDrafts, reviewedDraft, type CancelReason, type Draft, type Person } from "./messages";
-import { DAILY_SEND_CAP, emailConfig, planDelivery, SENDING } from "./delivery";
+import { DAILY_SEND_CAP, DAILY_SEND_CAP_PER_PERSON, emailConfig, planDelivery, SENDING } from "./delivery";
 import type { PendingSend } from "./send";
 
 // The three places a notification starts (B8): a claim, a cancel and a credential review. Each is called by its route right
@@ -18,6 +18,9 @@ import type { PendingSend } from "./send";
 // files in `src/lib/` passes the tests but breaks the production build.
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** The signed-in person whose action makes the emails. Written on each log row (`caused_by`), and what their share of the day is counted by. */
+export type CausedBy = { id: string; role: "nurse" | "agency" | "admin" };
 
 async function peopleById(tx: Tx, ids: string[]): Promise<Map<string, Person>> {
   const found = await tx.select({ id: users.id, name: users.name, email: users.email }).from(users).where(inArray(users.id, ids));
@@ -38,7 +41,7 @@ const SEND_COUNT_LOCK = 8_017_001;
  * Returns the rows that are to be sent once the response is out (`sendAfterResponse`), each already written as `held` with
  * reason `sending`. An empty list when nothing is sent, or when the savepoint failed.
  */
-async function quietly(tx: Tx, build: (sp: Tx) => Promise<Draft[]>): Promise<PendingSend[]> {
+async function quietly(tx: Tx, causedBy: CausedBy, build: (sp: Tx) => Promise<Draft[]>): Promise<PendingSend[]> {
   try {
     return await tx.transaction(async (sp) => {
       const drafts = await build(sp);
@@ -46,18 +49,25 @@ async function quietly(tx: Tx, build: (sp: Tx) => Promise<Draft[]>): Promise<Pen
       const config = emailConfig();
       // The daily cap counts what already went to the provider (or waits to) since 00:00 UTC, read under a lock that lasts to the
       // end of the transaction, so two claims at the same moment cannot both take the last slot.
+      // A nurse's or an agency's own actions get a share of that cap (B17), counted the same way from the rows they caused.
       let slots = 0;
+      let personSlots = Infinity;
       if (config.transport.sends) {
         await sp.execute(sql`select pg_advisory_xact_lock(${SEND_COUNT_LOCK})`);
-        const [{ used }] = await sp
-          .select({ used: count() })
-          .from(emailLog)
-          .where(and(gte(emailLog.createdAt, sql`(date_trunc('day', timezone('utc', now())) at time zone 'utc')`), or(ne(emailLog.status, "held"), eq(emailLog.reason, SENDING))));
+        const countedToday = and(gte(emailLog.createdAt, sql`(date_trunc('day', timezone('utc', now())) at time zone 'utc')`), or(ne(emailLog.status, "held"), eq(emailLog.reason, SENDING)));
+        const [{ used }] = await sp.select({ used: count() }).from(emailLog).where(countedToday);
         slots = Math.max(0, DAILY_SEND_CAP - used);
+        if (causedBy.role !== "admin") {
+          const [{ usedByPerson }] = await sp.select({ usedByPerson: count() }).from(emailLog).where(and(eq(emailLog.causedBy, causedBy.id), countedToday));
+          personSlots = Math.max(0, DAILY_SEND_CAP_PER_PERSON - usedByPerson);
+        }
       }
       const plans = drafts.map((draft) => {
-        const plan = planDelivery({ to: draft.to.email, toName: draft.to.name, subject: draft.subject, body: draft.body }, config, slots);
-        if (plan.status === "sending") slots -= 1;
+        const plan = planDelivery({ to: draft.to.email, toName: draft.to.name, subject: draft.subject, body: draft.body }, config, slots, personSlots);
+        if (plan.status === "sending") {
+          slots -= 1;
+          personSlots -= 1;
+        }
         return plan;
       });
       const inserted = await sp
@@ -73,6 +83,7 @@ async function quietly(tx: Tx, build: (sp: Tx) => Promise<Draft[]>): Promise<Pen
             credentialId: draft.credentialId,
             status: "held" as const,
             reason: plans[i].status === "sending" ? SENDING : plans[i].reason,
+            causedBy: causedBy.id,
           })),
         )
         .returning({ id: emailLog.id });
@@ -88,23 +99,23 @@ async function quietly(tx: Tx, build: (sp: Tx) => Promise<Draft[]>): Promise<Pen
   }
 }
 
-/** A nurse claimed `shift`: tell the nurse and the agency. */
-export const notifyShiftClaimed = (tx: Tx, shift: Shift, nurseId: string) =>
-  quietly(tx, async (sp) => {
-    const people = await peopleById(sp, [nurseId, shift.agencyId]);
-    return claimedDrafts(shift, need(people, nurseId), need(people, shift.agencyId));
+/** `nurse` claimed `shift`: tell the nurse and the agency. */
+export const notifyShiftClaimed = (tx: Tx, shift: Shift, nurse: CausedBy) =>
+  quietly(tx, nurse, async (sp) => {
+    const people = await peopleById(sp, [nurse.id, shift.agencyId]);
+    return claimedDrafts(shift, need(people, nurse.id), need(people, shift.agencyId));
   });
 
 /** `shift` was cancelled by `cancelledBy`: tell the nurse who held it and the agency, except whoever cancelled. */
-export const notifyShiftCancelled = (tx: Tx, shift: Shift, reason: CancelReason, previousNurseId: string, cancelledBy: string) =>
-  quietly(tx, async (sp) => {
+export const notifyShiftCancelled = (tx: Tx, shift: Shift, reason: CancelReason, previousNurseId: string, cancelledBy: CausedBy) =>
+  quietly(tx, cancelledBy, async (sp) => {
     const people = await peopleById(sp, [previousNurseId, shift.agencyId]);
-    return cancelledDrafts(shift, reason, need(people, previousNurseId), need(people, shift.agencyId), cancelledBy);
+    return cancelledDrafts(shift, reason, need(people, previousNurseId), need(people, shift.agencyId), cancelledBy.id);
   });
 
-/** The admin reviewed a credential: tell its nurse. */
-export const notifyCredentialReviewed = (tx: Tx, credentialId: string, decision: "approved" | "rejected") =>
-  quietly(tx, async (sp) => {
+/** The admin (`reviewedBy`) reviewed a credential: tell its nurse. */
+export const notifyCredentialReviewed = (tx: Tx, credentialId: string, decision: "approved" | "rejected", reviewedBy: CausedBy) =>
+  quietly(tx, reviewedBy, async (sp) => {
     const [credential] = await sp
       .select({ id: credentials.id, nurseId: credentials.nurseId, expiresOn: credentials.expiresOn })
       .from(credentials)

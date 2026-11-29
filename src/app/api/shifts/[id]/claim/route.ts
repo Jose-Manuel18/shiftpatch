@@ -41,7 +41,7 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
           .returning({ id: shifts.id });
         if (row) {
           await audit({ actorId: nurse.id, action: "shift.claim", outcome: "ok", target: id }, tx);
-          toSend.push(...(await notifyShiftClaimed(tx, shift, nurse.id))); // logged (B8); never fails the claim
+          toSend.push(...(await notifyShiftClaimed(tx, shift, nurse))); // logged (B8); never fails the claim
         }
         return row !== undefined;
       })
