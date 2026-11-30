@@ -135,14 +135,15 @@ describe("login attempt limit", { timeout: 60_000 }, () => {
     expect((await fail(MARIA, null)).status).toBe(429);
   });
 
-  it("writes one audit row per refused attempt, with no typed email and no address in the database", async () => {
+  const rateLimitedRows = async () =>
+    (await db.select().from(auditLog).where(eq(auditLog.outcome, "denied")).orderBy(auditLog.id)).filter((row) => JSON.stringify(row.detail) === '{"reason":"rate-limited"}');
+
+  it("writes one audit row for a block, not one per refusal, with no typed email and no address in the database (B17)", async () => {
     await failTimes(20, "typed-by-mistake@example.com");
-    await fail("typed-by-mistake@example.com");
-    await fail("typed-by-mistake@example.com");
+    for (let i = 0; i < 30; i++) expect((await fail("typed-by-mistake@example.com")).status).toBe(429);
     const refused = await db.select().from(auditLog).where(eq(auditLog.outcome, "denied")).orderBy(auditLog.id);
-    expect(refused).toHaveLength(22); // 20 failed logins, then 2 refusals
+    expect(refused).toHaveLength(21); // 20 failed logins, then one row for the 30 refusals
     expect(refused.slice(20).map(({ actorId, action, target, detail }) => ({ actorId, action, target, detail }))).toEqual([
-      { actorId: null, action: "auth.login", target: null, detail: { reason: "rate-limited" } },
       { actorId: null, action: "auth.login", target: null, detail: { reason: "rate-limited" } },
     ]);
     const everything = JSON.stringify([refused, await db.select().from(loginAttempts)]);
@@ -156,6 +157,30 @@ describe("login attempt limit", { timeout: 60_000 }, () => {
     await attempt(MARIA, PASSWORD);
     const [row] = await db.select().from(auditLog).where(eq(auditLog.outcome, "denied")).orderBy(auditLog.id).limit(1).offset(20);
     expect(row).toMatchObject({ actorId: "nurse-1", action: "auth.login", detail: { reason: "rate-limited" } });
+  });
+
+  it("logs the next block again, after the 15 minutes are over and the limit is reached once more", async () => {
+    await failTimes(20);
+    for (let i = 0; i < 3; i++) expect((await fail()).status).toBe(429);
+    expect(await rateLimitedRows()).toHaveLength(1);
+    vi.setSystemTime(new Date(Date.now() + WINDOW_MS + 1_000));
+    await failTimes(20);
+    for (let i = 0; i < 3; i++) expect((await fail()).status).toBe(429);
+    expect(await rateLimitedRows()).toHaveLength(2);
+  });
+
+  it("logs one row for each counter that gets blocked: the email's, then the whole address's", async () => {
+    const others = [JAMES, "alex.kim@example.com", "admin@metrocare.example", "nobody@example.com"];
+    await failTimes(20);
+    for (let i = 0; i < 3; i++) expect((await fail()).status).toBe(429); // Maria's email is blocked: one row
+    expect(await rateLimitedRows()).toHaveLength(1);
+    for (const email of others) await failTimes(20, email); // 100 failures from the address in all
+    for (let i = 0; i < 3; i++) expect((await fail("someone-else@example.com")).status).toBe(429); // the address is blocked: one more row
+    for (let i = 0; i < 3; i++) expect((await fail()).status).toBe(429); // Maria's block already has its row
+    expect(await rateLimitedRows()).toHaveLength(2);
+    // Each counter over its limit gets one row, so one address writes at most 6 in a window: its 5 emails and itself.
+    for (let i = 0; i < 3; i++) expect((await fail(JAMES)).status).toBe(429);
+    expect(await rateLimitedRows()).toHaveLength(3);
   });
 
   it("stores two hashed counters per failed login and never the email or the address", async () => {

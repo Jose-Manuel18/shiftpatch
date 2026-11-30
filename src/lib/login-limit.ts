@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { loginAttempts } from "@/db/schema";
 
@@ -68,8 +68,34 @@ export async function recordLoginFailure({ pair, ip }: LoginKeys): Promise<void>
     insert into login_attempts (key, window_start, count) values (${pair}, ${nowSql}, 1), (${ip}, ${nowSql}, 1)
     on conflict (key) do update set
       count = case when login_attempts.window_start <= ${cutoff} then 1 else login_attempts.count + 1 end,
+      block_logged = case when login_attempts.window_start <= ${cutoff} then false else login_attempts.block_logged end,
       window_start = case when login_attempts.window_start <= ${cutoff} then excluded.window_start else login_attempts.window_start end
   `);
+}
+
+/**
+ * True for the first refused login of a block, false for every later one in the same window (B17): the refusals after the
+ * first would only repeat the same audit row, as many times as a stranger cares to ask. It marks the counters that are over
+ * their limit, in one statement, so two refusals at the same moment cannot both be "the first". A counter that restarts its
+ * window is unmarked (`recordLoginFailure`), so the next block is logged again. The same one write for a known and an
+ * unknown email.
+ */
+export async function firstRefusalOfBlock({ pair, ip }: LoginKeys): Promise<boolean> {
+  const marked = await db
+    .update(loginAttempts)
+    .set({ blockLogged: true })
+    .where(
+      and(
+        eq(loginAttempts.blockLogged, false),
+        gt(loginAttempts.windowStart, new Date(Date.now() - WINDOW_MS)),
+        or(
+          and(eq(loginAttempts.key, pair), gte(loginAttempts.count, MAX_FAILURES_PER_EMAIL)),
+          and(eq(loginAttempts.key, ip), gte(loginAttempts.count, MAX_FAILURES_PER_IP)),
+        ),
+      ),
+    )
+    .returning({ key: loginAttempts.key });
+  return marked.length > 0;
 }
 
 /** A correct login clears that address and email's count. The address-wide count stays: only failures add to it. */

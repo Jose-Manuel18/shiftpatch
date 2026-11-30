@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST, PUT } from "@/app/ingest/[[...path]]/route";
-import { MAX_INGEST_BYTES, upstreamFor, upstreamHeaders } from "@/lib/ingest";
+import { MAX_INGEST_BYTES, readUpTo, upstreamFor, upstreamHeaders } from "@/lib/ingest";
 import { call } from "./api";
 
 type Fetch = typeof fetch;
@@ -8,6 +8,7 @@ let upstreamCalls: { url: string; init: RequestInit }[];
 
 beforeEach(() => {
   upstreamCalls = [];
+  vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test_not_a_real_project_key"); // analytics is on; "with analytics off" below turns it off
   vi.stubGlobal(
     "fetch",
     vi.fn<Fetch>(async (url, init) => {
@@ -16,7 +17,10 @@ beforeEach(() => {
     }),
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 /** The next call to PostHog gets this answer (and is still recorded). */
 const answerOnce = (response: Response | Error) =>
@@ -153,6 +157,44 @@ describe("POST /ingest/*", () => {
     expect(upstreamCalls).toHaveLength(0);
   });
 
+  /** A body that arrives in 64 KB pieces with no declared length, counting how many pieces were asked for. */
+  const endless = () => {
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        if (pulled > 1000) controller.close();
+        else controller.enqueue(new Uint8Array(64 * 1024));
+      },
+    });
+    return { stream, pulled: () => pulled };
+  };
+
+  it("stops reading a body with no declared length as soon as it passes the limit (B17)", async () => {
+    const { stream, pulled } = endless();
+    const request = new Request("http://localhost/ingest/e", { method: "POST", headers: { "content-type": "text/plain" }, body: stream, duplex: "half" } as RequestInit);
+    expect(request.headers.get("content-length")).toBeNull();
+    const tooBig = await POST(request, { params: Promise.resolve({ path: ["e"] }) });
+    expect(tooBig.status).toBe(413);
+    expect(await tooBig.json()).toEqual({ error: "Request too large" });
+    expect(upstreamCalls).toHaveLength(0);
+    // 512 KB is 8 pieces; the 9th passes the limit. The other 990 or so (62 MB) are never read.
+    expect(pulled()).toBeLessThan(20);
+  });
+
+  it("readUpTo gives the bytes of a body under the limit, and of no body at all", async () => {
+    const pieces = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("hello "));
+        controller.enqueue(new TextEncoder().encode("world"));
+        controller.close();
+      },
+    });
+    expect(new TextDecoder().decode(await readUpTo(pieces, 11))).toBe("hello world");
+    expect(await readUpTo(null, 10)).toEqual(new Uint8Array(0));
+    expect(await readUpTo(new Blob(["12345678901"]).stream(), 10)).toBeUndefined();
+  });
+
   it("is a 404 in the error shape for any path that is not on the list, and calls nobody", async () => {
     for (const path of [[], ["flags"], ["api", "me"], ["static", "array.js"]]) {
       const response = await ingest("POST", path);
@@ -180,5 +222,24 @@ describe("GET and other methods on /ingest/*", () => {
     expect(put.status).toBe(405);
     expect(await put.json()).toEqual({ error: "Method not allowed" });
     expect(upstreamCalls).toHaveLength(0);
+  });
+});
+
+describe("with analytics off (no NEXT_PUBLIC_POSTHOG_KEY)", () => {
+  it("the whole address is a 404 and nothing is forwarded to PostHog (B17)", async () => {
+    for (const key of ["", "   "]) {
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", key);
+      for (const [method, path] of [["POST", ["e"]], ["POST", ["i", "v0", "e"]], ["POST", ["batch"]], ["GET", ["static", "array.js"]]] as const) {
+        const response = await ingest(method, [...path], "", { headers: { "content-type": "text/plain" } });
+        expect(response.status).toBe(404);
+        expect(await response.json()).toEqual({ error: "Not found" });
+      }
+    }
+    expect(upstreamCalls).toHaveLength(0);
+  });
+
+  it("other methods are still a 405", async () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "");
+    expect((await ingest("PUT", ["e"])).status).toBe(405);
   });
 });
