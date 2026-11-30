@@ -6,7 +6,7 @@ import { reportAfterResponse } from "@/lib/analytics/server";
 import { audit } from "@/lib/audit";
 import { sessionCookie, signToken, wantsCookie } from "@/lib/auth";
 import { HttpError, json, methodNotAllowed, readBody, route } from "@/lib/http";
-import { clearLoginFailures, loginKeys, loginRetryAfter, recordLoginFailure } from "@/lib/login-limit";
+import { clearLoginFailures, firstRefusalOfBlock, loginKeys, loginRetryAfter, recordLoginFailure } from "@/lib/login-limit";
 import { hashPassword, verifyPassword } from "@/lib/password";
 
 // Missing or over-long fields count as wrong credentials, so every failed login gets the spec's single 401 (rule 42).
@@ -29,7 +29,10 @@ export const POST = route(async (request) => {
   const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
 
   if (retryAfter !== undefined) {
-    await audit({ actorId: user?.id, action: "auth.login", outcome: "denied", detail: { reason: "rate-limited" } });
+    // One audit row per block, not per refusal: a stranger could repeat the refusal without end (B17).
+    if (await firstRefusalOfBlock(keys)) {
+      await audit({ actorId: user?.id, action: "auth.login", outcome: "denied", detail: { reason: "rate-limited" } });
+    }
     return json({ error: "Too many failed logins, try again later" }, 429, { "Retry-After": String(retryAfter) });
   }
 

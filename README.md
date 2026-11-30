@@ -61,6 +61,17 @@ What the code does not do, or what was not checked, so nobody has to find out:
   The standard run, the one `pnpm verify` and CI run, passes.
 - **The real-Postgres volume pass (F7) predates the email log, PostHog and the Stitch visual polish (F10)** (see "Volume on a real Postgres"). The sign-in page's
   accessibility scan and the admin's nurse and agency record pages at 375 px were not checked (`TASKS.md`, F7).
+- **A signed-in person can fill the audit log with refusals. Left open on purpose, for testing** (owner decision, 2026-11-29).
+  Every refused attempt of a signed-in person writes a row (rule 33), and nothing limits how many requests they send, so one
+  account that keeps asking for what it may not have can write rows without end. A cap of 60 rows per person per 15 minutes was
+  built and then taken out: the trial is checked by an automated script, we do not know how many refusals it causes, and it may
+  look for each one in the audit log. Before real users, add the cap, or a limit on requests per person.
+- **One account can use up the day's 50 emails. Left open on purpose, for testing** (owner decision, 2026-11-29). The security
+  review of that day found that a nurse who claims and cancels the same shift about 17 times sends the day's 50 emails, and
+  everybody's emails are then held until the next UTC day. A limit per person fixes it, and it was built and then taken out:
+  the trial is checked by an automated script, we do not know how many times it claims and cancels, and a limit per person could
+  hold the very emails it looks for. So during the trial a nurse may cause as many emails as the day's 50 allow. Nothing is
+  lost: a held email stays in the email log, and the app keeps working. Before real users, add the limit per person.
 - **A header token cannot be revoked.** It stays valid for its 12 hours. Logout expires the cookie only (see "Cookie sign-in").
 - **Old password hashes stay until the next seed** (see "Passwords"). They verify, but a little faster than a new hash.
 - **A CSV export pages by offset**, so rows written during a long export can shift between batches (see "CSV export").
@@ -334,7 +345,7 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | `POST /api/credentials/:id/review` | admin | Body `{ decision: "approved" \| "rejected" }` |
 | `GET /api/credentials/:id` | owner nurse, admin | One credential, the same object the list returns (never the file), so a credential page can load on its own. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 `Credential not found`. Never cached |
 | `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 for an unknown id |
-| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token |
+| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token. A blocked login (429) is one row per block, not one per try (see "Audit log caps") |
 | `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters, `q` and `sort` as the list |
 | `GET /api/emails` | admin | `{ emails, mode }`, newest first: every notification the app built, with what became of it (see "Email notifications"). Filters: `kind` (`shift-claimed`, `shift-cancelled`, `credential-reviewed`), `status` (`held`, `sent`, `failed`). Each row: `id, createdAt, recipientId, recipientName, recipientAddress, kind, subject, body, shiftId, credentialId, status, reason`. Default `limit` 50 |
 | `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift dated today or earlier, with `hours`. A nurse sees their own, an agency its own; the admin sees all and may filter by `nurseId` and `agencyId`. Optional `from` and `to` |
@@ -363,7 +374,7 @@ These are not API routes. Each page asks the API above for its data, with the co
 | `/shifts/[id]` | any signed-in role | One shift |
 | `/nurses/[id]`, `/agencies/[id]` | admin | One nurse, one agency |
 | `/privacy` | anyone | What analytics measures, what it never does, and the "Don't measure my use" switch (see Analytics). Needs no sign-in |
-| `/ingest/*` | anyone (no sign-in, no audit row) | The browser's PostHog traffic, forwarded by our own route (see Analytics, "The `/ingest` proxy"). Only `POST /ingest/e`, `/ingest/i/v0/e`, `/ingest/batch` and `GET /ingest/static/<file>`; anything else is a 404 `{ "error": "Not found" }` |
+| `/ingest/*` | anyone (no sign-in, no audit row) | The browser's PostHog traffic, forwarded by our own route (see Analytics, "The `/ingest` proxy"). Only `POST /ingest/e`, `/ingest/i/v0/e`, `/ingest/batch` and `GET /ingest/static/<file>`; anything else is a 404 `{ "error": "Not found" }`. With analytics off (no `NEXT_PUBLIC_POSTHOG_KEY`) all of it is a 404 |
 
 #### Cookie sign-in
 
@@ -491,7 +502,8 @@ the unit tests, other previews) none is set and nothing is sent. `.env.example` 
 
 Mailjet is used only when the first three are all set; otherwise the log-only transport is chosen. Without `EMAIL_DEMO_INBOX` it
 sends only to real, non-reserved addresses. A demo inbox that is not an address, or is a reserved one, turns sending off.
-Mailjet's free plan, as it is published, allows 200 a day and 6,000 a month; the code stops at 50 a day. The transport is
+Mailjet's free plan, as it is published, allows 200 a day and 6,000 a month; the code stops at 50 a day. There is no limit per
+person inside those 50, on purpose (see "Known gaps"). The transport is
 `src/lib/email/transport.ts` (`mailjetTransport`, Send API v3.1 with `fetch`, Basic auth, no SDK); who gets what and the cap are
 in `src/lib/email/delivery.ts`.
 
@@ -516,7 +528,21 @@ Retry-After: <whole seconds left in the window>
 It is the same answer for a known and an unknown email. The 401 for a failed login is unchanged. The address
 is `x-real-ip` (Vercel sets it), else the first `x-forwarded-for` entry. The counters are in the
 `login_attempts` table (migration 0003) under an HMAC of the address and email, never the raw values, and
-the audit log gets a `denied` row with `detail: { reason: "rate-limited" }` for each refusal.
+the audit log gets one `denied` row with `detail: { reason: "rate-limited" }` for each block: the first 429 writes it, the
+later ones in the same 15 minutes write nothing (see "Audit log caps").
+
+#### Audit log caps
+
+Rule 33 logs every refused attempt. Left alone, that lets one caller write rows without end, so the real ones are hard to find
+(security review of 2026-11-29, finding 5; the owner asked for the fix the same day). One cap, and it changes no answer:
+
+- **A blocked login is one row per block.** Once an address is over the login limit, every further try is a 429. Only the first
+  one writes the `rate-limited` row (`login_attempts.block_logged`, migration 0010, set in one statement so two tries at once
+  cannot both write). An address can block at most its 5 emails and itself in a window, so it writes at most 6 such rows per 15
+  minutes, after its 100 failed-login rows. The next window's block is logged again.
+
+A signed-in person's refusals (403, 409, and 400 or 404) have no cap: every one is a row, as rule 33 says. That is on purpose,
+for testing (see "Known gaps").
 
 #### Passwords
 
@@ -727,6 +753,10 @@ the `Authorization` header would reach PostHog. The route builds its own request
 - Fixed hosts (`us.i.posthog.com`, `us-assets.i.posthog.com`), so the caller cannot choose where it goes, and no redirect is followed.
 - Only `POST /ingest/e`, `/ingest/i/v0/e` and `/ingest/batch` (events, up to 512 KB) and `GET /ingest/static/<file>` (one file name).
   Anything else is a 404 `{ "error": "Not found" }`, another method a 405, a larger body a 413, and PostHog being down a 502.
+  The body is read in pieces and the read stops at the first piece past 512 KB, so a body with a missing or false
+  `Content-Length` is never held in memory whole.
+- With analytics off (no `NEXT_PUBLIC_POSTHOG_KEY`) the browser sends nothing here, so every path is a 404 and nothing is
+  forwarded: the route is not a free relay to PostHog on a deployment that does not use it.
 - Only `Content-Type` and `User-Agent` go upstream, and only the query keys the library sets (`compression`, `ip`, `_`, `ver`,
   `retry_count`). No cookie, no `Authorization`, no referrer (it holds the page's query string), no visitor address.
 - Nothing comes back but the status, the content type and, for a script, its caching. No cookie from PostHog.

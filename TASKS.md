@@ -183,6 +183,18 @@ sign-in does not work.
   hashes use N=2^14, r=8, p=5 (OWASP's equal of N=2^17, r=8, p=1), with the cost written in the hash.
   Old hashes still verify until the next seed. The seed password stays `Trial2026!`. README "Passwords".
   Depends on: nothing.
+- [ ] **B17. Fixes from the security review.** Asked by the owner 2026-11-29, after the review of the same day (Claude, with a
+  second review by Gemini). The owner picked four findings and dropped the rest. (1) Production accepted sessions signed with the
+  development key: fixed in Vercel, not in code. Production and Preview each got a new `JWT_SECRET` of their own, both
+  sensitive; both were redeployed; production now refuses a session signed with the development key. (2) The audit log could be
+  filled with noise: a blocked login now writes one row per block (rule 33; README "Audit log caps"). A cap of 60 rows per
+  15 minutes on one signed-in person's refusals was built and taken out: **left open on purpose, for testing** (owner decision
+  2026-11-29: the trial's automated script may look for every refusal in the audit log). README "Known gaps". (3) One nurse could use up the day's 50 emails by claiming and
+  cancelling one shift: **left open on purpose, for testing** (owner decision 2026-11-29, after a limit of 10 a day per person
+  was built: the trial's automated script may claim and cancel many times, and the limit could hold its emails). It is
+  written down in README "Known gaps" and rule 57. (4) `/ingest` stayed open with analytics off and read a whole body before checking its size: it is now a 404
+  without a PostHog key, and the read stops at 512 KB (rule 58). Migration 0010 adds `login_attempts.block_logged`. No answer of the spec's six routes changes.
+  Depends on: B6, B8, I7.
 
 ## Frontend
 
@@ -358,7 +370,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   of the space above the Privacy line, as it does on wider windows. Nothing on the form changes.
   `docs/DESIGN.md` ("Sign in") is updated in the same pull request.
   Depends on: F10.
-- [ ] **F17. A real logo: the roster mark.** Asked by the owner 2026-11-29 ("we don't have one"). The
+- [x] **F17. A real logo: the roster mark.** Asked by the owner 2026-11-29 ("we don't have one"). The
   owner picked option 01, "Roster Matrix & Patch", from six options generated in Stitch (project
   "ShiftPatch Dashboard Redesign"). A 3x3 duty roster in brand teal whose middle cell, the gap, is filled
   by a patch in the open-shift blue. It replaces the plus-sign badge in the wordmark (top bar, sign-in
@@ -366,6 +378,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   white tile (16, 32 and 48 px). Display only: no route, test ID or copy changes. `docs/DESIGN.md`
   ("Navigation", "Colors") is updated in the same pull request. It also opens the Loom video (X2).
   Depends on: F10.
+  Done 2026-11-29: merged in #67 and released to production the same day.
 
 ## Delivery
 

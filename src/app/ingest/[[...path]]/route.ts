@@ -1,8 +1,10 @@
+import { posthogKey } from "@/lib/analytics/signals";
 import { json, methodNotAllowed } from "@/lib/http";
-import { MAX_INGEST_BYTES, upstreamFor, upstreamHeaders } from "@/lib/ingest";
+import { MAX_INGEST_BYTES, readUpTo, upstreamFor, upstreamHeaders } from "@/lib/ingest";
 
 // Forwards the browser's PostHog traffic (README, "Analytics"). Outside the spec, and outside `/api`: it needs no sign-in, because
-// the sign-in page reports too, and it reads no cookie. It answers nothing of ours and writes no audit row.
+// the sign-in page reports too, and it reads no cookie. It answers nothing of ours and writes no audit row. With analytics off (no
+// `NEXT_PUBLIC_POSTHOG_KEY`) the browser sends nothing here, so the whole address is a 404 and forwards nothing (B17).
 
 // Never cached, never prerendered: each call is a live request to PostHog.
 export const dynamic = "force-dynamic";
@@ -12,16 +14,18 @@ type Context = { params: Promise<{ path?: string[] }> };
 const notFound = () => json({ error: "Not found" }, 404);
 
 async function forward(request: Request, { params }: Context): Promise<Response> {
+  if (!posthogKey()) return notFound();
   const { path = [] } = await params;
   const upstream = upstreamFor(request.method, path, new URL(request.url).searchParams);
   if (!upstream) return notFound();
 
-  let body: ArrayBuffer | undefined;
+  let body: Uint8Array<ArrayBuffer> | undefined;
   if (request.method === "POST") {
     const declared = Number(request.headers.get("content-length"));
     if (Number.isFinite(declared) && declared > MAX_INGEST_BYTES) return json({ error: "Request too large" }, 413);
-    body = await request.arrayBuffer();
-    if (body.byteLength > MAX_INGEST_BYTES) return json({ error: "Request too large" }, 413);
+    // The declared length can be missing or wrong, so the read itself stops at the limit: an oversized body is never held in memory.
+    body = await readUpTo(request.body, MAX_INGEST_BYTES);
+    if (!body) return json({ error: "Request too large" }, 413);
   }
 
   let response: Response;

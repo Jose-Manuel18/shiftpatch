@@ -1,0 +1,1 @@
+ALTER TABLE "login_attempts" ADD COLUMN "block_logged" boolean DEFAULT false NOT NULL;
