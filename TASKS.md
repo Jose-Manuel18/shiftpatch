@@ -370,7 +370,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   of the space above the Privacy line, as it does on wider windows. Nothing on the form changes.
   `docs/DESIGN.md` ("Sign in") is updated in the same pull request.
   Depends on: F10.
-- [ ] **F17. A real logo: the roster mark.** Asked by the owner 2026-11-29 ("we don't have one"). The
+- [x] **F17. A real logo: the roster mark.** Asked by the owner 2026-11-29 ("we don't have one"). The
   owner picked option 01, "Roster Matrix & Patch", from six options generated in Stitch (project
   "ShiftPatch Dashboard Redesign"). A 3x3 duty roster in brand teal whose middle cell, the gap, is filled
   by a patch in the open-shift blue. It replaces the plus-sign badge in the wordmark (top bar, sign-in
@@ -378,6 +378,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   white tile (16, 32 and 48 px). Display only: no route, test ID or copy changes. `docs/DESIGN.md`
   ("Navigation", "Colors") is updated in the same pull request. It also opens the Loom video (X2).
   Depends on: F10.
+  Done 2026-11-29: merged in #67 and released to production the same day.
 
 ## Delivery
 
