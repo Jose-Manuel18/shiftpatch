@@ -17,6 +17,34 @@ const SAFE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 /** A capture request is a few events. A body above this is refused before it is read in full. */
 export const MAX_INGEST_BYTES = 512 * 1024;
 
+/**
+ * Reads a request body, giving up as soon as it passes `max` bytes: the rest is never read, and the stream is cancelled.
+ * Returns the bytes, or undefined when the body is over the limit. No body at all is zero bytes.
+ */
+export async function readUpTo(stream: ReadableStream<Uint8Array> | null, max: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  if (!stream) return new Uint8Array(0);
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => undefined);
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 export type Upstream = { url: string; kind: "capture" | "static" };
 
 /**

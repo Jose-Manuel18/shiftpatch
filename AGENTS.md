@@ -116,6 +116,10 @@ examples depend on them, so "fixing" them fails the automated checks.
 33. The audit log gets a row for every change and every denied attempt: 403, 409,
     failed logins, and 400 or 404 answers to a signed-in user. Nothing is logged for
     a request without a valid token (401), a wrong method (405) or an unknown address.
+    One exception (asked by the owner 2026-11-29, task B17; README, "Audit log caps"): a blocked
+    login (429) is one row per block, not one per try. A signed-in person's denied attempts have no
+    cap, on purpose, for testing (owner decision 2026-11-29): the trial's automated script may look
+    for each one. Do not add a cap without the owner's OK. README, "Known gaps".
 34. Passwords are stored hashed. No secrets in code.
 35. Our own lists get server-side search and paging. The required answer shapes
     stay untouched.
@@ -167,6 +171,11 @@ The spec defines none of these. `README.md` lists every route and its parameters
     says what is measured; each person has a "Don't measure my use" switch (`users.analytics_opt_out`, `GET` and `PUT /api/me/analytics`,
     any role, their own, under rules 25, 26 and 33); opted out means nothing is sent for them by the browser or the server; `Sec-GPC` or
     DNT (header or browser) always wins; `ANALYTICS_REQUIRE_CONSENT` (default off) makes it opt-in. README, "Analytics".
+57. Email: at most 50 sends a day in all, and no limit per person inside them. That is on purpose, for testing (owner decision
+    2026-11-29, task B17): the trial's automated script may claim and cancel many times, and a limit per person could hold its
+    emails. So one account can use up the day's 50; do not add a limit per person without the owner's OK. README, "Known gaps".
+58. `/ingest` answers 404 for everything when analytics is off (no `NEXT_PUBLIC_POSTHOG_KEY`), and stops reading a body at 512 KB
+    (asked by the owner 2026-11-29, task B17).
 
 ## E. Branches, pull requests and tasks (owner's rules, 2026-11-26)
 

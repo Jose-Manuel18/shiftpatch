@@ -187,6 +187,8 @@ export const loginAttempts = pgTable(
     key: text().primaryKey(),
     windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
     count: integer().notNull(),
+    /** Set once the block of this window has its audit row, so the next refusals in the same window write none (B17). */
+    blockLogged: boolean("block_logged").notNull().default(false),
   },
   (t) => [index("login_attempts_window_idx").on(t.windowStart)],
 );

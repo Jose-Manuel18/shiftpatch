@@ -259,6 +259,23 @@ describe("sending, after the answer", () => {
     expect((await rows()).slice(-2).map((row) => [row.status, row.reason])).toEqual([["held", "daily-cap"], ["held", "daily-cap"]]);
   });
 
+  // Owner decision 2026-11-29 (B17, README "Known gaps"): no limit per person inside the day's 50, on purpose, so the trial's
+  // script can claim and cancel as often as it likes and still get its emails. Change this only with the owner's OK.
+  it("one nurse who claims and cancels over and over is held only by the day's 50, never by a limit of her own", async () => {
+    mailjet();
+    const fetchMock = fetchWith(ok);
+    for (let i = 0; i < 17; i++) {
+      expect((await claim("shift-1")).status).toBe(200);
+      expect((await cancel("shift-1", "nurse-1", "advance")).status).toBe(200);
+    }
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(DAILY_SEND_CAP);
+    const outcomes = (await rows()).map((row) => `${row.status}:${row.reason}`);
+    expect(outcomes).toHaveLength(51); // 17 rounds of 3: two for the claim, one for the cancel
+    expect(outcomes.slice(0, DAILY_SEND_CAP).every((outcome) => outcome === "sent:demo-inbox")).toBe(true);
+    expect(outcomes.at(-1)).toBe("held:daily-cap");
+  });
+
   it("yesterday's sends do not count against today", async () => {
     mailjet();
     const fetchMock = fetchWith(ok);
