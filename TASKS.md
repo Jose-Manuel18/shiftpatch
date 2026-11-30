@@ -365,10 +365,18 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   Display only: a nurse can still cancel with either reason (rule 29). `docs/DESIGN.md` ("The cancel
   pair") is updated in the same pull request.
   Depends on: F12, F13.
-- [ ] **F16. Center the sign-in card on a phone.** Asked by the owner 2026-11-29 ("it looks pushed up; it
+- [x] **F16. Center the sign-in card on a phone.** Asked by the owner 2026-11-29 ("it looks pushed up; it
   should be centered"). Under 720 px the card started at the top of the window. Now it sits in the middle
   of the space above the Privacy line, as it does on wider windows. Nothing on the form changes.
   `docs/DESIGN.md` ("Sign in") is updated in the same pull request.
+  Depends on: F10.
+- [ ] **F17. A real logo: the roster mark.** Asked by the owner 2026-11-29 ("we don't have one"). The
+  owner picked option 01, "Roster Matrix & Patch", from six options generated in Stitch (project
+  "ShiftPatch Dashboard Redesign"). A 3x3 duty roster in brand teal whose middle cell, the gap, is filled
+  by a patch in the open-shift blue. It replaces the plus-sign badge in the wordmark (top bar, sign-in
+  page, `/privacy`), "Patch" takes the brand ink, and `src/app/favicon.ico` becomes the same mark on a
+  white tile (16, 32 and 48 px). Display only: no route, test ID or copy changes. `docs/DESIGN.md`
+  ("Navigation", "Colors") is updated in the same pull request. It also opens the Loom video (X2).
   Depends on: F10.
 
 ## Delivery

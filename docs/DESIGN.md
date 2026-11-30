@@ -363,8 +363,8 @@ A clinical, high-contrast roster (updated in task F10): cool slate neutrals, tea
 
 ### Primary
 
-- **Clinical Teal** (`brand`, text on it `on-brand`, ink `brand-ink`, tint `brand-tint`, selected-row `row-highlight`): primary buttons, the current filter/theme/section selection, focus rings, the wordmark badge, and a row that just changed or is ticked for bulk action.
-- **Open Marker Blue** (`marker`, text on it `on-marker`, border `marker-border`): fills the `open` status pill so open shifts stand out without judgment.
+- **Clinical Teal** (`brand`, text on it `on-brand`, ink `brand-ink`, tint `brand-tint`, selected-row `row-highlight`): primary buttons, the current filter/theme/section selection, focus rings, the eight cells of the roster mark and the "Patch" half of the wordmark, and a row that just changed or is ticked for bulk action.
+- **Open Marker Blue** (`marker`, text on it `on-marker`, border `marker-border`): fills the `open` status pill so open shifts stand out without judgment. Its text color (`on-marker`) also fills the patch in the roster mark.
 
 ### Secondary
 
@@ -549,6 +549,12 @@ One small group of three, in the signed-in top bar: **System**, **Light**, **Dar
 
 ### Navigation
 
+- **The wordmark** (task F17, made in Stitch from option 01 "Roster Matrix & Patch"): the roster mark, then
+  "Shift" in ink and "Patch" in `brand-ink`, bold. The mark is a 3x3 duty roster: eight `brand` cells
+  and, in the middle, the gap filled by a slightly larger patch in `on-marker` (the open-shift blue), with
+  a `paper` edge. No badge behind it. 1.875rem in the top bar and on `/privacy`, 2.25rem on the sign-in
+  page. The browser tab icon (`src/app/favicon.ico`) is the same mark on a white rounded tile, so it reads
+  on light and dark tab bars. It replaces the earlier plus-sign badge.
 - **Top bar:** the wordmark (links to `/`), the quick-jump button, the theme choice, the signed-in name
   with the role as a tag, and "Sign out". One hairline under it. It is not pinned. Under 720 px it is
   two lines: the wordmark and the theme choice, then the name and "Sign out".
@@ -1458,9 +1464,6 @@ scrollbars match the page.
 }
 
 @theme static {
-  --color-brand-badge: #0f6b5e;
-  --color-brand-on-badge: #ffffff;
-
   --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-atkinson-mono), ui-monospace, "SF Mono", Menlo, monospace;
 
