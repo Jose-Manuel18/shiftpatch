@@ -10,7 +10,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client/api";
-import { chunkIds, idsToAsk, parsePeople, type Person } from "@/lib/client/directory";
+import { chunkIds, idsToAsk, parsePeople, trimOldest, type Person } from "@/lib/client/directory";
 import { kindOfPerson, linkFor, type RecordKind } from "@/lib/client/links";
 import { useSession } from "./session";
 
@@ -26,6 +26,11 @@ function cacheFor(viewer: string): Cache {
   return cache;
 }
 
+/** F20: only the signed-in person's names are kept. Signing out, or signing in as someone else, forgets the others. */
+function forgetOthers(viewer: string) {
+  for (const key of caches.keys()) if (key !== viewer) caches.delete(key);
+}
+
 export type People = (id: string | null | undefined) => Person | undefined;
 
 /** Returns the person for an id, or undefined while it is unknown or hidden from this viewer. */
@@ -35,6 +40,8 @@ export function usePeople(ids: readonly (string | null | undefined)[]): People {
   const [, setVersion] = useState(0);
   // The ids as one stable string, so a new array each render does not ask again.
   const key = [...new Set(ids.filter((id): id is string => Boolean(id)))].sort().join("\n");
+
+  useEffect(() => forgetOthers(viewer), [viewer]);
 
   useEffect(() => {
     if (viewer === "" || key === "") return;
@@ -49,6 +56,10 @@ export function usePeople(ids: readonly (string | null | undefined)[]): People {
           for (const person of parsePeople(data)) cache.known.set(person.id, person);
           // Ids the server left out are hidden from this viewer. Ask once, then keep showing the id.
           for (const id of chunk) cache.asked.add(id);
+          // F20: bounded, so a long day of paging never grows the page's memory without end.
+          // A name dropped from memory is asked for again, so it also leaves the "already asked" list.
+          for (const id of trimOldest(cache.known)) cache.asked.delete(id);
+          trimOldest(cache.asked);
         } catch {
           // The id keeps showing. The next page asks again.
         }

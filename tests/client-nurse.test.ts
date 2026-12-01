@@ -85,6 +85,10 @@ describe("where the credential stands", () => {
     expect(standingOf([], today)).toEqual({ kind: "none", pending: false });
     expect(standingOf([{ status: "rejected", expiresOn: "2027-01-01" }], today)).toEqual({ kind: "none", pending: false });
     expect(standingOf([{ status: "pending", expiresOn: "2027-01-01" }], today)).toEqual({ kind: "none", pending: true });
+    // F20: the page asks for the latest approved credential only, with the pending count beside it.
+    expect(standingOf([], today, true)).toEqual({ kind: "none", pending: true });
+    expect(standingOf([], today, false)).toEqual({ kind: "none", pending: false });
+    expect(standingOf([{ status: "approved", expiresOn: "2027-01-01" }], today, true)).toEqual({ kind: "approved", through: "2027-01-01" });
   });
 });
 

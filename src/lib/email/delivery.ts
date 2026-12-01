@@ -7,6 +7,18 @@ import { logOnly, mailjetTransport, type EmailMessage, type EmailTransport } fro
 /** At most this many emails reach the provider per UTC day, counted from the log, so a free plan's limit is never near. */
 export const DAILY_SEND_CAP = 50;
 
+/**
+ * F20: the day's cap on this server. `EMAIL_DAILY_CAP` (a whole number) replaces the default of 50, for a paid sending plan.
+ * `0` or `unlimited` means no cap: nothing is counted, so no lock is taken and notifications never wait on each other. Anything
+ * else (a typo, a negative number) keeps the safe default. `undefined` means unlimited.
+ */
+export function dailySendCap(env: Record<string, string | undefined> = process.env): number | undefined {
+  const raw = env.EMAIL_DAILY_CAP?.trim().toLowerCase();
+  if (!raw) return DAILY_SEND_CAP;
+  if (raw === "0" || raw === "unlimited") return undefined;
+  return /^\d+$/.test(raw) ? Number(raw) : DAILY_SEND_CAP;
+}
+
 /** The log row's reason while a message waits for its send, after the response (`status` is `held` until it is sent). */
 export const SENDING = "sending";
 

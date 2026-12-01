@@ -145,6 +145,7 @@ function JumpDialog({ sections, onClose }: { sections: readonly JumpSection[]; o
   const params = useSearchParams();
   const { user } = useSession();
   const viewer = user?.role ?? "nurse";
+  const userId = user?.id;
   const ids = useId();
   const listId = `${ids}-list`;
 
@@ -193,15 +194,15 @@ function JumpDialog({ sections, onClose }: { sections: readonly JumpSection[]; o
 
   // Ask the server. Each request carries its own query, so a late answer for an older one is dropped by the reducer.
   useEffect(() => {
-    const requests = jumpRequests(query, viewer);
+    const requests = jumpRequests(query, viewer, userId);
     dispatch({ type: "search", query, requests: requests.length });
     const abort = new AbortController();
     for (const request of requests) {
       api
         .get(request.path, request.query, { signal: abort.signal })
-        .then(({ data }) => {
-          if (request.group === "people") dispatch({ type: "people", query, people: parsePeople(data) });
-          else dispatch({ type: "shifts", query, shifts: parseShifts(data) });
+        .then(({ data, total }) => {
+          if (request.group === "people") dispatch({ type: "people", query, people: parsePeople(data), total });
+          else dispatch({ type: "shifts", query, shifts: parseShifts(data), total });
         })
         .catch((error: unknown) => {
           if (error instanceof DOMException && error.name === "AbortError") return;
@@ -210,7 +211,7 @@ function JumpDialog({ sections, onClose }: { sections: readonly JumpSection[]; o
         });
     }
     return () => abort.abort();
-  }, [query, viewer]);
+  }, [query, viewer, userId]);
 
   const groups = useMemo(
     () => buildGroups({ query, results, sections, pathname, params }),
@@ -280,7 +281,7 @@ function JumpDialog({ sections, onClose }: { sections: readonly JumpSection[]; o
           autoCapitalize="off"
           spellCheck={false}
           maxLength={100}
-          placeholder={viewer === "admin" ? "Nurse, agency, shift id or section" : "Shift id, role, agency or section"}
+          placeholder={viewer === "admin" ? "Nurse, agency, email, shift id or section" : viewer === "agency" ? "Your shift id, role, nurse or section" : "Shift id, role, agency or section"}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}

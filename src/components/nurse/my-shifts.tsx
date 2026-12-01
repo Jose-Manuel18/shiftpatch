@@ -5,7 +5,7 @@ import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { hasWindow, localToday, resolveWindow, windowQuery, windowText } from "@/lib/client/date-window";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import type { Shift } from "@/lib/client/types";
-import { BarSpacer, CountText, ListBar, Pager } from "@/components/list/list-bar";
+import { BarSpacer, CountText, ListBar, Pager, SearchField } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { DateWindowControl, WindowCount, useDateWindow } from "@/components/list/date-window";
 import { Section } from "@/components/list/section";
@@ -17,7 +17,7 @@ import { useSession } from "@/components/shell/session";
 import { NurseCancelPair } from "@/components/shifts/page-actions";
 import { ShiftLine } from "./shift-line";
 
-export const MINE_LIST: ListConfig = { prefix: "mine", sorts: ["date", "role", "agencyName"], defaultSort: "-date", defaultRows: 10 };
+export const MINE_LIST: ListConfig = { prefix: "mine", sorts: ["date", "role", "agencyName"], defaultSort: "-date", defaultRows: 5 };
 
 const SORTS = sortOptions([
   { field: "date", asc: "Soonest first", desc: "Latest first" },
@@ -52,6 +52,7 @@ export function MyShifts() {
   return (
     <Section id="my-shifts" title="My shifts" hint="Cancelling opens the shift again for other nurses.">
       <ListBar label="My shifts" filters={Number(hasWindow(range))}>
+        <SearchField name="mine.q" label="Search my shifts" placeholder="Search agency, role or shift id" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
         <DateWindowControl prefix="mine" kind="shifts" label="my shifts" window={dates.window} go={dates.go} />
         <SortSelect always label="my shifts" name="mine.sort" value={state.sort} options={SORTS} onSort={(sort) => go({ sort })} />
         <BarSpacer />
@@ -62,12 +63,13 @@ export function MyShifts() {
         data={list}
         subject="shifts"
         noun="shifts"
-        q=""
+        q={state.q}
+        searchHint="Search looks at the agency, the role and the shift id."
         filtered={false}
         dated={hasWindow(range) ? { text: windowText(range) ?? "", onShowAll: showAll } : undefined}
         empty={{ title: "You hold no shifts.", text: "Claim an open shift and it shows here." }}
         skeleton={<SkeletonRows widths={[7, 8, 2, 9, 4]} />}
-        onClearSearch={() => undefined}
+        onClearSearch={() => go({ q: "" })}
         onRetry={list.reload}
       >
         <ul className="shifts stack stack-pair" aria-labelledby="my-shifts-h">

@@ -19,6 +19,13 @@ import { listShifts, SHIFT_SORT_FIELDS } from "@/lib/shifts";
 
 const Query = withDateWindow({
   status: z.enum(["open", "filled"]).optional(),
+  // F20: one role, any case. Empty means none, like an empty `q`.
+  role: z
+    .string()
+    .trim()
+    .max(20, "must be at most 20 characters")
+    .optional()
+    .transform((value) => value || undefined),
   ...searchQuery,
   ...sortQuery(SHIFT_SORT_FIELDS),
   ...pageQuery,
@@ -39,7 +46,8 @@ export const GET = route(async (request, context: { params: Promise<{ agencyId: 
     .limit(1);
   if (!agency) throw new HttpError(404, "Agency not found");
 
-  const { shifts, total } = await listShifts({ ...readQuery(request, Query), agencyId });
+  // F20: inside its own list an agency may find a shift by its nurse's name: it sees the names of its own shifts' nurses.
+  const { shifts, total } = await listShifts({ ...readQuery(request, Query), agencyId, nurseNames: true });
   return json({ agencyId, shifts }, 200, totalHeader(total));
 });
 

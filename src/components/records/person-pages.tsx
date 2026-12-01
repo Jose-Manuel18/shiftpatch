@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { api } from "@/lib/client/api";
 import { fetchPerson } from "@/lib/client/records";
 import type { Person } from "@/lib/client/directory";
+import { CancellationsSection } from "@/components/admin/cancellations-section";
 import { CredentialsSection } from "@/components/admin/credentials-section";
 import { ShiftsSection } from "@/components/admin/shifts-section";
 import { TimesheetsSection } from "@/components/admin/timesheets-section";
@@ -21,11 +22,13 @@ import { useRecord } from "./use-record";
 const NURSE_SECTIONS = [
   { id: "credentials", label: "Credentials", search: "credentials" },
   { id: "shifts", label: "Shifts held", search: "shifts" },
+  { id: "cancellations", label: "Cancellations", search: "cancellations" },
   { id: "timesheets", label: "Timesheets", search: "times" },
 ] as const;
 
 const AGENCY_SECTIONS = [
   { id: "shifts", label: "Shifts", search: "shifts" },
+  { id: "cancellations", label: "Cancellations", search: "cancellations" },
   { id: "timesheets", label: "Timesheets", search: "times" },
 ] as const;
 
@@ -56,6 +59,8 @@ function NurseRecord({ id }: { id: string }) {
           <SectionLinks sections={NURSE_SECTIONS} />
           <CredentialsSection nurseId={person.id} />
           <ShiftsSection scope={{ kind: "nurse", id: person.id }} />
+          {/* F20: the shifts this nurse held and lost to a cancel, why, and who cancelled. */}
+          <CancellationsSection scope={{ nurseId: person.id }} />
           <TimesheetsSection scope={{ nurseId: person.id }} />
         </>
       )}
@@ -89,6 +94,8 @@ function AgencyRecord({ id }: { id: string }) {
           </div>
           <SectionLinks sections={AGENCY_SECTIONS} />
           <ShiftsSection scope={{ kind: "agency", id: person.id }} />
+          {/* F20: every cancel of one of this agency's shifts. */}
+          <CancellationsSection scope={{ agencyId: person.id }} />
           <TimesheetsSection scope={{ agencyId: person.id }} />
         </>
       )}
