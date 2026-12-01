@@ -624,6 +624,18 @@
     background: var(--brand-active);
     border-color: var(--brand-active);
   }
+  /* A form with nothing to send yet (the credential form, F21). The hover and press colors do not move. */
+  .btn[disabled],
+  .btn[disabled]:hover,
+  .btn[disabled]:active {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-primary[disabled]:hover,
+  .btn-primary[disabled]:active {
+    background: var(--brand);
+    border-color: var(--brand);
+  }
   .btn-danger {
     color: var(--bad);
     border-color: var(--bad-border);

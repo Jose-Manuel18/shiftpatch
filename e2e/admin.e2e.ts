@@ -89,6 +89,7 @@ test.describe("admin", () => {
     await signIn(page, PEOPLE.nurse1);
     await page.getByTestId("credential-upload-input").setInputFiles({ name: "license.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF\n") });
     await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
+    await page.getByRole("button", { name: "Upload credential" }).click();
     await expect(page.getByTestId("notification-banner")).toHaveText("Credential uploaded");
     await signIn(page, PEOPLE.admin);
     await page.goto("/credentials/cred-3");
