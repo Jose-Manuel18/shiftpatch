@@ -39,8 +39,9 @@ const NewShift = z.object({
 });
 
 export const GET = route(async (request) => {
-  await requireUser(request);
-  const { shifts: list, total } = await listShifts(readQuery(request, Query));
+  const user = await requireUser(request);
+  // F20: only the admin's search finds a shift by the name of the nurse who holds it (see `nurseNames`).
+  const { shifts: list, total } = await listShifts({ ...readQuery(request, Query), nurseNames: user.role === "admin" });
   return json({ shifts: list }, 200, totalHeader(total));
 });
 

@@ -281,9 +281,43 @@ describe("GET /api/directory", () => {
       expect(await idsOf("?q=zzzz", "admin-1")).toEqual([]);
     });
 
-    it("searches the name only, not the id or the email", async () => {
-      expect(await idsOf("?q=nurse-1", "admin-1")).toEqual([]);
-      expect(await idsOf("?q=example.com", "admin-1")).toEqual([]);
+    it("searches the id for anyone, and the email for the admin only (F20)", async () => {
+      expect(await idsOf("?q=nurse-1", "admin-1")).toEqual(["nurse-1"]);
+      expect(await idsOf("?q=AGENCY-B", "admin-1")).toEqual(["agency-b"]);
+      expect(await idsOf("?q=james.cook@", "admin-1")).toEqual(["nurse-2"]);
+      expect(await idsOf("?q=metrocare.example", "admin-1")).toEqual(["agency-b"]);
+      // Anyone else finds a person by name or id, never by an address: it would tell them whose address it is.
+      expect(await idsOf("?q=metrocare.example", "nurse-1")).toEqual([]);
+      expect(await idsOf("?q=agency-b", "nurse-1")).toEqual(["agency-b"]);
+      expect(await idsOf("?q=maria.lopez@", "nurse-1")).toEqual([]);
+      expect(await idsOf("?q=nurse-1", "agency-a")).toEqual(["nurse-1"]);
+      expect(await idsOf("?q=nurse-2", "agency-a")).toEqual([]);
+    });
+
+    it("browses everyone the caller may see with browse=1, paged by name, with the total in the body (F20)", async () => {
+      const all = await get("?browse=1", "admin-1");
+      expect(all.status).toBe(200);
+      expect(all.body).toEqual({
+        people: [
+          { id: "admin-1", name: "Alex Kim", role: "admin" },
+          { id: "nurse-2", name: "James Cook", role: "nurse" },
+          { id: "nurse-1", name: "Maria Lopez", role: "nurse" },
+          { id: "agency-b", name: "Metro Care Partners", role: "agency" },
+          { id: "agency-a", name: "Sunrise Health Staffing", role: "agency" },
+        ],
+        total: 5,
+      });
+      expect(all.headers.get("X-Total-Count")).toBe("5");
+      expect(await idsOf("?browse=1&role=nurse&limit=1&offset=1", "admin-1")).toEqual(["nurse-1"]);
+      expect((await get("?browse=1&role=agency", "admin-1")).body).toMatchObject({ total: 2 });
+      expect(await idsOf("?browse=1&q=maria", "admin-1")).toEqual(["nurse-1"]);
+      // Browsing is the admin's People list: anyone else gets 403, with a denied row (rules 25 and 33).
+      const before = await auditRows();
+      expect(await get("?browse=1", "nurse-2")).toMatchObject({ status: 403, body: { error: "Forbidden" } });
+      expect(await get("?browse=1&q=a", "agency-b")).toMatchObject({ status: 403, body: { error: "Forbidden" } });
+      expect(await auditRows()).toBe(before + 2);
+      expect(await get("?browse=1&ids=nurse-1", "admin-1")).toMatchObject({ status: 400, body: { error: "Give either ids or browse, not both" } });
+      expect(await get("?browse=0", "admin-1")).toMatchObject({ status: 400, body: { error: "Give either ids or q" } });
     });
 
     it("takes % and _ in q as plain characters", async () => {

@@ -1,4 +1,5 @@
 import { and, count, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import { union } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
 import { cancellations, shifts, users } from "@/db/schema";
 import type { SessionUser } from "./auth";
@@ -7,7 +8,7 @@ import { escapeLike } from "./http";
 type DirectoryFilter = {
   /** Exactly these people (up to 100), as far as the caller may see them. */
   ids?: string[];
-  /** Case-insensitive "contains" on the name. */
+  /** Case-insensitive "contains" on the name or the id, and for the admin also on the email (F20). */
   q?: string;
   role?: SessionUser["role"];
   limit: number;
@@ -38,13 +39,29 @@ function visibleTo(viewer: SessionUser): SQL | undefined {
 }
 
 /**
- * The people the caller may see, by id or by name: `{ id, name, role }` and nothing else, sorted by name then id.
+ * F20: `q` on the name, the id and (for the admin only) the email, as the ids of the people found, combined as in `search()` (B12).
+ * The name and the id are one `OR`, which Postgres answers with its two trigram indexes at once (a BitmapOr) for a rare match and
+ * with one read of the table for a common one. The email is its own branch: in the same `OR` its poor estimate made Postgres read
+ * the whole table even for a rare match. Only the admin matches on the email: anyone else could otherwise learn which address
+ * belongs to a person they can see.
+ */
+function matching(viewer: SessionUser, q: string): SQL {
+  const like = `%${escapeLike(q)}%`;
+  const ids = (where: SQL | undefined) => db.select({ id: users.id }).from(users).where(where);
+  const byNameOrId = ids(or(ilike(users.name, like), ilike(users.id, like)));
+  const found = viewer.role === "admin" ? union(byNameOrId, ids(ilike(users.email, like))) : byNameOrId;
+  return sql`${users.id} = any(array(${found}))`;
+}
+
+/**
+ * The people the caller may see, by id, by `q`, or every one of them a page at a time (F20, `browse`), with `{ id, name, role }`
+ * and nothing else, sorted by name then id (`users_name_order_idx`, or `users_role_name_order_idx` for one role).
  * `total` is the whole match, so a page can say "showing X of N".
  */
 export async function listDirectory(viewer: SessionUser, filter: DirectoryFilter) {
   const conditions: (SQL | undefined)[] = [visibleTo(viewer)];
   if (filter.ids) conditions.push(inArray(users.id, filter.ids));
-  if (filter.q) conditions.push(ilike(users.name, `%${escapeLike(filter.q)}%`));
+  if (filter.q) conditions.push(matching(viewer, filter.q));
   if (filter.role) conditions.push(eq(users.role, filter.role));
   const where = and(...conditions);
 

@@ -41,8 +41,17 @@ type ShiftFilter = DateWindow & {
   agencyId?: string;
   status?: Shift["status"];
   claimedBy?: string;
-  /** Case-insensitive "contains" on the shift id, the role and the agency name (not the nurse's name). */
+  /**
+   * Case-insensitive "contains" on the shift id, the role and the agency name, and on the claimed nurse's name when `nurseNames`
+   * is set (F20).
+   */
   q?: string;
+  /**
+   * F20: `q` also matches the name of the nurse who holds the shift. Only where the caller may see that nurse's name anyway (the
+   * directory's rule, B14): the admin everywhere, an agency inside its own list. Never a nurse, and never an agency on the
+   * marketplace list, or a search by name would tell them who holds another agency's shifts.
+   */
+  nurseNames?: boolean;
   sort?: Sort<(typeof SHIFT_SORT_FIELDS)[number]>;
   limit?: number;
   offset?: number;
@@ -75,7 +84,7 @@ export async function listShifts(filter: ShiftFilter = {}): Promise<{ shifts: Sh
       table: shifts,
       key: shifts.id,
       text: [shifts.id, shifts.role],
-      userNames: [shifts.agencyId],
+      userNames: filter.nurseNames ? [shifts.agencyId, shifts.claimedBy] : [shifts.agencyId],
       scope: [[shifts.agencyId, filter.agencyId], [shifts.claimedBy, filter.claimedBy]],
     }),
   );

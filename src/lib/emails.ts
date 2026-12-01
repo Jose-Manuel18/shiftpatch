@@ -3,7 +3,8 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { emailKind, emailLog, emailStatus, users } from "@/db/schema";
 import { inInstantWindow, withInstantWindow, type InstantWindow } from "./date-window";
-import { orderFor, pageQuery, searchQuery, sortQuery, type Sort } from "./http";
+import { countByValue } from "./filter-counts";
+import { includeCountsQuery, orderFor, pageQuery, searchQuery, sortQuery, type Sort } from "./http";
 import { search } from "./search";
 
 export const EMAIL_SORT_FIELDS = ["createdAt", "kind", "status", "subject", "recipientName"] as const;
@@ -15,6 +16,7 @@ export const emailQuery = withInstantWindow({
   ...sortQuery(EMAIL_SORT_FIELDS),
   kind: z.enum(emailKind.enumValues).optional().or(z.literal("").transform(() => undefined)),
   status: z.enum(emailStatus.enumValues).optional().or(z.literal("").transform(() => undefined)),
+  ...includeCountsQuery,
 });
 
 type EmailFilter = InstantWindow & {
@@ -25,12 +27,13 @@ type EmailFilter = InstantWindow & {
   sort?: Sort<(typeof EMAIL_SORT_FIELDS)[number]>;
   limit?: number;
   offset?: number;
+  /** F20: also count each kind (and "all") with the same status, search and dates, in one query. */
+  withCounts?: boolean;
 };
 
 /** The one place that filters, searches and sorts the email log (the admin's list). Newest first by default. */
 export async function listEmails(filter: EmailFilter = {}) {
   const conditions: (SQL | undefined)[] = [];
-  if (filter.kind) conditions.push(eq(emailLog.kind, filter.kind));
   if (filter.status) conditions.push(eq(emailLog.status, filter.status));
   conditions.push(inInstantWindow(emailLog.createdAt, filter));
   conditions.push(
@@ -41,7 +44,7 @@ export async function listEmails(filter: EmailFilter = {}) {
       userNames: [emailLog.recipientId],
     }),
   );
-  const where = and(...conditions);
+  const where = and(...conditions, filter.kind ? eq(emailLog.kind, filter.kind) : undefined);
 
   const columns = {
     id: emailLog.id,
@@ -88,6 +91,10 @@ export async function listEmails(filter: EmailFilter = {}) {
     if (filter.offset) query.offset(filter.offset);
   }
 
-  const [rows, [{ total }]] = await Promise.all([query, db.select({ total: count() }).from(emailLog).where(where)]);
-  return { emails: rows, total };
+  const [rows, [{ total }], counts] = await Promise.all([
+    query,
+    db.select({ total: count() }).from(emailLog).where(where),
+    filter.withCounts ? countByValue(emailLog, emailLog.kind, emailKind.enumValues, and(...conditions)) : undefined,
+  ]);
+  return { emails: rows, total, counts };
 }

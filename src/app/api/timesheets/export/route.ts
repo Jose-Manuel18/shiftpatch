@@ -18,7 +18,15 @@ export const GET = route(async (request: Request) => {
     name: "timesheets",
     columns: COLUMNS,
     first: { rows: first.timesheets, total: first.total },
-    next: async (offset) => (await listTimesheets({ ...filter, limit: CSV_BATCH_SIZE, offset, countTotal: false })).timesheets,
+    // F20: on the default order (date, start, id) each batch starts after the last row sent (keyset); sorted another way, by offset.
+    next: async (offset, last) =>
+      (
+        await listTimesheets(
+          sort
+            ? { ...filter, limit: CSV_BATCH_SIZE, offset, countTotal: false }
+            : { ...filter, limit: CSV_BATCH_SIZE, after: { date: last.date, startTime: last.startTime, shiftId: last.shiftId }, countTotal: false },
+        )
+      ).timesheets,
     done: auditExport(user.id, "timesheets.export", query),
   });
 });

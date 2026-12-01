@@ -9,15 +9,23 @@ const COLUMNS = ["id", "createdAt", "actorId", "actorName", "action", "outcome",
 export const GET = route(async (request: Request) => {
   const user = await requireUser(request, "admin");
   // `limit` and `offset` are read by the shared query but ignored: an export is every matching row.
-  const { q, sort, actorId, outcome, from, to, tz } = readQuery(request, auditQuery);
-  const filter = { q, sort, actorId, outcome, from, to, tz };
+  const { q, sort, actorId, outcome, action, from, to, tz } = readQuery(request, auditQuery);
+  const filter = { q, sort, actorId, outcome, action, from, to, tz };
 
   const first = await listAuditLog({ ...filter, limit: CSV_BATCH_SIZE });
   return csvResponse({
     name: "audit-log",
     columns: COLUMNS,
     first: { rows: first.entries, total: first.total },
-    next: async (offset) => (await listAuditLog({ ...filter, limit: CSV_BATCH_SIZE, offset, countTotal: false })).entries,
+    // F20: on the default order (newest first) each batch starts after the last row sent (keyset); sorted another way, by offset.
+    next: async (offset, last) =>
+      (
+        await listAuditLog(
+          sort
+            ? { ...filter, limit: CSV_BATCH_SIZE, offset, countTotal: false }
+            : { ...filter, limit: CSV_BATCH_SIZE, after: { id: last.id }, countTotal: false },
+        )
+      ).entries,
     done: auditExport(user.id, "audit-log.export", filter),
   });
 });

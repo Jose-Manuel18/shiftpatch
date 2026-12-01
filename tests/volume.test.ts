@@ -490,6 +490,9 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       admin("limit=50&q=Volume Agency 7", "shifts q=agency name"),
       admin("limit=50&q=metro", "shifts q=metro (seed agency)"),
       admin("limit=50&q=zzzz", "shifts q=zzzz (no match)"),
+      // F20: the admin's search also finds the nurse who holds a shift, through `shifts_claimed_by_agency_idx`.
+      admin("limit=50&q=Nurse 77 Volume", "shifts q=nurse name (F20)"),
+      admin("limit=50&q=Nurse 1", "shifts q=Nurse 1 (many nurses, F20)"),
       admin(`limit=50&q=shift&offset=${deep(total)}`, "shifts q=shift deep"),
       admin("limit=50&q=lpn&status=open", "shifts q+status"),
       ...sortRequests("shifts", "limit=50", SHIFT_SORT_FIELDS, topN, admin),
@@ -538,6 +541,8 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
         at("limit=50&q=cna", "agency shifts q=cna (zero rows in the agency)"),
         at("limit=50&q=zzzz", "agency shifts q=zzzz (no match)"),
         at("limit=50&q=shift-77", "agency shifts q=shift-77"),
+        // F20: inside its own list an agency finds a shift by its nurse's name.
+        at("limit=50&q=Nurse 77 Volume", "agency shifts q=nurse name (F20)"),
       );
     }
     const at = make("agency-a", "agency-a");
@@ -580,6 +585,13 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       make("limit=50&q=zzzz", "audit q=zzzz (no match)"),
       make(`limit=50&q=shift&offset=${deep(total)}`, "audit q=shift deep"),
       make("limit=50&q=claim&outcome=denied&actorId=admin-1", "audit q+filters"),
+      // F20: one exact action, from `audit_log_action_idx`, alone, deep and with the outcome; and the grouped counts.
+      make("limit=50&action=shift.post", "audit action=shift.post (F20)"),
+      make(`limit=50&action=shift.post&offset=${deep(Math.floor(total / 6))}`, "audit action deep (F20)"),
+      make("limit=50&action=shift.post&outcome=denied", "audit action+outcome (F20)"),
+      make("limit=50&action=nothing.like.this", "audit action rare (F20)"),
+      make("limit=10&includeCounts=1", "audit includeCounts (F20)"),
+      make("limit=10&includeCounts=1&outcome=denied&q=claim", "audit includeCounts+q (F20)"),
       ...sortRequests("audit", "limit=50", AUDIT_SORT_FIELDS, topN, make),
       ...sortRequests("audit", `limit=50&offset=${deep(total)}`, ["createdAt"], {}, (query, name) => make(query, `${name} deep`)),
       ...sortRequests("audit", "limit=50&actorId=admin-1", ["createdAt"], {}, (query, name) => make(query, `${name} actorId=admin-1`)),
@@ -614,6 +626,11 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       admin("limit=50&q=maria", "credentials q=maria (seed nurse)"),
       admin("limit=50&q=zzzz", "credentials q=zzzz (no match)"),
       admin(`limit=50&q=license&offset=${deep(total)}`, "credentials q=license deep"),
+      // F20: the review inbox opens oldest first (FIFO) from `credentials_status_order_idx`, at any depth, with its counts.
+      admin("limit=50&status=pending&sort=createdAt", "credentials pending oldest first (F20)"),
+      admin(`limit=50&status=pending&sort=createdAt&offset=${deep(Math.floor(total / 3))}`, "credentials pending oldest first deep (F20)"),
+      admin("limit=10&status=pending&sort=createdAt&includeCounts=1", "credentials includeCounts (F20)"),
+      admin("limit=10&status=pending&includeCounts=1&q=license-7", "credentials includeCounts+q (F20)"),
       ...sortRequests("credentials", "limit=50", CREDENTIAL_SORT_FIELDS, topN, admin),
       ...sortRequests("credentials", `limit=50&offset=${deep(total)}`, ["createdAt"], {}, (query, name) => admin(query, `${name} deep`)),
       nurse("", "credentials own, page 1"),
@@ -624,6 +641,8 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       nurse("limit=50&q=nurse-2", "credentials own, q=nurse-2 (another nurse's id)"),
       nurse("limit=50&sort=-createdAt", "credentials own, sort=-createdAt"),
       nurse("limit=50&sort=expiresOn", "credentials own, sort=expiresOn", { topN: "no index on the expiry date" }),
+      // F20: the nurse's standing line, one request: the latest approved credential and the pending count.
+      nurse("limit=1&status=approved&sort=-expiresOn&includeCounts=1", "credentials own standing (F20)", { topN: "no index on the expiry date" }),
     ];
     expect(await check(requests)).toEqual([]);
   });
@@ -660,6 +679,13 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       { ...admin("limit=50", "cancellations total"), total },
       admin(`limit=50&reason=no-show&offset=${deep(total / 2)}`, "cancellations reason=no-show deep"),
       admin("limit=50&reason=advance&q=shift", "cancellations reason+q"),
+      // F20: the admin's record pages, one nurse's or one agency's, from their own indexes; and the grouped counts.
+      admin("limit=50&nurseId=nurse-1", "cancellations nurseId=nurse-1 (F20)"),
+      admin("limit=50&nurseId=vol-nurse-77", "cancellations nurseId=rare (F20)"),
+      admin("limit=50&agencyId=agency-a", "cancellations agencyId=agency-a (F20)"),
+      admin("limit=50&agencyId=vol-agency-7&reason=no-show", "cancellations agencyId+reason (F20)"),
+      admin("limit=10&includeCounts=1", "cancellations includeCounts (F20)"),
+      make("agency-a")("limit=10&includeCounts=1&reason=advance", "cancellations includeCounts (F20)"),
       ...sortRequests("cancellations", "limit=50", CANCELLATION_SORT_FIELDS, topN, admin),
       ...sortRequests("cancellations", "limit=50", CANCELLATION_SORT_FIELDS, topN, make("agency-a")),
       ...sortRequests("cancellations", `limit=50&offset=${deep(total)}`, ["createdAt"], {}, (query, name) => admin(query, `${name} deep`)),
@@ -687,6 +713,8 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       admin("limit=50&q=zzzz", "emails q=zzzz (no match)"),
       admin(`limit=50&q=cancelled&offset=${deep(total)}`, "emails q=cancelled deep"),
       admin("limit=50&q=cancelled&kind=shift-cancelled&status=held", "emails q+kind+status"),
+      admin("limit=10&includeCounts=1", "emails includeCounts (F20)"),
+      admin("limit=10&includeCounts=1&status=sent&kind=shift-claimed", "emails includeCounts+status (F20)"),
       ...sortRequests("emails", "limit=50", EMAIL_SORT_FIELDS, topN, admin),
       ...sortRequests("emails", `limit=50&offset=${deep(total)}`, ["createdAt"], {}, (query, name) => admin(query, `${name} deep`)),
     ];
@@ -775,13 +803,15 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
     expect(visibleToA).toBeGreaterThan(300); // a large visible set, not the whole roster
 
     // `matches` is what the name search finds before the caller's visibility cuts it down: the probes run for each of those.
-    const named = (like: string) => countRows("users", `name ilike '%${like}%'`);
+    // F20: `q` also matches the id, and for the admin the email.
+    const named = (like: string, as: SeedUser) =>
+      countRows("users", `name ilike '%${like}%' or id ilike '%${like}%'${as === "admin-1" ? ` or email ilike '%${like}%'` : ""}`);
     const make = (as: SeedUser) => async (query: string, name: string, like?: string, total?: number): Promise<Probe> => ({
       name: `${name} as ${as}`,
       ...get(directoryList, `/api/directory?${query}`, as),
       total,
       countUsers: true,
-      matches: like === undefined ? undefined : await named(like),
+      matches: like === undefined ? undefined : await named(like, as),
     });
     for (const as of ["admin-1", "agency-a", "agency-b", "nurse-1"] as const) {
       const at = make(as);
@@ -803,6 +833,18 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
     // The biggest answer, to name the volume: the admin sees the whole roster.
     requests.push(await make("admin-1")("q=Roster&limit=50", "directory admin q=Roster (whole roster)", "Roster", ROSTER));
     requests.push(await make("admin-1")(`q=Roster&limit=50&offset=${ROSTER - 50}`, "directory admin q=Roster last page", "Roster", ROSTER));
+    // F20: the admin's People list browses every person by name, all or one role, from `users_name_order_idx` and
+    // `users_role_name_order_idx`, at any depth; and finds a person by id or by email.
+    const people = NURSES + ROSTER + AGENCIES + 3;
+    const admin = make("admin-1");
+    requests.push(
+      await admin("browse=1&limit=50", "directory browse (F20)", undefined, people),
+      await admin(`browse=1&limit=50&offset=${people - 50}`, "directory browse last page (F20)", undefined, people),
+      await admin("browse=1&role=agency&limit=50", "directory browse role=agency (F20)", undefined, AGENCIES + 2),
+      await admin(`browse=1&role=nurse&limit=50&offset=${deep(NURSES + ROSTER)}`, "directory browse role=nurse deep (F20)"),
+      await admin("q=vol-nurse-77&limit=6", "directory q=id (F20)", "vol-nurse-77"),
+      await admin("q=nurse77@volume&limit=6", "directory q=email (F20)", "nurse77@volume"),
+    );
     expect(await check(requests)).toEqual([]);
   });
 
@@ -813,6 +855,9 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       { name: "audit export actorId=admin-1 as admin-1", ...get(auditExport, "/api/audit-log/export?actorId=admin-1", "admin-1"), allow },
       { name: "audit export outcome=denied sort=-createdAt as admin-1", ...get(auditExport, "/api/audit-log/export?outcome=denied&sort=-createdAt", "admin-1"), allow },
       { name: "audit export actorId=rare as admin-1", ...get(auditExport, "/api/audit-log/export?actorId=vol-nurse-77", "admin-1"), allow },
+      // F20: the default order pages by keyset, so every batch, however deep, reads only its own rows.
+      { name: "audit export everything (keyset, F20) as admin-1", ...get(auditExport, "/api/audit-log/export", "admin-1"), allow },
+      { name: "audit export action=shift.post (keyset, F20) as admin-1", ...get(auditExport, "/api/audit-log/export?action=shift.post", "admin-1"), allow },
       { name: "timesheets export as admin-1", ...get(timesheetExport, "/api/timesheets/export", "admin-1"), allow },
       { name: "timesheets export as agency-a", ...get(timesheetExport, "/api/timesheets/export", "agency-a"), allow },
       { name: "timesheets export as nurse-1", ...get(timesheetExport, "/api/timesheets/export", "nurse-1"), allow },

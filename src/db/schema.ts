@@ -43,7 +43,15 @@ export const users = pgTable(
     analyticsOptOut: boolean("analytics_opt_out"),
   },
   // Trigram indexes (migration 0002) let the search lists (`q`) find part of a name without reading every row.
-  (t) => [index("users_name_trgm_idx").using("gin", t.name.op("gin_trgm_ops"))],
+  (t) => [
+    index("users_name_trgm_idx").using("gin", t.name.op("gin_trgm_ops")),
+    // F20: the directory's `q` also finds part of an id (any role) or of an email (the admin only), each with its own trigram index.
+    index("users_id_trgm_idx").using("gin", t.id.op("gin_trgm_ops")),
+    index("users_email_trgm_idx").using("gin", t.email.op("gin_trgm_ops")),
+    // F20: the admin's People list pages through 20,000 people by name, all of them or one role, read from an index.
+    index("users_name_order_idx").on(t.name, t.id),
+    index("users_role_name_order_idx").on(t.role, t.name, t.id),
+  ],
 );
 
 export const shiftIdSeq = pgSequence("shift_id_seq");
@@ -121,7 +129,9 @@ export const credentials = pgTable(
     // B5: newest first is `created_at, length(id), id` read backwards. Plain, and per nurse.
     index("credentials_created_idx").on(t.createdAt, sql`length(${t.id})`, t.id),
     index("credentials_nurse_created_idx").on(t.nurseId, t.createdAt, sql`length(${t.id})`, t.id),
-    index("credentials_status_idx").on(t.status, t.createdAt),
+    // F20: one status, oldest or newest first, is one index read (the review inbox opens on `pending`, oldest first). Replaces
+    // `(status, created_at)`, its prefix.
+    index("credentials_status_order_idx").on(t.status, t.createdAt, sql`length(${t.id})`, t.id),
     index("credentials_file_name_trgm_idx").using("gin", t.fileName.op("gin_trgm_ops")),
     // B12: `q` also matches the nurse id.
     index("credentials_nurse_id_trgm_idx").using("gin", t.nurseId.op("gin_trgm_ops")),
@@ -179,6 +189,8 @@ export const auditLog = pgTable(
     index("audit_log_actor_idx").on(t.actorId, t.createdAt, t.id),
     // The CSV export reads `outcome=denied` in batches of 1,000 down the whole log; without this it walks every row to find each batch.
     index("audit_log_outcome_idx").on(t.outcome, t.createdAt, t.id),
+    // F20: the admin's action filter (`action=shift.claim`), newest first.
+    index("audit_log_action_idx").on(t.action, t.createdAt, t.id),
     index("audit_log_action_trgm_idx").using("gin", t.action.op("gin_trgm_ops")),
     index("audit_log_target_trgm_idx").using("gin", t.target.op("gin_trgm_ops")),
   ],

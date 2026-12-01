@@ -39,7 +39,8 @@ export const GET = route(async (request, context: { params: Promise<{ agencyId: 
     .limit(1);
   if (!agency) throw new HttpError(404, "Agency not found");
 
-  const { shifts, total } = await listShifts({ ...readQuery(request, Query), agencyId });
+  // F20: inside its own list an agency may find a shift by its nurse's name: it sees the names of its own shifts' nurses.
+  const { shifts, total } = await listShifts({ ...readQuery(request, Query), agencyId, nurseNames: true });
   return json({ agencyId, shifts }, 200, totalHeader(total));
 });
 

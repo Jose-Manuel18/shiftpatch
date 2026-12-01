@@ -34,8 +34,12 @@ type Download<Row> = {
   columns: readonly (keyof Row & string)[];
   /** The first batch, with the full count. Fetched before the answer starts, so a bad query is still a JSON error. */
   first: Batch<Row>;
-  /** The rows after `offset`, in the list's order. */
-  next: (offset: number) => Promise<Row[]>;
+  /**
+   * The rows after the ones already sent, in the list's order. `last` is the last row sent, so a list on its default order can
+   * page by keyset (F20: no OFFSET, so a late batch reads only its own rows, and a row added mid-export never shifts the next
+   * batch); `offset` is how many were sent, for a list sorted another way.
+   */
+  next: (offset: number, last: Row) => Promise<Row[]>;
   /**
    * Runs once: after the last row (`complete` true; a failure here fails the download), or when the download
    * fails or the downloader stops halfway (`complete` false), so rows that already left are still on record.
@@ -50,6 +54,7 @@ type Download<Row> = {
 export function csvResponse<Row extends Record<string, unknown>>({ name, columns, first, next, done }: Download<Row>): Response {
   const encoder = new TextEncoder();
   let sent = 0;
+  let last: Row | undefined;
   let started = false;
   let finished = false;
   const finish = async (complete: boolean) => {
@@ -61,11 +66,12 @@ export function csvResponse<Row extends Record<string, unknown>>({ name, columns
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
-        const rows = started ? await next(sent) : first.rows;
+        const rows = started ? (last ? await next(sent, last) : []) : first.rows;
         let chunk = started ? "" : BYTE_ORDER_MARK + csvLine(columns);
         started = true;
         for (const row of rows) chunk += csvLine(columns.map((column) => row[column]));
         sent += rows.length;
+        if (rows.length > 0) last = rows[rows.length - 1];
         controller.enqueue(encoder.encode(chunk));
         if (rows.length === 0 || sent >= first.total) {
           await finish(true);
