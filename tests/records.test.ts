@@ -10,7 +10,6 @@ import {
 import { GET as listCredentials } from "@/app/api/credentials/route";
 import { GET as directory, DELETE as directoryDelete, PATCH as directoryPatch, POST as directoryPost, PUT as directoryPut } from "@/app/api/directory/route";
 import {
-  DELETE as shiftDelete,
   GET as getShift,
   PATCH as shiftPatch,
   POST as shiftPost,
@@ -87,7 +86,7 @@ describe("GET /api/shifts/:id", () => {
   });
 
   it("answers 405 in the error shape for other methods", async () => {
-    for (const handler of [shiftPost, shiftPut, shiftPatch, shiftDelete]) {
+    for (const handler of [shiftPost, shiftPut, shiftPatch]) {
       const response = handler();
       expect(response.status).toBe(405);
       expect(await response.json()).toEqual({ error: "Method not allowed" });

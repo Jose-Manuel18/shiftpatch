@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 
 type Variant = "primary" | "secondary" | "danger" | "quiet";
 
@@ -15,6 +15,8 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "disabled"> & {
   busy?: boolean;
   /** An icon-only button (the paging arrows). It needs an `aria-label`. */
   icon?: boolean;
+  /** React 19 passes `ref` as a prop: it reaches the `<button>` through `rest` (the delete confirm moves focus with it). */
+  ref?: Ref<HTMLButtonElement>;
 };
 
 /**

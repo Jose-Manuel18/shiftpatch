@@ -10,7 +10,7 @@ import {
   credentialReview,
   fetchCredential,
   parseCredential,
-  fetchPerson, fetchShift, holderOf, isNotFound, parseShift, shiftAction, shiftSubtitle } from "@/lib/client/records";
+  canDeleteShift, fetchPerson, fetchShift, holderOf, isNotFound, parseShift, shiftAction, shiftSubtitle } from "@/lib/client/records";
 import type { Credential, Shift } from "@/lib/client/types";
 
 const shift = (over: Partial<Shift> = {}): Shift => ({
@@ -183,6 +183,15 @@ describe("the action in the pinned bar", () => {
       expect(action).toMatchObject({ kind: "none" });
       expect("text" in action && action.text.startsWith("Nobody holds this shift.")).toBe(true);
     }
+  });
+
+  it("offers Delete on an open shift to its own agency and the admin only (F18)", () => {
+    expect(canDeleteShift(shift(), agencyA)).toBe(true);
+    expect(canDeleteShift(shift(), admin)).toBe(true);
+    expect(canDeleteShift(shift(), agencyB)).toBe(false);
+    expect(canDeleteShift(shift(), nurse)).toBe(false);
+    // A filled shift is cancelled first, so the nurse who holds it is told.
+    for (const viewer of [agencyA, admin]) expect(canDeleteShift(shift({ status: "filled", claimedBy: "nurse-1" }), viewer)).toBe(false);
   });
 });
 

@@ -1,0 +1,2 @@
+ALTER TABLE "shifts" ADD COLUMN "deleted_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "shifts" ADD CONSTRAINT "shifts_deleted_is_open" CHECK ("shifts"."deleted_at" is null or ("shifts"."status" = 'open' and "shifts"."claimed_by" is null));

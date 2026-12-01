@@ -1,7 +1,7 @@
 "use client";
 
 // Section 1 of the agency page: this agency's shifts, newest post first, with the post form, the counts per status, the
-// cancel pair on filled rows, and the names of the nurses who hold or held them (DESIGN.md "Agency"). Everything the
+// cancel pair on filled rows, Delete on open ones (F18), and the names of the nurses who hold or held them (DESIGN.md "Agency"). Everything the
 // person sees comes from the server one page at a time: the list, its counts and the directory.
 
 import { useCallback, useState } from "react";
@@ -24,6 +24,7 @@ import { Section } from "@/components/list/section";
 import { usePageSync, useMarked, useReportUpdated } from "@/components/list/sync";
 import { PersonName, usePeople } from "@/components/shell/names";
 import { CancelPair } from "@/components/shifts/cancel-pair";
+import { DeleteShiftButton } from "@/components/shifts/delete-button";
 import { BulkBar, SelectAllBox, SelectBox, rowClass, useSelection } from "@/components/shifts/selection";
 import { ShiftId, ShiftWhen } from "@/components/shifts/shift-cells";
 import { Button } from "@/components/ui/button";
@@ -110,6 +111,11 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
 
   function cancelled(shiftId: string, ok: boolean) {
     if (ok) mark(shiftId);
+    refreshAll();
+  }
+
+  // A deleted shift leaves the list, so there is no row left to mark.
+  function deleted() {
     refreshAll();
   }
 
@@ -216,7 +222,13 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
                 )}
                 <ShiftId id={shift.id} />
               </div>
-              <div className="act">{shift.status === "filled" && <CancelPair shiftId={shift.id} date={shift.date} startTime={shift.startTime} now={now} onDone={cancelled} />}</div>
+              <div className="act">
+                {shift.status === "filled" ? (
+                  <CancelPair shiftId={shift.id} date={shift.date} startTime={shift.startTime} now={now} onDone={cancelled} />
+                ) : (
+                  <DeleteShiftButton shiftId={shift.id} onDone={deleted} />
+                )}
+              </div>
             </li>
           ))}
         </ul>

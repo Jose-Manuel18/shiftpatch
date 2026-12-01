@@ -365,6 +365,7 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export"). Same `from` and `to` |
 | `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason` |
 | `GET /api/shifts/:id` | any role | One shift in the spec's shape (the same object the lists return), so a shift page can load on its own. 404 `Shift not found`. Never cached |
+| `DELETE /api/shifts/:id` | owning agency, admin | Takes back an open shift (F18). 204, no body. 409 `Shift is filled. Cancel it before deleting it`; 404 `Shift not found`, also once deleted. The row stays with `deleted_at` set, so the audit log and cancellations still point at it; every list, count and lookup leaves it out, and the database refuses to fill it |
 | `GET /api/directory` | any role, scoped | `{ people: [{ id, name, role }] }` (`role` is `nurse`, `agency` or `admin`), sorted by name then id, total in `X-Total-Count`. Give **either** `ids` (a comma list of up to 100, which turns the ids the shapes carry into names) **or** `q` (part of a name, any case, at most 100 characters); neither, or both, is a 400. Optional: `role`, `limit` (1 to 100; default 50 with `q`, 100 with `ids`), `offset`. Never cached. Who sees whom: the admin sees everyone; an agency sees every agency and the nurses who hold one of its shifts or held one and cancelled; a nurse sees every agency and themself. A person the caller may not see is left out, like an unknown id: no 403, no hint they exist |
 | `GET /api/shifts/counts` | any role | `{ counts: { open, filled, cancelled }, total }` across every agency. Optional `from` and `to` |
 | `GET /api/agencies/:agencyId/shifts/counts` | that agency, admin | `{ agencyId, counts: { open, filled, cancelled }, total }`. Optional `from` and `to` |
@@ -701,6 +702,7 @@ went out; the browser has no copy of it, so nothing counts twice.
 | `claim_refused` | server, the same route | `status` (400 to 599). Group `agency` when the shift exists | The claim was refused (403, 409, 404...) |
 | `shift_cancelled` | server, `POST /api/shifts/:id/cancel` | `reason` (`no-show` or `advance`). Group `agency` = the shift's agency. `role` is who cancelled | A cancel committed |
 | `shift_posted` | server, `POST /api/shifts` | none. Group `agency` = the posting agency | A shift was saved |
+| `shift_deleted` | server, `DELETE /api/shifts/:id` | none. Group `agency` = the shift's agency. `role` is who deleted it | A delete committed |
 | `credential_uploaded` | server, `POST /api/credentials` | none | An upload was saved |
 | `credential_reviewed` | server, `POST /api/credentials/:id/review` | `result` (`approved` or `rejected`) | A review committed |
 
