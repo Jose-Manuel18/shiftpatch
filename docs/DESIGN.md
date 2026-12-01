@@ -820,16 +820,27 @@ dates. It is a filter the person turns on. It is never the default.
 
 - **Which lists:** the nurse's Open shifts, My shifts and Timesheets; the agency's Shifts and
   Timesheets; the admin's Shifts and Timesheets; and the same sections on the nurse and agency record
-  pages. Not credentials, cancellations or the audit log: their routes take no dates.
-- **The control:** one native `<select>` in the bar, after the search, with a hidden label ("Dates for
-  open shifts"). Its first option, "All dates", is the default and reads as its own label.
-  - Shift lists: All dates, Today, This week, Custom range.
-  - Timesheets: All dates, This week, Last week, This month, Last month, Custom range. Timesheets
-    only hold shifts dated today or earlier, and payroll asks for a closed week or month.
-- **Custom range:** choosing it shows two native date fields right after the select, labelled "From"
-  and "To". Either can stay empty: only From means "from that date on", only To means "through that
-  date". Both ends are included. The list asks again when a field holds a full date. If From is after
-  To, the To field shows the field error "To must be on or after From" and nothing is sent.
+  pages. Also the credentials (by upload date), cancellations, audit log and email log: their routes take
+  `from`, `to` and `tz` (the device's time zone, so a day matches the times on screen).
+- **The control (F19):** one button in the bar, after the search: a calendar icon and the window's name ("All dates",
+  "This week", "Oct 1 – 3, 2026"). Its accessible name is "Dates for {list}: {window}". With a window on it takes the
+  brand tint, and a small cross beside it ("Show all dates for {list}") clears it. The button opens a panel (a dialog
+  named "Dates for {list}"):
+  - Quick choices on the left. They apply at once and close the panel.
+    - Shift lists: All dates, Today, Tomorrow, This week, Next week, This month, Next month.
+    - Timesheets: All dates, This week, Last week, This month, Last month. Payroll asks for a closed week or month.
+    - Lists of things that happened (cancellations, credentials, emails, the audit log): All dates, Today, Yesterday,
+      Last 7 days, Last 30 days, This month, Last month.
+  - A calendar of two months (one under 760 px), Monday first, with month and year selects, previous and next, and a
+    "Today" jump. The first click is the start, the second the end; a second click before the start swaps them. The
+    range is tinted, and hovering previews it. Arrow keys move a day or a week, Page Up and Page Down a month (with
+    Shift, a year), Home and End the week.
+  - "From" and "To" fields under it, to type a date. Either can stay empty: only From means "from that date on", only
+    To means "through that date". Both ends are included. If From is after To, the To field shows "To must be on or
+    after From" and "Apply" is off.
+  - "Reset" empties the draft, "Apply" sends it. Escape or a click outside closes the panel and changes nothing, and
+    focus goes back to the button.
+  - On a phone the panel is a sheet at the foot of the screen, quick choices on top.
 - **What it sends:** `from` and `to` as `YYYY-MM-DD`, both inclusive. Today is `from` and `to` on the
   same date. A week runs Monday to Sunday. "Today" is the date on the person's own device, because
   shift dates are facility-local and carry no time zone (AGENTS.md rule 5).
@@ -846,9 +857,8 @@ dates. It is a filter the person turns on. It is never the default.
   dates the list shows. A number never disagrees with the list under it.
 - **Export CSV** carries the window, like the search and the sort.
 - **Empty:** "No open shifts dated 2026-11-26." and a "Show all dates" button, as for a search.
-- **On a phone:** the select is behind the bar's "Filters" button, beside the sort select (section 5,
-  "The bar on a phone"). "From" and "To" take a row of their own, side by side; under 420 px each
-  takes its own row, so a date is never cut. With "Filters" closed, the count still names the window.
+- **On a phone:** the button is behind the bar's "Filters" button, beside the sort select (section 5,
+  "The bar on a phone"), and takes a row of its own. With "Filters" closed, the count still names the window.
 
 **URL state.** Each list keeps its state in the query string under its own prefix:
 `{list}.q`, `{list}.status` (or `.reason`, `.outcome`), `{list}.sort`, `{list}.page`, `{list}.rows`,

@@ -1,6 +1,7 @@
 import { and, count, desc, eq, gte, sql, type SQL } from "drizzle-orm";
 import { db, type Db } from "@/db/client";
 import { credentials, users } from "@/db/schema";
+import { inInstantWindow, type InstantWindow } from "./date-window";
 import { orderFor, type Sort } from "./http";
 import { search } from "./search";
 
@@ -46,7 +47,7 @@ export const selectCredentials = (executor: Pick<Db, "select"> = db) =>
 
 export const CREDENTIAL_SORT_FIELDS = ["createdAt", "expiresOn", "nurseName", "status"] as const;
 
-type CredentialFilter = {
+type CredentialFilter = InstantWindow & {
   /** Scope: only this nurse's credentials. */
   nurseId?: string;
   status?: (typeof credentials.$inferSelect)["status"];
@@ -65,6 +66,7 @@ export async function listCredentials(filter: CredentialFilter = {}) {
   const conditions: (SQL | undefined)[] = [];
   if (filter.nurseId) conditions.push(eq(credentials.nurseId, filter.nurseId));
   if (filter.status) conditions.push(eq(credentials.status, filter.status));
+  conditions.push(inInstantWindow(credentials.createdAt, filter));
   conditions.push(
     search(filter.q, {
       table: credentials,

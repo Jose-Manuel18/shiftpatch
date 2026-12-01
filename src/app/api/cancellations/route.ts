@@ -2,9 +2,10 @@ import { z } from "zod";
 import { cancelReason } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { CANCELLATION_SORT_FIELDS, listCancellations } from "@/lib/cancellations";
+import { withInstantWindow } from "@/lib/date-window";
 import { json, methodNotAllowed, pageQuery, readQuery, route, searchQuery, sortQuery, totalHeader } from "@/lib/http";
 
-const Query = z.object({
+const Query = withInstantWindow({
   ...pageQuery,
   ...searchQuery,
   ...sortQuery(CANCELLATION_SORT_FIELDS),

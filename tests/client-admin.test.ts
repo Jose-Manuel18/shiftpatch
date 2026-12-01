@@ -73,6 +73,9 @@ describe("export links", () => {
 
   it("leaves out an empty search, the 'all' outcome and an empty sort", () => {
     expect(auditExportHref({ q: "", filter: "all", sort: "" })).toBe("/api/audit-log/export");
+    expect(auditExportHref({ q: "", filter: "all", sort: "" }, { from: "2026-11-01", to: "2026-11-30", tz: "America/Santo_Domingo" })).toBe(
+      "/api/audit-log/export?from=2026-11-01&to=2026-11-30&tz=America%2FSanto_Domingo",
+    );
   });
 });
 

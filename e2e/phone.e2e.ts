@@ -120,8 +120,8 @@ test.describe("the bar on a phone", () => {
     const open = section(page, "Open shifts");
     const bar = open.getByRole("group", { name: "Open shifts" });
     const filters = bar.getByRole("button", { name: "Filters" });
-    // By role too: once "Custom range" is on, its From and To group is named "Custom dates for open shifts".
-    const dates = bar.getByRole("combobox", { name: "Dates for open shifts" });
+    // The date picker's button. Its panel holds the quick choices, the calendar and the From and To fields.
+    const dates = bar.getByRole("button", { name: /^Dates for open shifts:/ });
     const height = async () => (await bar.boundingBox())?.height ?? 0;
 
     // Closed: "Filters", the search, then the count. The filters are not on screen, and the bar pins.
@@ -138,10 +138,16 @@ test.describe("the bar on a phone", () => {
     await expect(bar).toHaveCSS("position", "static");
 
     // A custom range is what made the bar 300 px tall. Set one, close the filters: the bar is compact again and names the dates.
-    await dates.selectOption("custom");
-    await bar.getByLabel("From", { exact: true }).fill("2026-10-01");
-    await bar.getByLabel("To", { exact: true }).fill("2026-10-31");
+    await dates.click();
+    const panel = page.getByRole("dialog", { name: "Dates for open shifts" });
+    await expect(panel).toBeVisible();
+    expect(await pageOverflow(page)).toEqual([]);
+    await panel.getByLabel("From", { exact: true }).fill("2026-10-01");
+    await panel.getByLabel("To", { exact: true }).fill("2026-10-31");
+    await panel.getByRole("button", { name: "Apply" }).click();
+    await expect(panel).toBeHidden();
     await expect(page).toHaveURL(/open\.from=2026-10-01/);
+    await expect(dates).toHaveAccessibleName("Dates for open shifts: Oct 1 – 31, 2026");
     await filters.click();
     await expect(dates).toBeHidden();
     await expect(bar.getByRole("button", { name: "Filters, 1 on" })).toBeVisible();
@@ -149,9 +155,14 @@ test.describe("the bar on a phone", () => {
     expect(await height()).toBeLessThanOrEqual(110);
     await expect(bar).toHaveCSS("position", "sticky");
 
-    // Escape closes open filters and gives focus back to the button.
+    // Escape shuts the date panel first, then closes the open filters and gives focus back to the button.
     await filters.click();
-    await dates.focus();
+    await dates.click();
+    await expect(page.getByRole("dialog", { name: "Dates for open shifts" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Dates for open shifts" })).toBeHidden();
+    await expect(filters).toHaveAttribute("aria-expanded", "true");
+    await expect(dates).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(filters).toHaveAttribute("aria-expanded", "false");
     await expect(filters).toBeFocused();

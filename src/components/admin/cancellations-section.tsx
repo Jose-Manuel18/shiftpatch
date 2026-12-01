@@ -11,6 +11,7 @@ import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from 
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
+import { DateWindowControl, WindowCount, useRecordsWindow } from "@/components/list/date-window";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { usePageSync, useReportUpdated } from "@/components/list/sync";
@@ -34,15 +35,16 @@ export const CANCELLATIONS_LIST: ListConfig = {
 export function CancellationsSection() {
   const { state, href, go } = useListUrl(CANCELLATIONS_LIST);
   const { tick } = usePageSync();
+  const dates = useRecordsWindow("cancellations");
 
-  const query = toApiQuery(state, CANCELLATIONS_LIST);
+  const query = { ...toApiQuery(state, CANCELLATIONS_LIST), ...dates.query };
   const list = useListData<Cancellation>({
     queryKey: JSON.stringify(query),
     refreshKey: tick,
     load: (signal) => fetchList<Cancellation>("/api/cancellations", "cancellations", query, signal),
   });
   useClampPage(list, state, go);
-  const counts = useFilterCounts({ path: "/api/cancellations", param: "reason", values: REASONS, q: state.q, tick });
+  const counts = useFilterCounts({ path: "/api/cancellations", param: "reason", values: REASONS, q: state.q, tick, extra: dates.query });
 
   useReportUpdated(list.updatedAt);
 
@@ -50,7 +52,7 @@ export function CancellationsSection() {
 
   return (
     <Section id="cancellations" title="Cancellations" hint="Each time a filled shift was cancelled, and why. Times are on this device's clock.">
-      <ListBar label="Cancellations" filters={Number(state.filter !== ALL)}>
+      <ListBar label="Cancellations" filters={Number(state.filter !== ALL) + Number(dates.on)}>
         <StatusFilter
           label="Filter cancellations by reason"
           current={state.filter}
@@ -58,8 +60,9 @@ export function CancellationsSection() {
           items={[{ value: ALL, label: "all", count: counts?.[ALL] }, ...REASONS.map((reason) => ({ value: reason, label: reason, count: counts?.[reason] }))]}
         />
         <SearchField name="cancellations.q" label="Search cancellations" placeholder="Search nurse or shift id" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
+        <DateWindowControl prefix="cancellations" kind="records" label="cancellations" window={dates.window} go={dates.go} />
         <BarSpacer />
-        <CountText state={state} shown={list.rows.length} total={list.total} />
+        <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={dates.range} />} />
         <Pager state={state} total={list.total} label="cancellations" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
       </ListBar>
       <TableFrame busy={list.refreshing}>
@@ -104,6 +107,7 @@ export function CancellationsSection() {
         q={state.q}
         searchHint="Search finds a nurse's name or a shift id."
         filtered={state.filter !== ALL}
+        dated={dates.dated}
         empty={{ title: "No cancellations yet.", text: "When a filled shift is cancelled, the shift opens again and the cancellation is listed here." }}
         skeleton={<SkeletonRows widths={[9, 4, 4, 7]} />}
         onClearSearch={() => go({ q: "" })}

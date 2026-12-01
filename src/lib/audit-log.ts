@@ -2,13 +2,14 @@ import { and, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { auditLog, users } from "@/db/schema";
+import { inInstantWindow, withInstantWindow, type InstantWindow } from "./date-window";
 import { orderFor, pageQuery, searchQuery, sortQuery, type Sort } from "./http";
 import { search } from "./search";
 
 export const AUDIT_SORT_FIELDS = ["createdAt", "action", "actorName"] as const;
 
 /** The query string of the audit log list and of its CSV export, so both read the same filters, `q` and `sort`. */
-export const auditQuery = z.object({
+export const auditQuery = withInstantWindow({
   ...pageQuery,
   ...searchQuery,
   ...sortQuery(AUDIT_SORT_FIELDS),
@@ -16,7 +17,7 @@ export const auditQuery = z.object({
   outcome: z.enum(["ok", "denied"]).optional(),
 });
 
-type AuditFilter = {
+type AuditFilter = InstantWindow & {
   actorId?: string;
   outcome?: "ok" | "denied";
   /** Case-insensitive "contains" on the actor's name, the action and the target. Not the detail. */
@@ -33,6 +34,7 @@ export async function listAuditLog(filter: AuditFilter = {}) {
   const conditions: (SQL | undefined)[] = [];
   if (filter.actorId) conditions.push(eq(auditLog.actorId, filter.actorId));
   if (filter.outcome) conditions.push(eq(auditLog.outcome, filter.outcome));
+  conditions.push(inInstantWindow(auditLog.createdAt, filter));
   conditions.push(
     search(filter.q, {
       table: auditLog,

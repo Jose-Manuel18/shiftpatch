@@ -141,7 +141,9 @@ The spec defines none of these. `README.md` lists every route and its parameters
     cookie request that changes data from another origin is a 403. The spec's header flow is unchanged.
 37. Filters, search, sort and paging (`status`, `claimedBy`, `q`, `sort`, `limit`, `offset`, total in
     `X-Total-Count`) are optional, and so is a date window (`from` and `to`, `YYYY-MM-DD`, both
-    inclusive, on the shift's start date; also on timesheets, their export and the two shift counts).
+    inclusive, on the shift's start date; also on timesheets, their export and the two shift counts; and, on
+    `created_at` with `tz`, an IANA time zone name defaulting to UTC, on cancellations, credentials, the
+    audit log and its export, and the email log).
     With no parameters, or an empty `q`, `sort`, `from` or `to`, the two spec lists answer exactly as the
     spec shows. A bad date, or `from` after `to`, is a 400.
 38. Any signed-in role can list all shifts. The admin can read any agency's list.

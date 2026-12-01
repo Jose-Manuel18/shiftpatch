@@ -354,16 +354,16 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | `GET /api/me/analytics` | any role (own) | The person's "Don't measure my use" switch: `{ optOut, analyticsId, agencyGroup }`. `analyticsId` (the pseudonym PostHog knows them by) and `agencyGroup` (an agency user's group key) are `null` when they are opted out, a browser privacy signal (`Sec-GPC`, `DNT`) is on or there is no `ANALYTICS_ID_SECRET`. `optOut` is `true` when they never chose and `ANALYTICS_REQUIRE_CONSENT` is on. Never cached. See Analytics |
 | `PUT /api/me/analytics` | any role (own) | Body `{ "optOut": true \| false }`. Saves the switch and answers the same shape as `GET`. An audit row `me.analytics` for every change. 400 for any other body. The page `/privacy` (not an API route, public) has the switch |
 | `POST /api/credentials` | nurse | Uploads a credential. Form fields `file` (PDF, JPG or PNG) and `expiresOn` (`YYYY-MM-DD`). Starts as `pending` |
-| `GET /api/credentials` | nurse (own), admin (all) | `{ credentials }`. Admin filters: `status`, `nurseId` |
+| `GET /api/credentials` | nurse (own), admin (all) | `{ credentials }`. Admin filters: `status`, `nurseId`. Any role: `from`, `to`, `tz` on the upload time |
 | `POST /api/credentials/:id/review` | admin | Body `{ decision: "approved" \| "rejected" }` |
 | `GET /api/credentials/:id` | owner nurse, admin | One credential, the same object the list returns (never the file), so a credential page can load on its own. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 `Credential not found`. Never cached |
 | `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 for an unknown id |
-| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`. One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token. A blocked login (429) is one row per block, not one per try (see "Audit log caps") |
-| `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters, `q` and `sort` as the list |
-| `GET /api/emails` | admin | `{ emails, mode }`, newest first: every notification the app built, with what became of it (see "Email notifications"). Filters: `kind` (`shift-claimed`, `shift-cancelled`, `credential-reviewed`), `status` (`held`, `sent`, `failed`). Each row: `id, createdAt, recipientId, recipientName, recipientAddress, kind, subject, body, shiftId, credentialId, status, reason`. Default `limit` 50 |
+| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`, and the instant window (`from`, `to`, `tz`, see "Date window"). One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token. A blocked login (429) is one row per block, not one per try (see "Audit log caps") |
+| `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters, `q`, `sort`, `from`, `to` and `tz` as the list |
+| `GET /api/emails` | admin | `{ emails, mode }`, newest first: every notification the app built, with what became of it (see "Email notifications"). Filters: `kind` (`shift-claimed`, `shift-cancelled`, `credential-reviewed`), `status` (`held`, `sent`, `failed`), `from`, `to`, `tz`. Each row: `id, createdAt, recipientId, recipientName, recipientAddress, kind, subject, body, shiftId, credentialId, status, reason`. Default `limit` 50 |
 | `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift dated today or earlier, with `hours`. A nurse sees their own, an agency its own; the admin sees all and may filter by `nurseId` and `agencyId`. Optional `from` and `to` |
 | `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export"). Same `from` and `to` |
-| `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason` |
+| `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason`, `from`, `to`, `tz` |
 | `GET /api/shifts/:id` | any role | One shift in the spec's shape (the same object the lists return), so a shift page can load on its own. 404 `Shift not found`. Never cached |
 | `DELETE /api/shifts/:id` | owning agency, admin | Takes back an open shift (F18). 204, no body. 409 `Shift is filled. Cancel it before deleting it`; 404 `Shift not found`, also once deleted. The row stays with `deleted_at` set, so the audit log and cancellations still point at it; every list, count and lookup leaves it out, and the database refuses to fill it |
 | `GET /api/directory` | any role, scoped | `{ people: [{ id, name, role }] }` (`role` is `nurse`, `agency` or `admin`), sorted by name then id, total in `X-Total-Count`. Give **either** `ids` (a comma list of up to 100, which turns the ids the shapes carry into names) **or** `q` (part of a name, any case, at most 100 characters); neither, or both, is a 400. Optional: `role`, `limit` (1 to 100; default 50 with `q`, 100 with `ids`), `offset`. Never cached. Who sees whom: the admin sees everyone; an agency sees every agency and the nurses who hold one of its shifts or held one and cancelled; a nurse sees every agency and themself. A person the caller may not see is left out, like an unknown id: no 403, no hint they exist |
@@ -432,6 +432,16 @@ two shift counts routes take two optional parameters, so a screen can show "toda
 - It works with `status`, `claimedBy`, `nurseId`, `agencyId`, `q`, `sort`, `limit` and `offset`, and `X-Total-Count`
   counts the window. Timesheets still hold only shifts dated today or earlier, so the window narrows inside that.
   The counts routes count the same window, so a screen's counts match its list. The CSV export audit row records the window.
+
+The lists of moments take the same `from` and `to`, plus `tz`: `GET /api/cancellations`, `GET /api/audit-log` and its
+export, `GET /api/emails` and `GET /api/credentials`. They filter on the row's `created_at` (for credentials, the upload time):
+
+- `from` and `to` are days on the clock of `tz`, both included, either one alone. Same checks and same 400s as above.
+- `tz` is an IANA zone name such as `America/Santo_Domingo`, the viewer's device zone, so a day matches what the screen
+  prints. Default and empty: `UTC`. An unknown name is a 400 `{ "error": "tz: must be a time zone name like America/Santo_Domingo" }`.
+- With no `from` and no `to`, `tz` does nothing and the answer is exactly what it was before. The range is
+  `created_at >= from at 00:00 in tz` and `created_at < (to + 1 day) at 00:00 in tz`, so the `created_at` indexes serve it.
+- Scope is unchanged: an agency, a nurse and the admin still see only their own rows. The audit export row records the window.
 
 #### Search and sort
 
@@ -573,7 +583,7 @@ unknown one by time until `pnpm db:seed` rewrites them. Seed right after the dep
 
 #### CSV export
 
-`GET /api/audit-log/export` and `GET /api/timesheets/export` take the same filters, `q`, `sort` (and, for timesheets, `from` and `to`) as
+`GET /api/audit-log/export` and `GET /api/timesheets/export` take the same filters, `q`, `sort` (and `from` and `to`; the audit log also `tz`) as
 their lists and run the same code, so a file always matches what the list shows. `limit` and
 `offset` are ignored: the file has every matching row, with no cap, and `X-Total-Count` has the
 count. Bad input is a normal JSON error. The answer is `text/csv; charset=utf-8` with

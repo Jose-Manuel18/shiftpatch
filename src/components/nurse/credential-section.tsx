@@ -30,6 +30,7 @@ import { BarSpacer, CountText, ListBar, Pager } from "@/components/list/list-bar
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { Section } from "@/components/list/section";
 import { useListData, useListUrl } from "@/components/list/use-list";
+import { DateWindowControl, WindowCount, useRecordsWindow } from "@/components/list/date-window";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useMarked, usePageSync } from "@/components/list/sync";
 import { ScrollX } from "@/components/list/scroll-x";
@@ -42,7 +43,9 @@ export function CredentialSection() {
   const { state, href, go } = useListUrl(CREDS_LIST);
   const { tick, mark, refreshAll } = usePageSync();
 
-  const query = useMemo(() => toApiQuery(state, CREDS_LIST), [state]);
+  const dates = useRecordsWindow("creds");
+  const windowKey = JSON.stringify(dates.query);
+  const query = useMemo(() => ({ ...toApiQuery(state, CREDS_LIST), ...(JSON.parse(windowKey) as Record<string, string>) }), [state, windowKey]);
   const queryKey = JSON.stringify(query);
   const list = useListData<Credential>({ queryKey, refreshKey: tick, load: (signal) => fetchList<Credential>("/api/credentials", "credentials", query, signal) });
   useClampPage(list, state, go);
@@ -58,9 +61,10 @@ export function CredentialSection() {
           refreshAll();
         }}
       />
-      <ListBar label="Credentials">
+      <ListBar label="Credentials" filters={Number(dates.on)}>
+        <DateWindowControl prefix="creds" kind="records" label="your credentials, by upload date" window={dates.window} go={dates.go} />
         <BarSpacer />
-        <CountText state={state} shown={list.rows.length} total={list.total} />
+        <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={dates.range} />} />
         <Pager state={state} total={list.total} label="credentials" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
       </ListBar>
       <ListBody
@@ -69,6 +73,7 @@ export function CredentialSection() {
         noun="credentials"
         q=""
         filtered={false}
+        dated={dates.dated}
         empty={{ title: "No credential on record.", text: "Upload your license above. An admin reviews it before you can claim." }}
         skeleton={<SkeletonRows widths={[10, 6, 4]} />}
         onClearSearch={() => undefined}

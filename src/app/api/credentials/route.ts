@@ -6,6 +6,7 @@ import { reportAfterResponse } from "@/lib/analytics/server";
 import { audit } from "@/lib/audit";
 import { requireUser } from "@/lib/auth";
 import { CREDENTIAL_SORT_FIELDS, listCredentials, MAX_FILE_BYTES, selectCredentials } from "@/lib/credentials";
+import { withInstantWindow } from "@/lib/date-window";
 import {
   HttpError,
   json,
@@ -74,7 +75,7 @@ export const POST = route(async (request: Request) => {
   return json(created, 201);
 });
 
-const Query = z.object({
+const Query = withInstantWindow({
   ...pageQuery,
   ...searchQuery,
   ...sortQuery(CREDENTIAL_SORT_FIELDS),
@@ -94,6 +95,9 @@ export const GET = route(async (request: Request) => {
     sort: query.sort,
     limit: query.limit ?? 50,
     offset: query.offset,
+    from: query.from,
+    to: query.to,
+    tz: query.tz,
   });
   return json({ credentials: rows }, 200, totalHeader(total));
 });

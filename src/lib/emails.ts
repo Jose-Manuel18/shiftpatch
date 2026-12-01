@@ -2,13 +2,14 @@ import { and, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { emailKind, emailLog, emailStatus, users } from "@/db/schema";
+import { inInstantWindow, withInstantWindow, type InstantWindow } from "./date-window";
 import { orderFor, pageQuery, searchQuery, sortQuery, type Sort } from "./http";
 import { search } from "./search";
 
 export const EMAIL_SORT_FIELDS = ["createdAt", "kind", "status", "subject", "recipientName"] as const;
 
 /** The query string of `GET /api/emails`. An empty `kind` or `status` means no filter, like an empty `q`. */
-export const emailQuery = z.object({
+export const emailQuery = withInstantWindow({
   ...pageQuery,
   ...searchQuery,
   ...sortQuery(EMAIL_SORT_FIELDS),
@@ -16,7 +17,7 @@ export const emailQuery = z.object({
   status: z.enum(emailStatus.enumValues).optional().or(z.literal("").transform(() => undefined)),
 });
 
-type EmailFilter = {
+type EmailFilter = InstantWindow & {
   kind?: (typeof emailKind.enumValues)[number];
   status?: (typeof emailStatus.enumValues)[number];
   /** Case-insensitive "contains" on the subject, the recipient's address and the recipient's name. Not the body. */
@@ -31,6 +32,7 @@ export async function listEmails(filter: EmailFilter = {}) {
   const conditions: (SQL | undefined)[] = [];
   if (filter.kind) conditions.push(eq(emailLog.kind, filter.kind));
   if (filter.status) conditions.push(eq(emailLog.status, filter.status));
+  conditions.push(inInstantWindow(emailLog.createdAt, filter));
   conditions.push(
     search(filter.q, {
       table: emailLog,

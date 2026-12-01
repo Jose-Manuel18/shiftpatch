@@ -79,3 +79,9 @@ export const EyeOffIcon = () => (
     <path d="M9.6 11.95A6.9 6.9 0 0 1 8 12.25C3.8 12.25 1.5 8 1.5 8a11.3 11.3 0 0 1 2.75-3.15" />
   </Icon>
 );
+export const CalendarIcon = () => (
+  <Icon>
+    <rect x="2.5" y="3.25" width="11" height="10.25" rx="1.5" />
+    <path d="M2.5 6.5h11M5.5 1.75v2.5M10.5 1.75v2.5" />
+  </Icon>
+);

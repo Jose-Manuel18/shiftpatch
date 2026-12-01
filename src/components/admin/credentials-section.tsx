@@ -16,6 +16,7 @@ import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
 import { useMarked, usePageSync, useReportUpdated } from "@/components/list/sync";
+import { DateWindowControl, WindowCount, useRecordsWindow } from "@/components/list/date-window";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { useAction } from "@/components/ui/banner";
@@ -45,15 +46,16 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
   const { state, href, go } = useListUrl(config);
   const { tick, refreshAll, mark } = usePageSync();
 
+  const dates = useRecordsWindow("credentials");
   const scope: Record<string, string> = nurseId ? { nurseId } : {};
-  const query = { ...toApiQuery(state, config), ...scope };
+  const query = { ...toApiQuery(state, config), ...scope, ...dates.query };
   const list = useListData<Credential>({
     queryKey: JSON.stringify(query),
     refreshKey: tick,
     load: (signal) => fetchList<Credential>("/api/credentials", "credentials", query, signal),
   });
   useClampPage(list, state, go);
-  const counts = useFilterCounts({ path: "/api/credentials", param: "status", values: STATUSES, q: state.q, tick, extra: scope });
+  const counts = useFilterCounts({ path: "/api/credentials", param: "status", values: STATUSES, q: state.q, tick, extra: { ...scope, ...dates.query } });
   const marked = useMarked(list.rows.map((credential) => credential.id));
 
   useReportUpdated(list.updatedAt);
@@ -65,7 +67,7 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
 
   return (
     <Section id="credentials" title="Credentials" hint="Open the file, then approve or reject. Only an approved credential lets a nurse claim.">
-      <ListBar label="Credentials" filters={Number(state.filter !== (config.defaultFilter ?? ALL))}>
+      <ListBar label="Credentials" filters={Number(state.filter !== (config.defaultFilter ?? ALL)) + Number(dates.on)}>
         <StatusFilter
           label="Filter credentials by status"
           current={state.filter}
@@ -73,8 +75,9 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
           items={[...STATUSES.map((status) => ({ value: status, label: status, count: counts?.[status] })), { value: ALL, label: "all", count: counts?.[ALL] }]}
         />
         <SearchField name="credentials.q" label="Search credentials" placeholder={nurseId ? "Search file name" : "Search nurse or file name"} value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
+        <DateWindowControl prefix="credentials" kind="records" label="credentials, by upload date" window={dates.window} go={dates.go} />
         <BarSpacer />
-        <CountText state={state} shown={list.rows.length} total={list.total} />
+        <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={dates.range} />} />
         <Pager state={state} total={list.total} label="credentials" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
       </ListBar>
       <TableFrame busy={list.refreshing}>
@@ -143,6 +146,7 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
         q={state.q}
         searchHint="Search finds a nurse's name or id, or a file name."
         filtered={state.filter !== ALL && (nurseId !== undefined || state.filter !== "pending")}
+        dated={dates.dated}
         empty={
           state.filter === "pending" && !nurseId
             ? { title: "Nothing to review.", text: "A new upload from a nurse shows here." }

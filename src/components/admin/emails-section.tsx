@@ -18,6 +18,7 @@ import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
 import { SortSelect } from "@/components/list/sort-select";
 import { usePageSync, useReportUpdated } from "@/components/list/sync";
+import { DateWindowControl, WindowCount, useRecordsWindow } from "@/components/list/date-window";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { ShiftId } from "@/components/shifts/shift-cells";
@@ -72,8 +73,9 @@ export function EmailsSection() {
   const { status, go: goStatus } = useStatusFilter();
   const { tick } = usePageSync();
   const [mode, setMode] = useState<EmailMode | undefined>();
+  const dates = useRecordsWindow("emails");
 
-  const query = { ...toApiQuery(state, EMAILS_LIST), ...(status === ALL ? {} : { status }) };
+  const query = { ...toApiQuery(state, EMAILS_LIST), ...(status === ALL ? {} : { status }), ...dates.query };
   const list = useListData<EmailRow>({
     queryKey: JSON.stringify(query),
     refreshKey: tick,
@@ -85,11 +87,11 @@ export function EmailsSection() {
     },
   });
   useClampPage(list, state, go);
-  const counts = useFilterCounts({ path: "/api/emails", param: "kind", values: KINDS, q: state.q, tick, extra: status === ALL ? undefined : { status } });
+  const counts = useFilterCounts({ path: "/api/emails", param: "kind", values: KINDS, q: state.q, tick, extra: { ...(status === ALL ? {} : { status }), ...dates.query } });
 
   useReportUpdated(list.updatedAt);
 
-  const narrowing = Number(state.filter !== ALL) + Number(status !== ALL);
+  const narrowing = Number(state.filter !== ALL) + Number(status !== ALL) + Number(dates.on);
 
   return (
     <Section
@@ -116,9 +118,10 @@ export function EmailsSection() {
           </select>
         </label>
         <SearchField name="emails.q" label="Search emails" placeholder="Search recipient or subject" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
+        <DateWindowControl prefix="emails" kind="records" label="emails" window={dates.window} go={dates.go} />
         <SortSelect always label="emails" name="emails.sort" value={state.sort} options={SORTS} onSort={(sort) => go({ sort })} />
         <BarSpacer />
-        <CountText state={state} shown={list.rows.length} total={list.total} />
+        <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={dates.range} />} />
         <Pager state={state} total={list.total} label="emails" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
       </ListBar>
       <TableFrame busy={list.refreshing}>
@@ -170,10 +173,11 @@ export function EmailsSection() {
       <ListBody
         data={list}
         subject="emails"
-        noun={narrowing > 0 ? "emails with those filters" : "emails"}
+        noun={narrowing - Number(dates.on) > 0 ? "emails with those filters" : "emails"}
         q={state.q}
         searchHint="Search finds a recipient's name or address, or a word of the subject."
         filtered={narrowing > 0}
+        dated={dates.dated}
         empty={{ title: "No emails yet.", text: "When a nurse claims or cancels a shift, or a credential is reviewed, its email is kept here." }}
         skeleton={<SkeletonRows widths={[9, 12, 6]} />}
         onClearSearch={() => go({ q: "" })}
