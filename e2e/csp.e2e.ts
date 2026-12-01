@@ -132,6 +132,10 @@ test.describe("Content-Security-Policy", () => {
     const opened = nextDownload(page);
     await credentials.getByRole("link", { name: "license.pdf" }).click();
     expect((await opened).suggestedFilename()).toBe("license.pdf");
+    // The preview frames a blob: copy of the file (frame-src blob:), with no violation.
+    await credentials.getByRole("button", { name: /^Preview/ }).click();
+    await expect(page.getByRole("dialog", { name: "license.pdf" }).locator("iframe")).toHaveAttribute("src", /^blob:/);
+    await page.keyboard.press("Escape");
     await credentials.getByRole("button", { name: /^Approve/ }).click();
     await expect(page.getByTestId("notification-banner")).toHaveText("Credential approved");
 

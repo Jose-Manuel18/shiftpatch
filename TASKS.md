@@ -433,7 +433,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   `tests/volume.test.ts` (12,003 shifts, 12,000+ people, 50,000 audit rows; every new parameter probed, all within budget).
   Depends on: F19.
 
-- [ ] **F21. The credential form uploads only when its button is pressed.** Asked by the owner 2026-11-30 ("when you
+- [x] **F21. The credential form uploads only when its button is pressed.** Merged in pull request #73 (2026-11-30). Asked by the owner 2026-11-30 ("when you
   choose a file and then choose a date it automatically uploads the credential... what if I choose the wrong dates?"
   and "just let me press the button once I'm ready... disabled button also while the file and date are not selected").
   It replaces the owner's 2026-11-26 decision that the form also uploads by itself 600 ms after both fields are set. Now
@@ -441,6 +441,15 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   until a file is chosen and the date is a full date. The test IDs stay where they were. `docs/DESIGN.md` ("Buttons",
   owner decision 4 and "Nurse") and the browser tests are updated.
   Depends on: F2.
+
+- [ ] **F22. The admin previews a credential's file before reviewing it.** Asked by the owner 2026-11-30 ("would love to have a
+  preview for the credentials on the admin site"). "Preview" on each row of the admin's Credentials list (and a nurse's record
+  page) opens the file in a dialog: the file name, nurse, expiry (with `expired`), status, the file itself (a PDF in the browser's
+  viewer, a PNG or JPEG fitted whole), "Download", and "Approve" and "Reject" while it is pending. The credential's own page shows
+  the file beside its facts for the admin. No new route: the page fetches the existing private file route with the session cookie
+  and shows a `blob:` copy typed PDF, PNG or JPEG only, so the page policy gets `frame-src blob:` (`src/lib/csp.ts`, README
+  "Security headers"). `ReviewButtons` moves to its own file. `docs/DESIGN.md` ("Admin" and "Record pages") is updated.
+  Depends on: F4, F11, I5, F21 (pull request #73: the tests press the upload button).
 
 ## Delivery
 

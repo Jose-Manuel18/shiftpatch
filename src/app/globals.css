@@ -2422,6 +2422,130 @@
   dialog.palette::backdrop {
     background: color-mix(in oklch, var(--ink) 28%, transparent);
   }
+
+  /* The admin's credential preview (F22): the same overlay as the quick jump, wide and tall enough to read a license. */
+  dialog.preview {
+    width: min(64rem, calc(100vw - 2rem));
+    height: min(52rem, calc(100dvh - 2rem));
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-overlay);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--shadow-overlay);
+    overflow: hidden;
+  }
+  dialog.preview[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  dialog.preview::backdrop {
+    background: color-mix(in oklch, var(--ink) 28%, transparent);
+  }
+  .preview-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1rem 0.75rem 0.5rem 1.25rem;
+  }
+  .preview-title {
+    flex: 1;
+    min-width: 0;
+  }
+  .preview-title h2 {
+    margin: 0;
+    font-size: var(--text-heading);
+    overflow-wrap: anywhere;
+  }
+  .preview-title .sub {
+    margin: 0.25rem 0 0;
+    color: var(--ink-muted);
+    font-size: var(--text-label);
+  }
+  .preview-close {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+  .preview-close:hover {
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .preview-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+    margin: 0;
+    padding: 0 1.25rem 0.75rem;
+  }
+  .preview-facts > div {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .preview-facts dt {
+    color: var(--ink-muted);
+    font-size: var(--text-label);
+  }
+  .preview-facts dd {
+    margin: 0;
+  }
+  .preview-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem;
+  }
+  .preview-spacer {
+    flex: 1;
+  }
+  /* The file itself, in the dialog and on the credential's page. A PDF fills its frame; an image fits whole, never cropped. */
+  .file-view {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: min(70vh, 48rem);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-card);
+    background: var(--sunken);
+    overflow: hidden;
+  }
+  dialog.preview .file-view {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    border-inline: 0;
+    border-radius: 0;
+  }
+  .file-view iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: var(--paper);
+  }
+  .file-view img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  .file-view.is-empty {
+    padding: 2rem;
+    text-align: center;
+  }
   .palette .q {
     display: flex;
     align-items: center;
