@@ -4,7 +4,7 @@
 // Dates are `YYYY-MM-DD` with no time zone (AGENTS.md rule 5). "Today" is the date on the person's own device, so a
 // preset is worked out from the device's clock each time the list asks (the 15-second refresh included).
 
-export type ShiftPreset = "today" | "tomorrow" | "week" | "next-week" | "month" | "next-month";
+export type ShiftPreset = "upcoming" | "today" | "tomorrow" | "week" | "next-week" | "month" | "next-month";
 export type TimesheetPreset = "week" | "last-week" | "month" | "last-month";
 export type RecordPreset = "today" | "yesterday" | "last-7" | "last-30" | "month" | "last-month";
 export type Preset = ShiftPreset | TimesheetPreset | RecordPreset;
@@ -27,6 +27,8 @@ export type WindowOption = { value: DatesChoice; label: string };
 export const WINDOW_OPTIONS: Record<WindowKind, WindowOption[]> = {
   shifts: [
     { value: "", label: "All dates" },
+    // F20: today and every later date. Never the default, so the October 2026 seed shifts stay in view (rule 19).
+    { value: "upcoming", label: "Upcoming" },
     { value: "today", label: "Today" },
     { value: "tomorrow", label: "Tomorrow" },
     { value: "week", label: "This week" },
@@ -91,10 +93,12 @@ export function mondayOf(iso: string): string {
   return toIso(addDays(date, -sinceMonday));
 }
 
-/** The dates a preset means on the day `today`. */
-export function presetRange(preset: Preset, today: string): Required<DateRange> {
+/** The dates a preset means on the day `today`. Only "Upcoming" is open at one end: from today on. */
+export function presetRange(preset: Preset, today: string): DateRange {
   const day = parse(today);
   switch (preset) {
+    case "upcoming":
+      return { from: today };
     case "today":
       return { from: today, to: today };
     case "tomorrow": {

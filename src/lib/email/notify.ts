@@ -4,7 +4,7 @@ import { credentials, emailLog, users } from "@/db/schema";
 import { pgErrorCode } from "../http";
 import type { Shift } from "../shifts";
 import { cancelledDrafts, claimedDrafts, reviewedDraft, type CancelReason, type Draft, type Person } from "./messages";
-import { DAILY_SEND_CAP, emailConfig, planDelivery, SENDING } from "./delivery";
+import { dailySendCap, emailConfig, planDelivery, SENDING } from "./delivery";
 import type { PendingSend } from "./send";
 
 // The three places a notification starts (B8): a claim, a cancel and a credential review. Each is called by its route right
@@ -46,14 +46,17 @@ async function quietly(tx: Tx, build: (sp: Tx) => Promise<Draft[]>): Promise<Pen
       const config = emailConfig();
       // The daily cap counts what already went to the provider (or waits to) since 00:00 UTC, read under a lock that lasts to the
       // end of the transaction, so two claims at the same moment cannot both take the last slot.
+      // F20: with no cap (`EMAIL_DAILY_CAP=0` or `unlimited`) nothing is counted, so no lock is taken and claims never queue here.
+      const cap = dailySendCap();
       let slots = 0;
-      if (config.transport.sends) {
+      if (config.transport.sends && cap === undefined) slots = Number.POSITIVE_INFINITY;
+      else if (config.transport.sends && cap !== undefined) {
         await sp.execute(sql`select pg_advisory_xact_lock(${SEND_COUNT_LOCK})`);
         const [{ used }] = await sp
           .select({ used: count() })
           .from(emailLog)
           .where(and(gte(emailLog.createdAt, sql`(date_trunc('day', timezone('utc', now())) at time zone 'utc')`), or(ne(emailLog.status, "held"), eq(emailLog.reason, SENDING))));
-        slots = Math.max(0, DAILY_SEND_CAP - used);
+        slots = Math.max(0, cap - used);
       }
       const plans = drafts.map((draft) => {
         const plan = planDelivery({ to: draft.to.email, toName: draft.to.name, subject: draft.subject, body: draft.body }, config, slots);

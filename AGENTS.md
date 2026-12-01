@@ -136,11 +136,16 @@ The spec defines none of these. `README.md` lists every route and its parameters
     first; the row is kept, marked deleted, and every list, count and lookup leaves it out), one credential (`GET /api/credentials/:id`, the list's shape without the file, owner nurse and admin,
     rule 54 for a nurse; owner approved 2026-11-28), the directory (`GET /api/directory`: `ids` or `q`, answering `{ people: [{ id, name, role }] }`;
     the admin sees everyone, an agency every agency and the nurses of its own shifts, a nurse every agency and themself;
-    people a caller may not see are left out, never a 403), and the opt-in cookie sign-in (login with `X-Auth-Mode: cookie`).
+    people a caller may not see are left out, never a 403; F20: `q` also matches the id, and for the admin the email, and the admin
+    alone may `browse=1` through everyone, answering `{ people, total }`, any other role 403), and the opt-in cookie sign-in (login with `X-Auth-Mode: cookie`).
     Routes also accept that cookie when there is no `Authorization` header (the header wins), and a
     cookie request that changes data from another origin is a 403. The spec's header flow is unchanged.
 37. Filters, search, sort and paging (`status`, `claimedBy`, `q`, `sort`, `limit`, `offset`, total in
-    `X-Total-Count`) are optional, and so is a date window (`from` and `to`, `YYYY-MM-DD`, both
+    `X-Total-Count`) are optional. So are the F20 additions (task F20, 2026-11-30): `role` on the two spec shift lists (one role, any
+    case); `includeCounts=1` on credentials, cancellations, the audit log, emails and the directory's browse (`counts` in the body);
+    `action` on the audit log and its export; `status` for a nurse on their own credentials; the admin's `nurseId` and `agencyId` on
+    cancellations; `X-Total-Hours` on timesheets; and `q` on the spec shift lists also finding the holding nurse's name, for the
+    admin and inside an agency's own list only. And so is a date window (`from` and `to`, `YYYY-MM-DD`, both
     inclusive, on the shift's start date; also on timesheets, their export and the two shift counts; and, on
     `created_at` with `tz`, an IANA time zone name defaulting to UTC, on cancellations, credentials, the
     audit log and its export, and the email log).

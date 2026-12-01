@@ -203,7 +203,8 @@ test.describe("keyboard", () => {
     await signIn(page, PEOPLE.nurse1);
     await expect(page.getByTestId("shift-claim-button").first()).toBeVisible();
     await page.keyboard.press("/");
-    await expect(section(page, "Open shifts").getByRole("searchbox")).toBeFocused();
+    // My shifts is the section being read at the top of the page, and since F20 it has a search of its own.
+    await expect(section(page, "My shifts").getByRole("searchbox")).toBeFocused();
   });
 
   test("a claim made from the keyboard leaves focus in the list, on a row and not on a button", async ({ page }) => {

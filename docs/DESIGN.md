@@ -580,6 +580,9 @@ One small group of three, in the signed-in top bar: **System**, **Light**, **Dar
   heading: a listbox may hold only groups and options. On a phone there is no Escape key and the results can cover the
   backdrop, so a "Close" button (an X, 44 px, named "Close search") sits at the end of the field, lines are 44 px tall
   and the key hints are left out.
+  F20: shifts come latest date first. An agency finds only its own shifts (another agency's shift is not its work). The admin
+  also finds a person by id or email. When the server found more than a group shows, its name says so: "People · showing 6
+  of 420", "Shifts · showing 6 of 1,850", so the person knows to type more.
 
 ### The banner
 
@@ -636,6 +639,11 @@ The signature component, and the one the automated checks read most.
   under the list.
 - **Selection** (agency and admin shift lists): a checkbox on each filled shift. When any is ticked,
   the bar swaps to "3 filled shifts selected", a reason, "Cancel 3 shifts" and "Clear selection".
+  One ticked shift cancels in one click (rule 32). F20: two or more ask once more, inline, the way Delete does: "Cancel 3
+  shifts" turns into "Confirm cancel 3 shifts" and "Keep selected" (Escape keeps them too), because every one of those nurses
+  is told at once. While the cancels run, the count reads "Cancelling 8 of 25…".
+- **Export CSV** (F20): a file of more than 5,000 lines asks once, inline: "Download 12,400 rows" and "Keep". A smaller one
+  downloads at once.
 
 ### The bar on a phone
 
@@ -810,7 +818,7 @@ on "mine / today" and never on everyone at once. Each screen applies it as far a
 
 - "Mine" is built in. A nurse's page is their shifts, credential and hours. An agency's page is its
   own shifts. The admin's credential list opens on `pending`, their inbox.
-- Nothing shows "everyone at once": every list is one page of 10 or 25 rows with a count.
+- Nothing shows "everyone at once": every list is one page of 5 rows (F20) with a count.
 - "Today" cannot be the default. The spec's seed shifts are all dated October 2026, in the past, and
   must stay claimable (AGENTS.md rule 19): the automated checks look for them in the open-shifts
   list. A default of "from today" would hide the very rows the checks click.
@@ -830,7 +838,7 @@ dates. It is a filter the person turns on. It is never the default.
   brand tint, and a small cross beside it ("Show all dates for {list}") clears it. The button opens a panel (a dialog
   named "Dates for {list}"):
   - Quick choices on the left. They apply at once and close the panel.
-    - Shift lists: All dates, Today, Tomorrow, This week, Next week, This month, Next month.
+    - Shift lists: All dates, Upcoming (today on, F20), Today, Tomorrow, This week, Next week, This month, Next month.
     - Timesheets: All dates, This week, Last week, This month, Last month. Payroll asks for a closed week or month.
     - Lists of things that happened (cancellations, credentials, emails, the audit log): All dates, Today, Yesterday,
       Last 7 days, Last 30 days, This month, Last month.
@@ -870,19 +878,29 @@ Example: `/admin?shifts.status=open&shifts.sort=date&audit.outcome=denied&audit.
 to the default is left out. Filters are links, so "open in a new tab" works. Back, forward and reload
 keep the place. Changing a filter or a search sets that list's page back to 1.
 
-**Paging.** The first list on a page shows 25 rows, the others 10. "Rows" offers 10, 25, 50 and 100
-(the API's limit). The arrows and "Rows" appear only when the list has more than one page. The count
-always shows: "Showing 3 of 3", or "Showing 26–50 of 6,002".
+**Paging (F20, owner 2026-11-30).** Every list opens on 5 rows, so a role page that stacks six lists stays short at first
+paint, with every section and test ID in it. "Rows" offers 5, 10, 15, 25, 50 and 100 (the API's limit). The pager is always
+in the bar above the list, even with one page, so a person always sees where they are: "Rows", then the previous arrow, the
+page numbers and the next arrow. The numbers are the first page, the last, and the ones next to the current one, with a gap
+for the rest: `1 … 4 5 6 … 2,000`. The current page is an ink fill marked `aria-current="page"`; an arrow with nowhere to go
+is drawn muted and is not a stop. Past 7 pages a "Go to page" field follows (Enter goes; a number past the end goes to the
+last page). Every page is a link with its own address. The count always shows: "Showing 3 of 3", or "Showing 26–50 of
+6,002". A filter's number of 10,000 or more is short, `12.4k` or `1.2M`, so a half-page bar keeps its rows; the exact number
+is its tooltip and is read out. On a phone the numbers give way to the arrows alone, and "Rows", "Go to page" and a one-page
+list's pager wait behind "Filters", so the pinned bar keeps its height.
 
 **Fresh data.** Every list on a role page asks again every 15 seconds while the tab is visible, and
 when the tab gets focus (kept by the owner, 2026-11-26). The agency and admin page heads say when ("Updated 14:07:19", the viewer's
 clock). Background 15-second polls, focus refreshes and post-action syncs run silently in place so the page never flickers or dims
 (owner decision, 2026-11-27, F10). A refresh never moves focus, never scrolls, never clears the banner, and waits while rows are
 selected or a request for that list is running. A row that changed is marked for a moment.
+F20: the background refresh runs only for the sections on screen (within 200 px of the window). A section scrolled away stops
+asking, and asks at once when it comes back if its rows are older than 15 seconds. Every list still loads on the first paint.
 
 **Counts.** The numbers in a shift filter come from the two counts routes. The numbers in the other
-filters (credential status, cancel reason, audit outcome) come from `X-Total-Count` on a `limit=1`
-request per value. Nothing is counted in the browser.
+filters (credential status, cancel reason, audit outcome, email kind, people's role) come in the same answer as the rows
+(`includeCounts=1`, F20), where they used to be one `limit=1` request per value every 15 seconds. Nothing is counted in the
+browser.
 
 **Names.** The spec's shift shape gives `claimedBy` as an id. A name is better, so a small component
 shows the person's name once it is known (from the directory route in B14) and the id until then.
@@ -935,8 +953,9 @@ open "Filters", and returns focus to what opened it.
   that took its place when it is not, and to the section's heading when the list is now empty. It
   lands on the row, never on a button: a key still held down must not claim or cancel the next
   shift. Nothing scrolls, and nothing moves if the person has already focused something else.
-- **Paging keeps focus.** On the first and the last page one arrow is not there. When the arrow just
-  used goes away, focus moves to the other one.
+- **Paging keeps focus.** On the first and the last page one arrow is muted and is not a stop. When the
+  link just used goes away (that arrow, or the page number that is now the current page), focus moves to
+  the current page's number, or on a phone to the arrow that is left.
 - **Focus is not hidden.** A control in a list that takes focus is scrolled clear of the banner, the
   section links and its section's bar, whichever way Tab is going (WCAG 2.2, 2.4.11).
 - **No traps.** The quick jump is a native `<dialog>`, which holds Tab while it is open and gives it
@@ -998,10 +1017,10 @@ Timesheets. Under 1024 px they are one column in this order.
 
 | # | Section | Lists | Bar | Request |
 |---|---|---|---|---|
-| 1 | My shifts | Shifts this nurse holds, latest first, 10 rows | Dates; sort; count; paging | `GET /api/shifts?claimedBy={me}&sort=-date` |
-| 2 | Open shifts | Every open shift from every agency, soonest first, 25 rows | Search (role, agency, shift id); dates; sort by date, role or agency; count; paging | `GET /api/shifts?status=open&sort=date` |
-| 3 | Credential | The upload form, then this nurse's credentials, newest first, 10 rows | The form itself | `GET /api/credentials`, `POST /api/credentials` |
-| 4 | Timesheets | One line per shift this nurse filled up to today, latest first, 10 rows | Search; dates; sort by date or hours; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
+| 1 | My shifts | Shifts this nurse holds, latest first, 5 rows | Search (agency, role, shift id; F20); dates; sort; count; paging | `GET /api/shifts?claimedBy={me}&sort=-date` |
+| 2 | Open shifts | Every open shift from every agency, soonest first, 5 rows | Search (role, agency, shift id); role (one role, any case, with RN, LPN and CNA offered as you type; F20); dates (with "Upcoming", F20); sort by date, role or agency; count; paging | `GET /api/shifts?status=open&sort=date` |
+| 3 | Credential | The upload form, then this nurse's credentials, newest first, 5 rows | The form itself | `GET /api/credentials`, `POST /api/credentials` |
+| 4 | Timesheets | One line per shift this nurse filled up to today, latest first, 5 rows | Search; dates; sort by date or hours; count with the hours of every matching line (F20); paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
 
 | Test ID | Element |
 |---|---|
@@ -1130,12 +1149,13 @@ updated.
 
 | # | Section | Lists | Bar | Request |
 |---|---|---|---|---|
-| 1 | Shifts | Every shift from every agency, latest date first, 25 rows | Status filter with counts (all, open, filled); search (agency, role, shift id); dates; "N reopened by a cancel" when above zero (a link to section 3); count; paging | `GET /api/shifts?sort=-date`, `GET /api/shifts/counts` |
-| 2 | Credentials | Uploads to review. Opens on `pending`, newest first, 10 rows | Status filter with counts (pending, approved, rejected, all); search (nurse, file name); count; paging | `GET /api/credentials?status=pending` |
-| 3 | Cancellations | Every cancel, newest first, 10 rows | Reason filter with counts; search (nurse, shift id); count; paging | `GET /api/cancellations` |
-| 4 | Audit log | Every change and refused attempt, newest first, 10 rows | Outcome filter with counts (all, ok, denied); search (actor, action, target); count; paging; Export CSV | `GET /api/audit-log`, `GET /api/audit-log/export` |
-| 5 | Timesheets | One line per filled shift up to today, latest first, 10 rows | Search (nurse, agency, role, shift id); dates; sort; count; paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
-| 6 | Emails | Every notification the app built, newest first, 10 rows | Kind filter with counts (all, claimed, cancelled, credential); status select (any, held, sent, failed); search (recipient, subject); count; paging | `GET /api/emails` |
+| 1 | Shifts | Every shift from every agency, latest date first, 5 rows | Status filter with counts (all, open, filled); search (agency, role, nurse, shift id); dates; "N reopened by a cancel" when above zero (a link to section 3); count; paging | `GET /api/shifts?sort=-date`, `GET /api/shifts/counts` |
+| 2 | Credentials | Uploads to review. Opens on `pending`, oldest first (F20: first in, first reviewed, so with several admins no upload waits for ever); every other status newest first; 5 rows | Status filter with counts (pending, approved, rejected, all); search (nurse, file name); count; paging | `GET /api/credentials?status=pending&sort=createdAt&includeCounts=1` |
+| 3 | Cancellations | Every cancel, newest first, 5 rows | Reason filter with counts; search (nurse, shift id); count; paging | `GET /api/cancellations?includeCounts=1` |
+| 4 | Audit log | Every change and refused attempt, newest first, 5 rows | Outcome filter with counts (all, ok, denied); action select (any, or one named action, F20); search (actor, action, target); count; paging; Export CSV | `GET /api/audit-log?includeCounts=1`, `GET /api/audit-log/export` |
+| 5 | Timesheets | One line per filled shift up to today, latest first, 5 rows | Search (nurse, agency, role, shift id); dates; sort; count with the hours of every matching line ("· 84.5 h total", F20); paging; Export CSV | `GET /api/timesheets?sort=-date`, `GET /api/timesheets/export` |
+| 6 | Emails | Every notification the app built, newest first, 5 rows | Kind filter with counts (all, claimed, cancelled, credential); status select (any, held, sent, failed); search (recipient, subject); count; paging | `GET /api/emails?includeCounts=1` |
+| 7 | People | Every nurse, agency and admin who signs in, by name, 5 rows (F20). A name opens the nurse's or the agency's page. The whole width, after the four records | Role filter with counts (all, nurses, agencies, admins); search (name, id, email); count; paging | `GET /api/directory?browse=1&includeCounts=1` |
 
 | Test ID | Element |
 |---|---|
@@ -1247,10 +1267,11 @@ An unknown id shows the server's "Shift not found" and the back link.
 
 **Nurse (`/nurses/[id]`), admin only.** Title: the nurse's name, id, and the same credential line as
 on the nurse's own page. Sections, built from the nurse page's own components: Credentials (with
-approve and reject), Shifts held (`claimedBy`), Timesheets (`nurseId`).
+approve and reject), Shifts held (`claimedBy`), Cancellations (F20: the shifts this nurse held and lost to a cancel,
+`nurseId`), Timesheets (`nurseId`).
 
 **Agency (`/agencies/[id]`), admin only.** Title: the agency's name and id. Sections, built from the
-agency page's components without the post form: Shifts with counts, Timesheets (`agencyId`).
+agency page's components without the post form: Shifts with counts, Cancellations (F20, `agencyId`), Timesheets (`agencyId`).
 
 **Credential (`/credentials/[id]`), the nurse it belongs to and the admin (task F11, owner 2026-11-28).**
 An agency goes to its own page. Loads from `GET /api/credentials/:id`. Title: the credential id in the

@@ -9,7 +9,8 @@ import { db } from "@/db/client";
 import { auditLog, emailLog, shifts, users } from "@/db/schema";
 import { seed } from "@/db/seed";
 import { isReservedAddress } from "@/lib/email/address";
-import { DAILY_SEND_CAP, emailConfig, modeOf, planDelivery, sendPlanned } from "@/lib/email/delivery";
+import { recorder } from "./recorder";
+import { DAILY_SEND_CAP, dailySendCap, emailConfig, modeOf, planDelivery, sendPlanned } from "@/lib/email/delivery";
 import { logOnly, mailjetTransport, type EmailTransport } from "@/lib/email/transport";
 import { callJson, type SeedUser } from "./api";
 
@@ -101,6 +102,17 @@ describe("sending interface", () => {
       expect(plan).toMatchObject({ status: "sending", demo: true, message: { to: "owner@demo.org", subject: "[demo] s" } });
       expect(plan.status === "sending" && plan.message.body).toBe(`This demo email was meant for Maria <${to}>.\n\nb`);
     }
+  });
+
+  it("reads the daily cap from EMAIL_DAILY_CAP: 50 by default, a whole number replaces it, 0 or unlimited turns it off (F20)", () => {
+    expect(dailySendCap({})).toBe(50);
+    expect(dailySendCap({ EMAIL_DAILY_CAP: "" })).toBe(50);
+    expect(dailySendCap({ EMAIL_DAILY_CAP: "2000" })).toBe(2000);
+    expect(dailySendCap({ EMAIL_DAILY_CAP: " 7 " })).toBe(7);
+    expect(dailySendCap({ EMAIL_DAILY_CAP: "0" })).toBeUndefined();
+    expect(dailySendCap({ EMAIL_DAILY_CAP: "Unlimited" })).toBeUndefined();
+    // A typo never turns the cap off.
+    for (const typo of ["-5", "1e3", "lots", "12.5"]) expect(dailySendCap({ EMAIL_DAILY_CAP: typo })).toBe(50);
   });
 
   it("past the daily cap a message is held with daily-cap", () => {
@@ -274,6 +286,29 @@ describe("sending, after the answer", () => {
     expect(outcomes).toHaveLength(51); // 17 rounds of 3: two for the claim, one for the cancel
     expect(outcomes.slice(0, DAILY_SEND_CAP).every((outcome) => outcome === "sent:demo-inbox")).toBe(true);
     expect(outcomes.at(-1)).toBe("held:daily-cap");
+  });
+
+  it("EMAIL_DAILY_CAP=2 holds the third send of the day (F20)", async () => {
+    mailjet({ EMAIL_DEMO_INBOX: DEMO, EMAIL_DAILY_CAP: "2" });
+    const fetchMock = fetchWith(ok);
+    await sentToday(1);
+    await claim("shift-1");
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((await rows()).slice(-2).map((row) => [row.status, row.reason])).toEqual([["sent", "demo-inbox"], ["held", "daily-cap"]]);
+  });
+
+  it("EMAIL_DAILY_CAP=unlimited sends past 50 and takes no lock (F20)", async () => {
+    mailjet({ EMAIL_DEMO_INBOX: DEMO, EMAIL_DAILY_CAP: "unlimited" });
+    const fetchMock = fetchWith(ok);
+    await sentToday(DAILY_SEND_CAP + 10);
+    recorder.on = true;
+    recorder.queries = [];
+    await claim("shift-1");
+    recorder.on = false;
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(recorder.queries.some((query) => query.sql.includes("pg_advisory_xact_lock(") && query.params.includes(8_017_001))).toBe(false);
   });
 
   it("yesterday's sends do not count against today", async () => {

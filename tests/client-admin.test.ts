@@ -3,7 +3,6 @@ import {
   actorText,
   auditExportHref,
   canReview,
-  countByValue,
   detailText,
   EMAIL_KIND_LABELS,
   emailModeText,
@@ -22,15 +21,6 @@ describe("reviewing a credential", () => {
 
   it("uses the fixed success lines", () => {
     expect(REVIEW_MESSAGES).toEqual({ approved: "Credential approved", rejected: "Credential rejected" });
-  });
-});
-
-describe("countByValue", () => {
-  it("counts each value and adds an 'all' that is their sum", async () => {
-    const asked: string[] = [];
-    const counts = await countByValue(["pending", "approved", "rejected"], async (value) => (asked.push(value), { pending: 3, approved: 5, rejected: 0 }[value] ?? 0));
-    expect(counts).toEqual({ pending: 3, approved: 5, rejected: 0, all: 8 });
-    expect(asked).toEqual(["pending", "approved", "rejected"]);
   });
 });
 

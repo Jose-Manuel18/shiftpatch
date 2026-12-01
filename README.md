@@ -218,6 +218,16 @@ rows of a big table, so a Seq Scan, or an index walked end to end, fails. It cov
 routes and both CSV exports, as each role, with every filter, `q`, every `sort` value, page 1 and deep pages. It also covers the
 email log (`GET /api/emails`, B8) and the analytics switch (`GET` and `PUT /api/me/analytics`, I7). It runs in about 13 seconds and is part of `pnpm verify`.
 
+F20 added probes for every new parameter: the admin's People list browsing 22,000 people by name (all, one role, the last page),
+the directory's search by id and by email, the shift search by a nurse's name (`q=Nurse 1` matches 1,111 nurses), the role
+filter in date order, the review inbox oldest first at any depth, the audit log's action filter, the admin's cancellations by
+nurse and by agency, `includeCounts` on every list that takes it, and the keyset CSV exports of the whole audit log (50,000 rows
+in about 400 ms). 
+
+**Database connections (F20).** Each server instance keeps a small pool: 5 connections, closed after 10 seconds idle
+(`src/db/client.ts`). Many instances run at once under load, so a small pool each keeps the total under Neon's limit, and Neon's
+pooled address multiplexes them further. `PG_POOL_MAX` and `PG_IDLE_TIMEOUT_MS` change both.
+
 A search (`q`) is allowed to read the rows that match it, because `X-Total-Count` has to touch every match too:
 its budget is `10 x (offset + limit) + 1,000 + 4 x matches`, and its time ceiling grows by `matches / 10,000`.
 `matches` is what `q` finds alone, within the caller's scope. A search that matches little gets the plain
@@ -339,11 +349,11 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | Route | Who | What |
 |---|---|---|
 | `POST /api/auth/login` | anyone | Returns `{ token, user }` |
-| `GET /api/shifts` | any role | Every shift, as `{ shifts }`. Optional `from` and `to` (see "Date window") |
+| `GET /api/shifts` | any role | Every shift, as `{ shifts }`. Optional `from` and `to` (see "Date window") and `role` (F20: one role, any case, exact: `role=rn`) |
 | `POST /api/shifts` | agency | Posts an open shift for the agency in the token |
 | `POST /api/shifts/:id/claim` | nurse | Claims an open shift |
 | `POST /api/shifts/:id/cancel` | holder nurse, owning agency, admin | Reopens a claimed shift. Body `{ reason: "no-show" \| "advance" }` |
-| `GET /api/agencies/:agencyId/shifts` | that agency, admin | That agency's shifts, as `{ agencyId, shifts }`. Optional `from` and `to` |
+| `GET /api/agencies/:agencyId/shifts` | that agency, admin | That agency's shifts, as `{ agencyId, shifts }`. Optional `from`, `to` and `role` |
 
 ### Added by us
 
@@ -354,19 +364,19 @@ Every route except login needs `Authorization: Bearer <token>` (or the opt-in se
 | `GET /api/me/analytics` | any role (own) | The person's "Don't measure my use" switch: `{ optOut, analyticsId, agencyGroup }`. `analyticsId` (the pseudonym PostHog knows them by) and `agencyGroup` (an agency user's group key) are `null` when they are opted out, a browser privacy signal (`Sec-GPC`, `DNT`) is on or there is no `ANALYTICS_ID_SECRET`. `optOut` is `true` when they never chose and `ANALYTICS_REQUIRE_CONSENT` is on. Never cached. See Analytics |
 | `PUT /api/me/analytics` | any role (own) | Body `{ "optOut": true \| false }`. Saves the switch and answers the same shape as `GET`. An audit row `me.analytics` for every change. 400 for any other body. The page `/privacy` (not an API route, public) has the switch |
 | `POST /api/credentials` | nurse | Uploads a credential. Form fields `file` (PDF, JPG or PNG) and `expiresOn` (`YYYY-MM-DD`). Starts as `pending` |
-| `GET /api/credentials` | nurse (own), admin (all) | `{ credentials }`. Admin filters: `status`, `nurseId`. Any role: `from`, `to`, `tz` on the upload time |
+| `GET /api/credentials` | nurse (own), admin (all) | `{ credentials }`. Filters: `status` (a nurse inside their own, F20), `nurseId` (admin). Any role: `from`, `to`, `tz` on the upload time, and `includeCounts` (see "Filter counts") |
 | `POST /api/credentials/:id/review` | admin | Body `{ decision: "approved" \| "rejected" }` |
 | `GET /api/credentials/:id` | owner nurse, admin | One credential, the same object the list returns (never the file), so a credential page can load on its own. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 `Credential not found`. Never cached |
 | `GET /api/credentials/:id/file` | owner nurse, admin | Downloads the file. A nurse gets 403 for any id that is not theirs, existing or not; the admin gets 404 for an unknown id |
-| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`, and the instant window (`from`, `to`, `tz`, see "Date window"). One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token. A blocked login (429) is one row per block, not one per try (see "Audit log caps") |
-| `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters, `q`, `sort`, `from`, `to` and `tz` as the list |
-| `GET /api/emails` | admin | `{ emails, mode }`, newest first: every notification the app built, with what became of it (see "Email notifications"). Filters: `kind` (`shift-claimed`, `shift-cancelled`, `credential-reviewed`), `status` (`held`, `sent`, `failed`), `from`, `to`, `tz`. Each row: `id, createdAt, recipientId, recipientName, recipientAddress, kind, subject, body, shiftId, credentialId, status, reason`. Default `limit` 50 |
-| `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift dated today or earlier, with `hours`. A nurse sees their own, an agency its own; the admin sees all and may filter by `nurseId` and `agencyId`. Optional `from` and `to` |
+| `GET /api/audit-log` | admin | `{ entries }`, newest first. Filters: `actorId`, `outcome`, `action` (F20: one exact action, such as `shift.claim`; empty means none), `includeCounts` (by outcome), and the instant window (`from`, `to`, `tz`, see "Date window"). One row per change and per refused attempt (403, 409, failed login, and 400 or 404 when signed in); none for requests without a valid token. A blocked login (429) is one row per block, not one per try (see "Audit log caps") |
+| `GET /api/audit-log/export` | admin | The audit log as a CSV file (see "CSV export"). Same filters (`action` too), `q`, `sort`, `from`, `to` and `tz` as the list |
+| `GET /api/emails` | admin | `{ emails, mode }`, newest first: every notification the app built, with what became of it (see "Email notifications"). Filters: `kind` (`shift-claimed`, `shift-cancelled`, `credential-reviewed`), `status` (`held`, `sent`, `failed`), `from`, `to`, `tz`, `includeCounts` (by kind). Each row: `id, createdAt, recipientId, recipientName, recipientAddress, kind, subject, body, shiftId, credentialId, status, reason`. Default `limit` 50 |
+| `GET /api/timesheets` | any role, scoped | `{ timesheets }`: one row per filled shift dated today or earlier, with `hours`. A nurse sees their own, an agency its own; the admin sees all and may filter by `nurseId` and `agencyId`. Optional `from` and `to`. F20: `X-Total-Hours` is the hours of every matching row, not only the page (`0` when none), counted in the same query as `X-Total-Count`; the JSON is unchanged |
 | `GET /api/timesheets/export` | any role, scoped | The timesheets as a CSV file, scoped exactly like the list (see "CSV export"). Same `from` and `to` |
-| `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason`, `from`, `to`, `tz` |
+| `GET /api/cancellations` | any role, scoped | `{ cancellations }`, newest first. Filters: `shiftId` (one id, or a comma list of up to 100), `reason`, `from`, `to`, `tz`, `includeCounts` (by reason). F20, the admin only: `nurseId` (the nurse who held the shift) and `agencyId`, for the record pages; anyone else's own scope wins over them |
 | `GET /api/shifts/:id` | any role | One shift in the spec's shape (the same object the lists return), so a shift page can load on its own. 404 `Shift not found`. Never cached |
 | `DELETE /api/shifts/:id` | owning agency, admin | Takes back an open shift (F18). 204, no body. 409 `Shift is filled. Cancel it before deleting it`; 404 `Shift not found`, also once deleted. The row stays with `deleted_at` set, so the audit log and cancellations still point at it; every list, count and lookup leaves it out, and the database refuses to fill it |
-| `GET /api/directory` | any role, scoped | `{ people: [{ id, name, role }] }` (`role` is `nurse`, `agency` or `admin`), sorted by name then id, total in `X-Total-Count`. Give **either** `ids` (a comma list of up to 100, which turns the ids the shapes carry into names) **or** `q` (part of a name, any case, at most 100 characters); neither, or both, is a 400. Optional: `role`, `limit` (1 to 100; default 50 with `q`, 100 with `ids`), `offset`. Never cached. Who sees whom: the admin sees everyone; an agency sees every agency and the nurses who hold one of its shifts or held one and cancelled; a nurse sees every agency and themself. A person the caller may not see is left out, like an unknown id: no 403, no hint they exist |
+| `GET /api/directory` | any role, scoped | `{ people: [{ id, name, role }] }` (`role` is `nurse`, `agency` or `admin`), sorted by name then id, total in `X-Total-Count`. Give **either** `ids` (a comma list of up to 100, which turns the ids the shapes carry into names) **or** `q` (part of a name or an id, any case, at most 100 characters; for the admin also part of an email, F20) **or**, for the admin only, `browse=1` (F20: everyone, a page at a time, for the People list; answers `{ people, total }`, and with `includeCounts=1` also `counts` by role; anyone else gets 403 `Forbidden` with a denied audit row, because browsing would walk every person to find the few they may see). Neither is a 400 `Give either ids or q`; `ids` with `q` or with `browse` is a 400. Optional: `role`, `limit` (1 to 100; default 50 with `q` or `browse`, 100 with `ids`), `offset`. Never cached. Who sees whom: the admin sees everyone; an agency sees every agency and the nurses who hold one of its shifts or held one and cancelled; a nurse sees every agency and themself. A person the caller may not see is left out, like an unknown id: no 403, no hint they exist |
 | `GET /api/shifts/counts` | any role | `{ counts: { open, filled, cancelled }, total }` across every agency. Optional `from` and `to` |
 | `GET /api/agencies/:agencyId/shifts/counts` | that agency, admin | `{ agencyId, counts: { open, filled, cancelled }, total }`. Optional `from` and `to` |
 
@@ -374,7 +384,16 @@ In the counts, `cancelled` means open now and reopened by a cancel. Those shifts
 `open`, so `open + filled = total`. A shift claimed again after a cancel is no longer `cancelled`.
 
 Our lists take `limit` (1 to 100, default 50) and `offset`, and return the full count in the
-`X-Total-Count` header. The two spec shift lists take the same parameters plus `status` (and
+`X-Total-Count` header.
+
+#### Filter counts
+
+F20: `includeCounts=1` on `GET /api/credentials` (by `status`), `GET /api/cancellations` (by `reason`), `GET /api/audit-log` (by
+`outcome`), `GET /api/emails` (by `kind`) and `GET /api/directory?browse=1` (by `role`) adds `counts` to the answer: `all` and one
+number per value of that filter, counted with the same scope, search, date window and other filters as the rows, but not the
+filter itself, so the numbers beside a filter never disagree with the list under it. It is one query (`count(*) filter (where ...)`)
+in the same request, which replaces the one `limit=1` request per value the screens used to send every 15 seconds. Without it, or
+with `includeCounts=0`, the answer is exactly as before. Any other value is a 400. The two spec shift lists take the same parameters plus `status` (and
 `claimedBy` on `GET /api/shifts`), but return every shift when no `limit` is given, as the spec asks.
 
 ### Pages and other addresses
@@ -456,7 +475,7 @@ Every list above also takes two optional parameters. Both are checked: a bad one
 
 | List | `q` looks in | `sort` values | Default order |
 |---|---|---|---|
-| `GET /api/shifts`, `GET /api/agencies/:agencyId/shifts` | shift id, role, agency name (not the nurse's name) | `id`, `date`, `role`, `agencyName`, `status` | Creation order |
+| `GET /api/shifts`, `GET /api/agencies/:agencyId/shifts` | shift id, role, agency name; F20: also the name of the nurse who holds it, for the admin, and for an agency inside its own list (never for a nurse, or an agency on `GET /api/shifts`: it would tell them who holds another agency's shift) | `id`, `date`, `role`, `agencyName`, `status` | Creation order |
 | `GET /api/credentials` | nurse name, nurse id, file name | `createdAt`, `expiresOn`, `nurseName`, `status` | Newest first |
 | `GET /api/audit-log` | actor name, action, target (not `detail`) | `createdAt`, `action`, `actorName` | Newest first |
 | `GET /api/timesheets` | shift id, role, nurse name, agency name | `date`, `hours`, `nurseName`, `agencyName` | Date, then start time |
@@ -500,7 +519,7 @@ controls, never to their recipients.
   |---|---|---|
   | `held` | `no-sending-service` | No service is configured (the default) |
   | `held` | `reserved-address` | The address can never receive mail: `example.com`, `example.net`, `example.org` and their subdomains, and anything under `.example`, `.test`, `.invalid` or `.localhost`. The spec's sample users all have one. It is never sent to directly, whatever service is on. With a service on and a demo inbox set, its email is sent to the demo inbox like every other (`sent`, `demo-inbox`); with no demo inbox, or no service, it stays held |
-  | `held` | `daily-cap` | Today's limit of 50 sends (UTC day, counted from this table: `sent`, `failed` and waiting rows) is used up |
+  | `held` | `daily-cap` | Today's limit of sends (50 unless `EMAIL_DAILY_CAP` says otherwise; UTC day, counted from this table: `sent`, `failed` and waiting rows) is used up |
   | `held` | `sending` | Written, waiting for its send after the response. A row left like this means the server stopped before the result was written |
   | `sent` | `demo-inbox` or none | The provider accepted it (`Messages[0].Status` is `success`). `demo-inbox`: it went to the demo inbox instead of the recipient |
   | `failed` | `http-401`, `http-429`, `http-<status>`, `timeout`, `network`, `rejected` or `rejected-<code>`, `transport-error` | The send did not go through. Only a short word is kept, never the provider's text |
@@ -518,6 +537,7 @@ controls, never to their recipients.
 | `MAILJET_API_KEY` | The Mailjet API key |
 | `MAILJET_SECRET_KEY` | The Mailjet secret key |
 | `EMAIL_FROM` | The verified sender address |
+| `EMAIL_DAILY_CAP` | F20, optional. The most sends per UTC day (default 50). A whole number replaces it, for a paid plan; `0` or `unlimited` turns the cap off, and then nothing is counted and no lock is taken, so notifications never wait on each other. Anything else keeps 50 |
 | `EMAIL_DEMO_INBOX` | One address that receives every email instead of its recipient. Subject starts `[demo]`, the body starts with a line naming who it was meant for (name and address). Reserved sample addresses are redirected too. Leave it out to send to real recipients |
 
 All four settings are set in Vercel for Production and for the `qa` preview branch (read from the project's environment list on
@@ -526,7 +546,7 @@ the unit tests, other previews) none is set and nothing is sent. `.env.example` 
 
 Mailjet is used only when the first three are all set; otherwise the log-only transport is chosen. Without `EMAIL_DEMO_INBOX` it
 sends only to real, non-reserved addresses. A demo inbox that is not an address, or is a reserved one, turns sending off.
-Mailjet's free plan, as it is published, allows 200 a day and 6,000 a month; the code stops at 50 a day. There is no limit per
+Mailjet's free plan, as it is published, allows 200 a day and 6,000 a month; the code stops at 50 a day unless `EMAIL_DAILY_CAP` is set. There is no limit per
 person inside those 50, on purpose (see "Known gaps"). The transport is
 `src/lib/email/transport.ts` (`mailjetTransport`, Send API v3.1 with `fetch`, Basic auth, no SDK); who gets what and the cap are
 in `src/lib/email/delivery.ts`.
@@ -599,8 +619,11 @@ count. Bad input is a normal JSON error. The answer is `text/csv; charset=utf-8`
 - Text starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a `'` in front, so a
   spreadsheet never runs it as a formula (OWASP "CSV injection"). Numbers (`id`, `hours`) are left alone.
 - The body streams in batches of 1,000 rows. If the database fails part way, the stream errors, so a
-  half file never looks complete. Rows written during a long export can shift between batches
-  (paging by `limit` and `offset`); keyset paging could replace that later.
+  half file never looks complete. F20: on the default order (the audit log newest first; timesheets by date, start and id)
+  each batch starts right after the last row sent (keyset paging, no `OFFSET`), so a batch deep in the file reads only its own
+  rows and a row written during the export never makes the next batch repeat or skip one. Sorted another way, batches still
+  page by offset.
+- F20: on screen, "Export CSV" asks once, inline, before a file of more than 5,000 rows ("Download 12,400 rows" or "Keep").
 - Each export writes one `ok` audit row (`audit-log.export` or `timesheets.export`) with
   `detail: { filters, rows }`. If the download fails or is stopped halfway, the row still records the
   rows already sent, with `complete: false`. Refusals are logged like any other.

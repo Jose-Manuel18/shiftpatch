@@ -12,7 +12,7 @@ import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import { formatTimesheetHours, shiftSpan } from "@/lib/client/shift-time";
 import type { Timesheet } from "@/lib/client/types";
-import { BarSpacer, CountText, ListBar, Pager, SearchField } from "@/components/list/list-bar";
+import { BarSpacer, CountText, HoursTotal, ListBar, Pager, SearchField } from "@/components/list/list-bar";
 import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { DateWindowControl, WindowCount, useDateWindow } from "@/components/list/date-window";
 import { Section } from "@/components/list/section";
@@ -20,16 +20,16 @@ import { SortHeader } from "@/components/list/sort-header";
 import { SortSelect } from "@/components/list/sort-select";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { usePageSync, useReportUpdated } from "@/components/list/sync";
+import { ExportButton } from "@/components/list/export-button";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { NextDay, ShiftId } from "@/components/shifts/shift-cells";
-import { DownloadIcon } from "@/components/ui/icons";
 import { TableFrame } from "@/components/admin/table-frame";
 
 const TIMESHEETS: ListConfig = {
   prefix: "times",
   defaultSort: "-date",
   sorts: ["date", "hours", "nurseName", "agencyName"],
-  defaultRows: 10,
+  defaultRows: 5,
 };
 
 const SORTS = sortOptions([
@@ -68,16 +68,19 @@ export function TimesheetsSection() {
         <DateWindowControl prefix="times" kind="timesheets" label="timesheets" window={dates.window} go={dates.go} />
         <SortSelect always label="timesheets" name="times.sort" value={state.sort} options={SORTS} onSort={(sort) => url.go({ sort })} />
         <BarSpacer />
-        <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={range} />} />
+        <CountText
+          state={state}
+          shown={list.rows.length}
+          total={list.total}
+          suffix={
+            <>
+              <WindowCount range={range} />
+              <HoursTotal hours={list.hours} />
+            </>
+          }
+        />
         <Pager state={state} total={list.total} href={(page) => url.href({ page })} onRows={(rows) => url.go({ rows })} label="timesheets" />
-        <a
-          className="btn"
-          href={exportHref("/api/timesheets/export", { q: state.q, sort: state.sort, ...windowQuery(dates.window, localToday()) })}
-          onClick={() => track.exportDownloaded("timesheets")}
-        >
-          <DownloadIcon />
-          Export CSV
-        </a>
+        <ExportButton href={exportHref("/api/timesheets/export", { q: state.q, sort: state.sort, ...windowQuery(dates.window, localToday()) })} total={list.total} onDownload={() => track.exportDownloaded("timesheets")} />
       </ListBar>
       <TableFrame busy={list.refreshing}>
         <table className="tt tt-fit" data-testid="timesheet-table">
