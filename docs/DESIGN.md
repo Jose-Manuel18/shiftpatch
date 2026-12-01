@@ -1154,10 +1154,20 @@ updated.
   link), and the cancel pair on filled rows.
 - **Credentials:** nurse (name, with nurse id and credential id under it; the credential id links to its
   page), file name (opens `GET /api/credentials/{id}/file` in a new tab; "No file (seed data)" for seed rows), expiry date,
-  uploaded at, status, then "Approve" and "Reject" on pending rows. One click each. Success:
-  "Credential approved" or "Credential rejected". Refused: the server's words, for example
-  "Credential was already reviewed". **There is no bulk approve.** Approving means someone looked at
-  the document, one at a time.
+  uploaded at, status, then "Preview" on every row with a file, and "Approve" and "Reject" on pending
+  rows. One click each. Success: "Credential approved" or "Credential rejected". Refused: the server's
+  words, for example "Credential was already reviewed". **There is no bulk approve.** Approving means
+  someone looked at the document, one at a time.
+- **Credential preview (task F22, asked by the owner 2026-11-30).** "Preview" opens the file in a
+  modal dialog (native `<dialog>`: the page behind is inert, Escape or the backdrop or the close
+  button closes it, focus goes back to "Preview"). Head: the file name, then nurse name, nurse id and
+  credential id. Under it: expiry date (with the `expired` tag) and status. Then the file, as large as
+  the dialog allows: a PDF in the browser's own viewer, a PNG or JPEG fitted whole. Foot: "Download"
+  (the same private file route), and "Approve" and "Reject" while the credential is pending. A review
+  closes the dialog so the banner shows its answer. The file is fetched with the session cookie and
+  shown from a `blob:` copy whose type the page sets to PDF, PNG or JPEG only (README, "Security
+  headers": `frame-src blob:`). Loading: "Loading the file…". A refusal: the server's words. Any
+  other type: "This file cannot be shown here. Download it to open it."
 - **Layout (task F14):** Shifts and Credentials keep the whole width, with every column: they are the
   two lists the admin acts on. From 1280 px the four records sit two by two under them: Cancellations
   beside the Audit log, then Timesheets beside Emails. Under 1280 px they are one column. The order in
@@ -1254,6 +1264,8 @@ until it is approved." or "Rejected. It allows no claims."
    "No file. This credential comes from the seed data, which gives only its expiry date."), status,
    review ("Approved by Alex Kim on ...", "Waiting for an admin to open the file and approve or reject
    it.", or "Approved in the seed data. Nobody reviewed it in the app."), uploaded (seed: loaded).
+3. File, for the admin when there is one (task F22): the file itself, beside the facts on a wide screen
+   and under them on a narrow one, the same view as the Credentials preview. The nurse keeps "Open file".
 
 A nurse who opens a credential that is not theirs, and anyone who opens an unknown id, sees
 "Credential not found" and the back link: the page never says that someone else's credential exists.

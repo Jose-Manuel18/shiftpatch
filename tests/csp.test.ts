@@ -22,6 +22,8 @@ describe("pagePolicy", () => {
 
   it("has the locked-down directives the brief asks for", () => {
     expect(directive(production, "img-src")).toBe("'self' data: blob:");
+    // Only the credential preview's own blob copy may be framed (task F22): no page, not even ours.
+    expect(directive(production, "frame-src")).toBe("blob:");
     expect(directive(production, "font-src")).toBe("'self'");
     expect(directive(production, "connect-src")).toBe("'self'");
     expect(directive(production, "object-src")).toBe("'none'");

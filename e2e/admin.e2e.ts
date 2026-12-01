@@ -100,6 +100,69 @@ test.describe("admin", () => {
     await expect(page.getByText("Approved by Alex Kim")).toBeVisible();
   });
 
+  test("the admin previews an upload in a dialog and approves it from there (F22)", async ({ page }) => {
+    await signIn(page, PEOPLE.nurse2);
+    await page.getByTestId("credential-upload-input").setInputFiles({ name: "license.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF\n") });
+    await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
+    await page.getByRole("button", { name: "Upload credential" }).click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Credential uploaded");
+
+    await signIn(page, PEOPLE.admin);
+    const credentials = page.locator("section#credentials");
+    const preview = credentials.getByRole("button", { name: /^Preview cred-3, James Cook/ });
+    await preview.click();
+    const dialog = page.getByRole("dialog", { name: "license.pdf" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("James Cook");
+    await expect(dialog).toContainText("2027-12-31");
+    await expect(dialog).toContainText("pending");
+    // The file is a copy the page made itself, typed as a PDF: never the file route in a frame.
+    const frame = dialog.locator("iframe");
+    await expect(frame).toHaveAttribute("src", /^blob:/);
+    await expect(frame).toHaveAttribute("title", "license.pdf, cred-3, James Cook");
+    await expect(dialog.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/api/credentials/cred-3/file");
+
+    // Escape closes it and gives focus back to "Preview".
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(preview).toBeFocused();
+
+    await preview.click();
+    await dialog.getByRole("button", { name: /^Approve cred-3/ }).click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Credential approved");
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("an image credential shows as an image, and the credential's page shows the file beside its facts (F22)", async ({ page }) => {
+    // A real 1 x 1 PNG, so the browser can draw it.
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    await signIn(page, PEOPLE.nurse1);
+    await page.getByTestId("credential-upload-input").setInputFiles({ name: "scan.png", mimeType: "image/png", buffer: png });
+    await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
+    await page.getByRole("button", { name: "Upload credential" }).click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Credential uploaded");
+
+    await signIn(page, PEOPLE.admin);
+    await page.locator("section#credentials").getByRole("button", { name: /^Preview cred-3/ }).click();
+    const image = page.getByRole("dialog", { name: "scan.png" }).getByRole("img", { name: "scan.png, cred-3, Maria Lopez" });
+    await expect(image).toHaveAttribute("src", /^blob:/);
+    await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(1);
+    await page.keyboard.press("Escape");
+
+    await page.goto("/credentials/cred-3");
+    const file = page.locator("section#file");
+    await expect(file.getByRole("heading", { name: "File" })).toBeVisible();
+    await expect(file.getByRole("img", { name: "scan.png, cred-3, Maria Lopez" })).toHaveAttribute("src", /^blob:/);
+  });
+
+  test("a seed credential has no file, so it has no Preview (F22)", async ({ page }) => {
+    await signIn(page, PEOPLE.admin);
+    const credentials = page.locator("section#credentials");
+    await credentials.getByRole("link", { name: /^all/ }).click();
+    await expect(credentials).toContainText("cred-1");
+    await expect(credentials.getByRole("button", { name: /^Preview/ })).toHaveCount(0);
+  });
+
   test("the two lists the admin acts on keep the whole width, and the four records sit two by two on a wide desk", async ({ page }) => {
     await signIn(page, PEOPLE.admin);
     await expect(page.getByTestId("admin-shift-status-badge").first()).toBeVisible();
