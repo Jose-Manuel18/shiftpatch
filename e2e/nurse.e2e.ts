@@ -98,16 +98,33 @@ test.describe("nurse", () => {
     await expect(section(page, "My shifts")).toContainText("shift-2");
   });
 
-  test("a credential uploads by itself once the file and the expiry date are both set, with no button pressed", async ({ page }) => {
+  test("a credential uploads only when the button is pressed, never by itself, so a wrong date can be fixed first", async ({ page }) => {
     await signIn(page, PEOPLE.nurse1);
+    const button = page.getByRole("button", { name: "Upload credential" });
+    const banner = page.getByTestId("notification-banner");
+    // Greyed out until a file and a date are both set.
+    await expect(button).toBeDisabled();
     await page.getByTestId("credential-upload-input").setInputFiles(PDF);
-    await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
-    await expect(page.getByTestId("notification-banner")).toHaveText("Credential uploaded");
-    // It is pending until the admin approves it, and the fields clear so nothing sends twice.
+    await expect(button).toBeDisabled();
+    await page.getByTestId("credential-expiry-date-input").fill("2027-12-13");
+    await expect(button).toBeEnabled();
+
+    // Both set, and nothing goes up: the person still has time to see the wrong date and change it.
+    await page.waitForTimeout(1500);
+    await expect(banner).toHaveCount(0);
     const credentials = section(page, "Credential");
+    await expect(credentials).not.toContainText("license.pdf");
+    await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
+
+    await button.click();
+    await expect(banner).toHaveText("Credential uploaded");
+    // It is pending until the admin approves it, with the date that was pressed, and the form is empty again.
     await expect(credentials).toContainText("license.pdf");
+    await expect(credentials).toContainText("2027-12-31");
+    await expect(credentials).not.toContainText("2027-12-13");
     await expect(credentials).toContainText("pending");
     await expect(page.getByTestId("credential-expiry-date-input")).toHaveValue("");
+    await expect(button).toBeDisabled();
   });
 
   test("a credential opens on its own page, which says why the seed credential has no file", async ({ page }) => {
@@ -131,6 +148,7 @@ test.describe("nurse", () => {
     await signIn(page, PEOPLE.nurse1);
     await page.getByTestId("credential-upload-input").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
     await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
+    await page.getByRole("button", { name: "Upload credential" }).click();
     await expect(page.getByTestId("notification-banner")).toHaveText("File must be a PDF, JPG or PNG under 4 MB");
   });
 

@@ -110,6 +110,7 @@ test.describe("Content-Security-Policy", () => {
     await expect(page.getByTestId("notification-banner")).toHaveText("Shift cancelled");
     await page.getByTestId("credential-upload-input").setInputFiles(PDF);
     await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
+    await page.getByRole("button", { name: "Upload credential" }).click();
     await expect(page.getByTestId("notification-banner")).toHaveText("Credential uploaded");
     expect(violations).toEqual([]);
   });
@@ -119,6 +120,7 @@ test.describe("Content-Security-Policy", () => {
     await signIn(page, PEOPLE.nurse2);
     await page.getByTestId("credential-upload-input").setInputFiles(PDF);
     await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
+    await page.getByRole("button", { name: "Upload credential" }).click();
     await expect(page.getByTestId("notification-banner")).toHaveText("Credential uploaded");
 
     await signIn(page, PEOPLE.admin);

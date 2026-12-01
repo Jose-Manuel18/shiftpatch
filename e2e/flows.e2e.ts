@@ -84,6 +84,7 @@ test.describe("across roles", () => {
     await signIn(page, PEOPLE.nurse2);
     await page.getByTestId("credential-upload-input").setInputFiles(PDF);
     await page.getByTestId("credential-expiry-date-input").fill("2027-12-31");
+    await page.getByRole("button", { name: "Upload credential" }).click();
     await expect(page.getByTestId("notification-banner")).toHaveText("Credential uploaded");
     await shiftRow(page, "shift-1").getByTestId("shift-claim-button").click();
     await expect(page.getByTestId("notification-banner")).toHaveText("Credential expired, cannot claim shift");
