@@ -65,9 +65,16 @@ export const shifts = pgTable(
     status: shiftStatus().notNull().default("open"),
     claimedBy: text("claimed_by").references(() => users.id),
     createdAt: createdAt(),
+    /**
+     * F18: set when the owning agency or the admin deletes the shift. The row stays, so the audit log and the cancellation
+     * history still point at it, but no list, count or lookup shows it again. Only an open shift can be deleted, and a
+     * deleted shift can never be claimed: the check below holds it open and unclaimed for good.
+     */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [
     check("shifts_filled_has_nurse", sql`(${t.status} = 'filled') = (${t.claimedBy} is not null)`),
+    check("shifts_deleted_is_open", sql`${t.deletedAt} is null or (${t.status} = 'open' and ${t.claimedBy} is null)`),
     index("shifts_status_date_idx").on(t.status, t.date),
     // B14: `(claimed_by)` and `(claimed_by, agency_id)` in one index. "Does this nurse hold a shift of this agency?" (the directory's
     // visibility check) is one index-only probe, and `claimedBy=` on the lists still reads it by its first column.

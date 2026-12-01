@@ -2,6 +2,7 @@ import { and, count, eq, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cancellations, shifts } from "@/db/schema";
 import { inWindow, type DateWindow } from "./date-window";
+import { notDeleted } from "./shifts";
 
 // "Cancelled" is not a stored status: a cancel reopens the shift (spec). Until PENDING.md item 3 is
 // answered, it means "open now, and reopened by a cancel". It is already inside `open`, so
@@ -24,7 +25,7 @@ export async function countShifts(agencyId?: string, window: DateWindow = {}) {
       total: count(),
     })
     .from(shifts)
-    .where(and(agencyId ? eq(shifts.agencyId, agencyId) : undefined, inWindow(shifts.date, window)));
+    .where(and(notDeleted, agencyId ? eq(shifts.agencyId, agencyId) : undefined, inWindow(shifts.date, window)));
   const { total, ...counts } = row;
   return { counts, total };
 }

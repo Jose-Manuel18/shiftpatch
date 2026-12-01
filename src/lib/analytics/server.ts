@@ -28,6 +28,7 @@ export type ServerEvent =
   | { name: "claim_refused"; status: number; agencyId?: string }
   | { name: "shift_cancelled"; reason: "no-show" | "advance"; agencyId: string }
   | { name: "shift_posted" }
+  | { name: "shift_deleted"; agencyId: string }
   | { name: "credential_uploaded" }
   | { name: "credential_reviewed"; result: "approved" | "rejected" };
 

@@ -84,6 +84,10 @@ export function shiftAction(shift: Pick<Shift, "status" | "agencyId" | "claimedB
   return { kind: "none", text: "Nobody holds this shift. Any nurse with a valid credential can claim it." };
 }
 
+/** F18: an open shift can be deleted by the agency that owns it and by the admin. A filled one is cancelled first. */
+export const canDeleteShift = (shift: Pick<Shift, "status" | "agencyId">, viewer: { id: string; role: Role }): boolean =>
+  shift.status === "open" && (viewer.role === "admin" || (viewer.role === "agency" && shift.agencyId === viewer.id));
+
 /** The audit log page's address searched for this shift: the admin's link under the title. */
 export const auditHref = (shiftId: string): string => `/admin?${new URLSearchParams({ "audit.q": shiftId }).toString()}#audit-log`;
 

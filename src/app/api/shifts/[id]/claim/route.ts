@@ -8,7 +8,7 @@ import { hasValidCredential } from "@/lib/credentials";
 import { notifyShiftClaimed } from "@/lib/email/notify";
 import { sendAfterResponse, type PendingSend } from "@/lib/email/send";
 import { HttpError, json, methodNotAllowed, pgErrorCode, route } from "@/lib/http";
-import { findShift } from "@/lib/shifts";
+import { findShift, notDeleted } from "@/lib/shifts";
 
 // Postgres error code for a broken exclusion constraint: here, shifts_no_overlap_per_nurse.
 const EXCLUSION_VIOLATION = "23P01";
@@ -37,7 +37,7 @@ export const POST = route(async (request, context: { params: Promise<{ id: strin
         const [row] = await tx
           .update(shifts)
           .set({ status: "filled", claimedBy: nurse.id })
-          .where(and(eq(shifts.id, id), eq(shifts.status, "open")))
+          .where(and(eq(shifts.id, id), eq(shifts.status, "open"), notDeleted))
           .returning({ id: shifts.id });
         if (row) {
           await audit({ actorId: nurse.id, action: "shift.claim", outcome: "ok", target: id }, tx);
