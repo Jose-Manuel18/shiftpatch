@@ -4,9 +4,7 @@
 // opened and read, then approved or rejected one at a time: there is no bulk approve, because approving means somebody
 // looked at the document (AGENTS.md rule 30).
 
-import { useState } from "react";
-import { api } from "@/lib/client/api";
-import { canReview, REVIEW_MESSAGES, reviewSort, type ReviewDecision } from "@/lib/client/admin";
+import { canReview, reviewSort } from "@/lib/client/admin";
 import { formatStamp } from "@/lib/client/shift-time";
 import type { Credential } from "@/lib/client/types";
 import { fetchList } from "@/lib/client/fetch-list";
@@ -19,10 +17,10 @@ import { useMarked, usePageSync, useReportUpdated } from "@/components/list/sync
 import { DateWindowControl, WindowCount, useRecordsWindow } from "@/components/list/date-window";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
-import { useAction } from "@/components/ui/banner";
-import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { RecordLink } from "@/components/shifts/record-link";
+import { CredentialPreviewButton } from "./credential-preview";
+import { ReviewButtons } from "./review-buttons";
 import { TableFrame } from "./table-frame";
 
 const STATUSES = ["pending", "approved", "rejected"] as const;
@@ -41,6 +39,8 @@ export const CREDENTIALS_LIST: ListConfig = {
 const NURSE_CREDENTIALS_LIST: ListConfig = { ...CREDENTIALS_LIST, defaultFilter: undefined };
 
 /** The credentials to review (the admin page), or one nurse's credentials (`nurseId`, on the nurse's record page). */
+export { ReviewButtons } from "./review-buttons";
+
 export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
   const config = nurseId ? NURSE_CREDENTIALS_LIST : CREDENTIALS_LIST;
   const { state, href, go } = useListUrl(config);
@@ -68,7 +68,7 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
   }
 
   return (
-    <Section id="credentials" title="Credentials" hint="Open the file, then approve or reject. Only an approved credential lets a nurse claim.">
+    <Section id="credentials" title="Credentials" hint="Preview the file, then approve or reject. Only an approved credential lets a nurse claim.">
       <ListBar label="Credentials" filters={Number(state.filter !== (config.defaultFilter ?? ALL)) + Number(dates.on)}>
         <StatusFilter
           label="Filter credentials by status"
@@ -135,7 +135,12 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
                 <td>
                   <Tag>{credential.status}</Tag>
                 </td>
-                <td className="act">{canReview(credential) && <ReviewButtons id={credential.id} nurse={credential.nurseName} onDone={reviewed} />}</td>
+                <td className="act">
+                  {/* Preview first: approving means somebody looked at the document (rule 30). */}
+                  {credential.hasFile && <CredentialPreviewButton credential={credential} onReviewed={reviewed} />}
+                  {credential.hasFile && canReview(credential) && " "}
+                  {canReview(credential) && <ReviewButtons id={credential.id} nurse={credential.nurseName} onDone={reviewed} />}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -161,29 +166,5 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
         {null}
       </ListBody>
     </Section>
-  );
-}
-
-/** "Approve" and "Reject": one click each, no dialog. Success is a fixed line, a refusal is the server's own words. */
-export function ReviewButtons({ id, nurse, onDone }: { id: string; nurse: string; onDone: (id: string, ok: boolean) => void }) {
-  const { run, busy, active } = useAction();
-  const [deciding, setDeciding] = useState<ReviewDecision | undefined>();
-
-  async function review(decision: ReviewDecision) {
-    if (active()) return;
-    setDeciding(decision);
-    const result = await run(() => api.post(`/api/credentials/${id}/review`, { decision }), REVIEW_MESSAGES[decision]);
-    onDone(id, result !== undefined);
-  }
-
-  return (
-    <>
-      <Button busy={busy && deciding === "approved"} onClick={() => review("approved")} aria-label={`Approve ${id}, ${nurse}`}>
-        Approve
-      </Button>{" "}
-      <Button variant="danger" busy={busy && deciding === "rejected"} onClick={() => review("rejected")} aria-label={`Reject ${id}, ${nurse}`}>
-        Reject
-      </Button>
-    </>
   );
 }

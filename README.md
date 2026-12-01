@@ -646,6 +646,7 @@ script-src 'self' 'nonce-<new for every request>' 'strict-dynamic';
 style-src 'self' 'nonce-<same>' 'sha256-Z5XTK23DFuEMs0PwnyZDO9SWxemQ5HxcpVaBNuUJyWY=';
 style-src-attr 'unsafe-inline';
 img-src 'self' data: blob:;
+frame-src blob:;
 font-src 'self';
 connect-src 'self';
 object-src 'none';
@@ -657,7 +658,8 @@ upgrade-insecure-requests
 
 **API answers** (`/api/*` and `/ingest/*`: JSON, errors, CSV files, credential files, the PostHog proxy): `default-src 'none'; frame-ancestors 'none'`.
 None of them is shown as a page. The credential file is sent as a download (`Content-Disposition: attachment`; the screen links to it with
-`target="_blank"`), so it needs no `frame-src`, `object-src` or `img-src`.
+`target="_blank"`), so it needs no `frame-src`, `object-src` or `img-src`. The admin's preview (task F22) never frames this address: it
+fetches the file and shows a `blob:` copy under the page's policy.
 
 Why each choice, and every exception:
 
@@ -673,6 +675,11 @@ Why each choice, and every exception:
   `not-found.tsx` and the hash goes).
 - **`img-src 'self' data: blob:`** and **`font-src 'self'`**: the app's own images and fonts (`next/font` serves its fonts from our own
   address), and the `data:` and `blob:` forms the browser makes itself.
+- **`frame-src blob:`**: the admin's credential preview (task F22). The page fetches the file with the session cookie and shows a PDF in a
+  frame from a `blob:` address it made itself (an image goes in an `<img>`, under `img-src`). The blob's type is set by the page to
+  `application/pdf`, `image/png` or `image/jpeg` only, never taken from the file, so a frame can never hold a page that runs script. No
+  other address may be framed, our own included. Chrome shows the PDF with its own viewer even with `object-src 'none'` (checked
+  2026-11-30).
 - **`connect-src 'self'`**: the browser talks only to this app. PostHog goes through our own `/ingest` route (see Analytics), so PostHog's
   hosts are not in the policy. With `disable_external_dependency_loading` on, PostHog loads nothing from `/ingest/static`; if it did, the
   address is ours and `'strict-dynamic'` covers a script our own script adds.

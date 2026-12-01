@@ -29,6 +29,9 @@ export function pagePolicy(nonce: string, development: boolean): string {
     // inline. The style element rule above stays strict.
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob:",
+    // The admin's credential preview (task F22) shows a PDF in a frame from a `blob:` address the page made itself from the file it
+    // fetched. Nothing else may be framed: no other page, not even our own.
+    "frame-src blob:",
     "font-src 'self'",
     // The browser talks only to this app. PostHog is reached through our own `/ingest` route, never directly.
     "connect-src 'self'",
@@ -43,7 +46,8 @@ export function pagePolicy(nonce: string, development: boolean): string {
 
 /**
  * The policy for API answers (JSON, CSV, credential files) and `/ingest`: they are never shown as a page, so nothing may load, run or
- * frame. The credential file is sent as a download (`Content-Disposition: attachment`), so it needs nothing more.
+ * frame. The credential file is sent as a download (`Content-Disposition: attachment`), so it needs nothing more: the admin's preview
+ * shows it from a `blob:` copy under the page's policy, never from this address.
  */
 export const API_POLICY = "default-src 'none'; frame-ancestors 'none'";
 
