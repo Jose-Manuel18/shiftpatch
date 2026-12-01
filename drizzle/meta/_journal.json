@@ -78,6 +78,13 @@
       "when": 1795969123037,
       "tag": "0010_security_review_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796086365748,
+      "tag": "0011_delete_open_shift",
+      "breakpoints": true
     }
   ]
 }

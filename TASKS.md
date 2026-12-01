@@ -379,6 +379,17 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   ("Navigation", "Colors") is updated in the same pull request. It also opens the Loom video (X2).
   Depends on: F10.
   Done 2026-11-29: merged in #67 and released to production the same day.
+- [ ] **F18. An agency can delete an open shift.** Asked by the owner 2026-11-30 ("as an agency I can't
+  delete a shift... this doesn't make any sense"). Cancel only takes the nurse off and reopens the shift,
+  so an agency had no way to take back a shift it no longer needs. Owner decision the same day: only an
+  open shift can be deleted; a filled one is cancelled first, so the nurse is told. New route
+  `DELETE /api/shifts/:id` (owning agency or admin; 204; 409 on a filled shift), a `deleted_at` column
+  (migration 0011) so the row, its audit rows and its cancellations stay, and a check that a deleted
+  shift can never be filled. Every list, count and lookup leaves a deleted shift out. "Delete" with a
+  one-step confirm on open rows of the agency's list, the admin's table and the shift's own page. New
+  server analytics event `shift_deleted` (role and agency group only, rule 56). `AGENTS.md` rule 36,
+  `README.md` and `docs/DESIGN.md` ("Deleting a shift") are updated in the same pull request.
+  Depends on: B14, F5.
 
 ## Delivery
 

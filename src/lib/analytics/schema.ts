@@ -38,6 +38,7 @@ export const SERVER_SCHEMA = {
   claim_refused: { role: isRole, status: httpStatus },
   shift_cancelled: { role: isRole, reason: oneOf(CANCEL_REASONS) },
   shift_posted: { role: isRole },
+  shift_deleted: { role: isRole },
   credential_uploaded: { role: isRole },
   credential_reviewed: { role: isRole, result: oneOf(RESULTS) },
 } as const satisfies Record<string, Record<string, Validator>>;

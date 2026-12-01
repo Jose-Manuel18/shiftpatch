@@ -67,6 +67,25 @@ test.describe("agency", () => {
     await expect(row.getByTestId("shift-cancel-button")).toHaveCount(0);
   });
 
+  test("Delete on an open shift asks once, Keep backs out, and Delete removes it (F18)", async ({ page }) => {
+    await signIn(page, PEOPLE.agencyA);
+    const row = shiftRow(page, "shift-1");
+    // A filled shift has no Delete: it is cancelled first.
+    await expect(shiftRow(page, "shift-2").getByRole("button", { name: "Delete shift-2" })).toHaveCount(0);
+
+    await row.getByRole("button", { name: "Delete shift-1" }).click();
+    await expect(row.getByRole("group", { name: "Delete shift-1?" })).toBeVisible();
+    await row.getByRole("button", { name: "Keep" }).click();
+    await expect(row.getByRole("group", { name: "Delete shift-1?" })).toHaveCount(0);
+    await expect(row.getByRole("button", { name: "Delete shift-1" })).toBeFocused();
+
+    await row.getByRole("button", { name: "Delete shift-1" }).click();
+    await row.getByRole("group", { name: "Delete shift-1?" }).getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift deleted");
+    await expect(shiftRow(page, "shift-1")).toHaveCount(0);
+    await expect(page.getByTestId("shift-list-item")).toHaveCount(1);
+  });
+
   test("advance on a started shift shows a hint and still cancels", async ({ page }) => {
     await signIn(page, PEOPLE.agencyA);
     const row = shiftRow(page, "shift-2");
