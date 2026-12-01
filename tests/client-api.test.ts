@@ -69,6 +69,14 @@ describe("the API client", () => {
     expect(result.data).toBeUndefined();
   });
 
+  it("sends a DELETE with no body (F18)", async () => {
+    const { api, calls } = client(() => new Response(null, { status: 204 }));
+    const result = await api.delete("/api/shifts/shift-4");
+    expect(calls[0].init.method).toBe("DELETE");
+    expect(calls[0].init.body).toBeUndefined();
+    expect(result.status).toBe(204);
+  });
+
   it("throws the server's exact error text", async () => {
     const { api } = client(() => json({ error: "Credential expired, cannot claim shift" }, 403));
     const error = await api.post("/api/shifts/shift-1/claim").catch((e: unknown) => e);

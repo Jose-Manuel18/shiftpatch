@@ -379,6 +379,17 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   ("Navigation", "Colors") is updated in the same pull request. It also opens the Loom video (X2).
   Depends on: F10.
   Done 2026-11-29: merged in #67 and released to production the same day.
+- [ ] **F18. An agency can delete an open shift.** Asked by the owner 2026-11-30 ("as an agency I can't
+  delete a shift... this doesn't make any sense"). Cancel only takes the nurse off and reopens the shift,
+  so an agency had no way to take back a shift it no longer needs. Owner decision the same day: only an
+  open shift can be deleted; a filled one is cancelled first, so the nurse is told. New route
+  `DELETE /api/shifts/:id` (owning agency or admin; 204; 409 on a filled shift), a `deleted_at` column
+  (migration 0011) so the row, its audit rows and its cancellations stay, and a check that a deleted
+  shift can never be filled. Every list, count and lookup leaves a deleted shift out. "Delete" with a
+  one-step confirm on open rows of the agency's list, the admin's table and the shift's own page. New
+  server analytics event `shift_deleted` (role and agency group only, rule 56). `AGENTS.md` rule 36,
+  `README.md` and `docs/DESIGN.md` ("Deleting a shift") are updated in the same pull request.
+  Depends on: B14, F5.
 
 - [x] **F19. A date picker with a calendar on every list, for every role.** Asked by the owner 2026-11-30 ("all dates" alone
   is not a real date filter; "every table and every role"). The "Dates" select and its two date fields become one button
@@ -433,3 +444,12 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   folder for any private word before sending it. Tell the recruiter that private details are
   redacted and marked.
   Depends on: X4. This is the last task, so the last session is included.
+- [x] **X6. A short demo video at the top of the README.** Asked by the owner 2026-11-30, so anybody who opens the repo sees
+  how the app works before reading. It is the 38-second clip made to open the Loom video (X2): an agency posts a shift, a nurse
+  whose credential expired is refused, another nurse claims it, the admin sees it filled and the refused try in the audit log, and
+  the agency cancels a filled shift as a no-show. Every screen is the real app, run locally on a throwaway database with the sample
+  seed; only the new shift on 2026-12-05 was added for the clip. The file is a GitHub attachment (8 MB, under the 10 MB limit of a
+  free plan), not committed to the repo. README only: no code changes.
+  Depends on: F17.
+  Done 2026-11-30: added straight to `qa` and `main` without a pull request, at the owner's request ("lo quiero ahora mismo en el
+  readme sin PR"). Pull request #71 shows as merged because `qa` now holds its commits.

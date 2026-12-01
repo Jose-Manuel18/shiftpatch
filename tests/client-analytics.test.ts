@@ -114,7 +114,7 @@ describe("sanitizeEvent: the last gate before anything leaves the browser", () =
   });
 
   it("drops the business events: the server sends those, so a browser copy would count twice", () => {
-    for (const event of ["signed_in", "shift_claimed", "claim_refused", "shift_cancelled", "shifts_bulk_cancelled", "shift_posted", "credential_uploaded", "credential_reviewed"]) {
+    for (const event of ["signed_in", "shift_claimed", "claim_refused", "shift_cancelled", "shifts_bulk_cancelled", "shift_posted", "shift_deleted", "credential_uploaded", "credential_reviewed"]) {
       expect(sanitizeEvent({ event, properties: { distinct_id: ANON, role: "nurse" } }), event).toBeNull();
     }
   });

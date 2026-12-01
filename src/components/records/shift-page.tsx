@@ -5,11 +5,13 @@
 // action, with the same test ID, as on the role page, and no task lives only here.
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Suspense } from "react";
 import { api } from "@/lib/client/api";
 import { fetchList } from "@/lib/client/fetch-list";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
-import { auditHref, fetchShift, holderOf, shiftAction, shiftSubtitle } from "@/lib/client/records";
+import { auditHref, canDeleteShift, fetchShift, holderOf, shiftAction, shiftSubtitle } from "@/lib/client/records";
+import { homeFor } from "@/lib/client/session";
 import { formatShiftLength, formatStamp, shiftSpan, weekday } from "@/lib/client/shift-time";
 import type { Cancellation, Shift } from "@/lib/client/types";
 import { BarSpacer, CountText, ListBar, Pager } from "@/components/list/list-bar";
@@ -22,6 +24,7 @@ import { useListData, useListUrl } from "@/components/list/use-list";
 import { useJumpSections } from "@/components/shell/quick-jump";
 import { PersonName, usePeople } from "@/components/shell/names";
 import { useSession } from "@/components/shell/session";
+import { DeleteShiftButton } from "@/components/shifts/delete-button";
 import { ClaimButton, SyncedCancelPair } from "@/components/shifts/page-actions";
 import { RecordLink } from "@/components/shifts/record-link";
 import { Tag } from "@/components/ui/tag";
@@ -59,7 +62,8 @@ function ShiftRecord({ id }: { id: string }) {
 
 function ShiftBody({ shift }: { shift: Shift }) {
   const { user } = useSession();
-  const { tick } = usePageSync();
+  const { tick, refreshAll } = usePageSync();
+  const router = useRouter();
   const { state, href, go } = useListUrl(CANCELLATIONS);
 
   // The table's page, and the newest cancellation on its own (it names who held the shift last and why it reopened).
@@ -100,6 +104,13 @@ function ShiftBody({ shift }: { shift: Shift }) {
         {action.kind === "claim" && <ClaimButton shift={shift} />}
         {action.kind === "cancel" && <SyncedCancelPair shift={shift} preset={action.preset} />}
         {action.kind === "none" && <span className="count">{action.text}</span>}
+        {canDeleteShift(shift, user) && (
+          <DeleteShiftButton
+            shiftId={shift.id}
+            // Deleted: the page has nothing left to show, so back to the list, where the banner says so. Refused: show the truth here.
+            onDone={(_, deleted) => (deleted ? router.push(homeFor(user.role)) : refreshAll())}
+          />
+        )}
         <BarSpacer />
         {user.role === "admin" && (
           <Link className="btn" href={auditHref(shift.id)}>
