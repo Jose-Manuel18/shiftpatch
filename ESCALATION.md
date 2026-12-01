@@ -65,7 +65,7 @@ What this version already has, as the groundwork:
 - One document at a time can be opened, only by the nurse it belongs to and by the admin, and every
   download is written to the audit log.
 
-## Impact / urgency
+## Impact/urgency
 
 - **On this delivery:** none. Nothing else depends on the export, and no export exists, so nothing
   can leak through it.
