@@ -30,7 +30,14 @@ export type CancelOne = (id: string, reason: CancelReason) => Promise<unknown>;
  * each shift is its own decision. Only a 401 stops, because every later request would fail the same way and the person is
  * already being sent back to sign-in.
  */
-export async function runBulkCancel(options: { ids: readonly string[]; reason: CancelReason; cancel: CancelOne; concurrency?: number }): Promise<BulkOutcome> {
+export async function runBulkCancel(options: {
+  ids: readonly string[];
+  reason: CancelReason;
+  cancel: CancelOne;
+  concurrency?: number;
+  /** F20: called after each answer, with how many have answered and how many were sent in all ("Cancelling 8 of 25"). */
+  onProgress?: (done: number, total: number) => void;
+}): Promise<BulkOutcome> {
   const ids = [...new Set(options.ids)].slice(0, BULK_LIMIT);
   const workers = Math.max(1, Math.min(options.concurrency ?? BULK_CONCURRENCY, ids.length));
   const results = new Map<string, BulkResult>();
@@ -45,6 +52,7 @@ export async function runBulkCancel(options: { ids: readonly string[]; reason: C
       try {
         await options.cancel(id, options.reason);
         results.set(id, { id, ok: true });
+        options.onProgress?.(results.size, ids.length);
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
           stopped = true;
@@ -53,6 +61,7 @@ export async function runBulkCancel(options: { ids: readonly string[]; reason: C
         const status = error instanceof ApiError ? error.status : 0;
         const message = error instanceof Error ? error.message : "Something went wrong.";
         results.set(id, { id, ok: false, message, status });
+        options.onProgress?.(results.size, ids.length);
         if (status === 401) stopped = true;
       }
     }
@@ -113,6 +122,12 @@ export function bulkDefaultReason(shifts: readonly { date: string; startTime: st
 export const shiftWord = (count: number) => plural(count, "shift", "shifts");
 /** "Cancel 3 shifts", "Cancel 1 shift". */
 export const cancelText = (count: number) => `Cancel ${count} ${plural(count, "shift", "shifts")}`;
+/** F20: the second step of a bulk cancel of more than one shift. */
+export const confirmText = (count: number) => `Confirm cancel ${count} ${plural(count, "shift", "shifts")}`;
+/** F20: what the bar says while the cancels run. */
+export const progressText = (done: number, total: number) => `Cancelling ${Math.min(done + 1, total)} of ${total}…`;
+/** F20: one shift is cancelled in one click (rule 32). More than one asks once more, inline, because many nurses are told at once. */
+export const needsConfirm = (count: number) => count > 1;
 
 /** Ticks or unticks one id. The selection never grows past `BULK_LIMIT`. */
 export function toggleId(selected: ReadonlySet<string>, id: string): Set<string> {

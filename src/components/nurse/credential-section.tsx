@@ -35,7 +35,7 @@ import { useClampPage } from "@/components/list/use-clamp-page";
 import { useMarked, usePageSync } from "@/components/list/sync";
 import { ScrollX } from "@/components/list/scroll-x";
 
-export const CREDS_LIST: ListConfig = { prefix: "creds", defaultRows: 10 };
+export const CREDS_LIST: ListConfig = { prefix: "creds", defaultRows: 5 };
 
 const FILE_FIELD_ERROR_ID = "credential-file-note";
 

@@ -37,7 +37,7 @@ const SHIFTS: ListConfig = {
   filters: ["open", "filled"],
   defaultSort: "-id",
   sorts: ["id", "date", "role", "status"],
-  defaultRows: 25,
+  defaultRows: 5,
 };
 
 const SORTS = sortOptions([
@@ -155,7 +155,7 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
             {summary.counts.cancelled} reopened by a cancel
           </a>
         )}
-        <SearchField name="shifts.q" label="Search shifts" placeholder="Search role or shift id" value={state.q} onSearch={(q) => url.go({ q }, { replace: true })} />
+        <SearchField name="shifts.q" label="Search shifts" placeholder="Search role, nurse or shift id" value={state.q} onSearch={(q) => url.go({ q }, { replace: true })} />
         <DateWindowControl prefix="shifts" kind="shifts" label="shifts" window={dates.window} go={dates.go} />
         <SortSelect label="shifts" name="shifts.sort" value={state.sort} options={SORTS} onSort={(sort) => url.go({ sort })} />
         <BarSpacer />
@@ -173,7 +173,7 @@ export function ShiftsSection({ agencyId }: { agencyId: string }) {
         subject="shifts"
         noun={state.filter === ALL ? "shifts" : `${state.filter} shifts`}
         q={state.q}
-        searchHint="Search finds a role or a shift id."
+        searchHint="Search finds a role, a nurse's name or a shift id."
         filtered={state.filter !== ALL}
         dated={hasWindow(range) ? { text: windowText(range) ?? "", onShowAll: () => dates.go({ dates: "", from: "", to: "" }) } : undefined}
         onClearSearch={() => url.go({ q: "" })}

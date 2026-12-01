@@ -404,6 +404,34 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   parameters every answer is unchanged. The owner had it pushed straight to `qa` and `main` without a pull request,
   this once (2026-11-30).
   Depends on: B15, F1.
+- [ ] **F20. Lists, paging and speed for 10,000 nurses, 10,000 agencies and several admins.** Asked 2026-11-30 (the lead
+  thread's brief). Display, scale and opt-in additions only: every spec route, status code, answer shape and test ID is
+  unchanged with no new parameters. What changes:
+  - **Paging.** Every list opens on 5 rows; "Rows" offers 5, 10, 15, 25, 50, 100. The pager is always in the pinned bar above
+    the list, even with one page: arrows, page numbers (`1 … 4 5 6 … 2,000`, current `aria-current="page"`), and from 8 pages
+    "Go to page". Filter numbers of 10,000 or more are short (`12.4k`). On a phone the numbers give way to the arrows.
+  - **Fewer requests.** A section scrolled off screen stops its 15-second refresh and asks again when it comes back. The
+    numbers beside a filter come with the rows (`includeCounts=1`), not one request per value: `/admin` went from about 16
+    requests every 15 seconds to one per visible section. The nurse's standing line asks for one credential, not 100. The
+    shift page skips its second cancellations request when the table already holds the newest. The names cache is bounded
+    (2,000) and forgets other people on sign-out.
+  - **Quick jump.** Newest shifts first; an agency finds only its own shifts; "People · showing 6 of 420" when there is more;
+    the admin also finds people by id or email.
+  - **Admin.** A People section (`#people`): every person, by role, searchable by name, id or email (`GET /api/directory?browse=1`,
+    admin only). The review inbox (`pending`) reads oldest first. An action filter on the audit log (and its export). Shift
+    search also finds the holding nurse's name (admin, and an agency in its own list). Cancelling more than one selected shift
+    asks once more ("Confirm cancel N shifts" / "Keep selected") and shows "Cancelling 8 of 25…"; one shift is still one click.
+  - **Nurse.** Search on My shifts; a role filter and an "Upcoming" date choice on Open shifts ("All dates" stays the default).
+  - **Timesheets.** "· 84.5 h total" for the matching lines (`X-Total-Hours`) on every role's timesheets.
+  - **Record pages.** Cancellations on `/nurses/[id]` and `/agencies/[id]` (the admin's `nurseId` and `agencyId` filters).
+  - **Server.** CSV exports page by keyset on their default order (no OFFSET, no row repeated or lost while new rows arrive);
+    "Export CSV" asks once above 5,000 rows. `EMAIL_DAILY_CAP` (default 50; `0` or `unlimited` turns the cap and its lock off).
+    A serverless-sized Postgres pool (`PG_POOL_MAX`, default 5). Migration 0012: trigram indexes on `users.id` and
+    `users.email`, name order indexes for People, `(status, created_at, id)` for the review inbox, `(action, created_at, id)`
+    for the audit filter, `(lower(role), date, ...)` for the role filter. `credentials` pages are picked before the join (F7).
+  `AGENTS.md` rules 36 and 37, `README.md` and `docs/DESIGN.md` are updated in the same pull request. Checked with
+  `tests/volume.test.ts` (12,003 shifts, 12,000+ people, 50,000 audit rows; every new parameter probed, all within budget).
+  Depends on: F19.
 
 ## Delivery
 

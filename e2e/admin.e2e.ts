@@ -104,7 +104,8 @@ test.describe("admin", () => {
     await signIn(page, PEOPLE.admin);
     await expect(page.getByTestId("admin-shift-status-badge").first()).toBeVisible();
     // Nothing is behind a tab or a menu, and the order in the page is the one it always had.
-    const order = ["Shifts", "Credentials", "Cancellations", "Audit log", "Timesheets", "Emails"];
+    // F20: People, every person who signs in, closes the page.
+    const order = ["Shifts", "Credentials", "Cancellations", "Audit log", "Timesheets", "Emails", "People"];
     expect(await page.locator("main section h2").allTextContents()).toEqual(order);
     await expect(page.getByRole("navigation", { name: "On this page" }).getByRole("link")).toHaveText(order);
     for (const id of ["admin-dashboard-shift-table", "audit-log-table", "timesheet-table"]) await expect(page.getByTestId(id)).toBeVisible();

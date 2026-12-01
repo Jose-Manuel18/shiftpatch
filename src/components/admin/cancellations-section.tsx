@@ -19,7 +19,6 @@ import { PersonName, usePeople } from "@/components/shell/names";
 import { ShiftId } from "@/components/shifts/shift-cells";
 import { Tag } from "@/components/ui/tag";
 import { TableFrame } from "./table-frame";
-import { useFilterCounts } from "./use-filter-counts";
 
 const REASONS = ["no-show", "advance"] as const;
 
@@ -29,29 +28,43 @@ export const CANCELLATIONS_LIST: ListConfig = {
   filters: REASONS,
   defaultSort: "-createdAt",
   sorts: ["createdAt", "shiftId", "reason"],
-  defaultRows: 10,
+  defaultRows: 5,
 };
 
-export function CancellationsSection() {
+/** Every cancellation (the admin page), or one nurse's or one agency's (F20, their record pages). */
+export type CancellationsScope = { nurseId?: string; agencyId?: string };
+
+export function CancellationsSection({ scope = {} }: { scope?: CancellationsScope } = {}) {
   const { state, href, go } = useListUrl(CANCELLATIONS_LIST);
   const { tick } = usePageSync();
   const dates = useRecordsWindow("cancellations");
 
-  const query = { ...toApiQuery(state, CANCELLATIONS_LIST), ...dates.query };
+  const query = { ...toApiQuery(state, CANCELLATIONS_LIST), ...scope, ...dates.query, includeCounts: 1 };
   const list = useListData<Cancellation>({
     queryKey: JSON.stringify(query),
     refreshKey: tick,
     load: (signal) => fetchList<Cancellation>("/api/cancellations", "cancellations", query, signal),
   });
   useClampPage(list, state, go);
-  const counts = useFilterCounts({ path: "/api/cancellations", param: "reason", values: REASONS, q: state.q, tick, extra: dates.query });
+  // F20: the numbers beside the filter come in the same answer as the rows (`includeCounts=1`).
+  const counts = list.counts;
 
   useReportUpdated(list.updatedAt);
 
   const people = usePeople(list.rows.flatMap((row) => [row.previousNurseId, row.cancelledBy]));
 
   return (
-    <Section id="cancellations" title="Cancellations" hint="Each time a filled shift was cancelled, and why. Times are on this device's clock.">
+    <Section
+      id="cancellations"
+      title="Cancellations"
+      hint={
+        scope.nurseId
+          ? "Each time a shift this nurse held was cancelled, and why. Times are on this device's clock."
+          : scope.agencyId
+            ? "Each time one of this agency's filled shifts was cancelled, and why. Times are on this device's clock."
+            : "Each time a filled shift was cancelled, and why. Times are on this device's clock."
+      }
+    >
       <ListBar label="Cancellations" filters={Number(state.filter !== ALL) + Number(dates.on)}>
         <StatusFilter
           label="Filter cancellations by reason"

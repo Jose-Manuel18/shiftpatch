@@ -70,6 +70,18 @@ export const pageQuery = {
 
 export const totalHeader = (total: number) => ({ "X-Total-Count": String(total) });
 
+/**
+ * F20: `includeCounts=1` on our own filtered lists (credentials, cancellations, audit log, emails) adds `counts` to the answer: the
+ * number of rows for "all" and for each value of the list's filter, with the same search, scope and dates. Left out, the answer is
+ * unchanged. One request replaces one `limit=1` request per filter value.
+ */
+export const includeCountsQuery = {
+  includeCounts: z
+    .enum(["0", "1", "true", "false", ""])
+    .optional()
+    .transform((value) => value === "1" || value === "true"),
+};
+
 /** The longest `q` we accept. Anything longer is a 400, so a search never becomes a large query. */
 export const MAX_SEARCH_LENGTH = 100;
 

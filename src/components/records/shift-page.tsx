@@ -48,7 +48,7 @@ const SECTIONS = [
   { id: "cancellations", label: "Cancellations" },
 ];
 
-const CANCELLATIONS: ListConfig = { prefix: "cancellations", defaultSort: "-createdAt", sorts: ["createdAt", "reason"], defaultRows: 10 };
+const CANCELLATIONS: ListConfig = { prefix: "cancellations", defaultSort: "-createdAt", sorts: ["createdAt", "reason"], defaultRows: 5 };
 
 function ShiftRecord({ id }: { id: string }) {
   useJumpSections(SECTIONS);
@@ -74,12 +74,16 @@ function ShiftBody({ shift }: { shift: Shift }) {
     load: (signal) => fetchList<Cancellation>("/api/cancellations", "cancellations", query, signal),
   });
   useClampPage(list, state, go);
+  // F20: on its first page, newest first (the default), the table's first row already is the newest cancellation, so the
+  // separate request is only made when the table shows another page or another order.
+  const tableHasLatest = state.page === 1 && (state.sort === "" || state.sort === "-createdAt");
   const latestList = useListData<Cancellation>({
-    queryKey: shift.id,
+    queryKey: JSON.stringify([shift.id, tableHasLatest]),
     refreshKey: tick,
-    load: (signal) => fetchList<Cancellation>("/api/cancellations", "cancellations", { shiftId: shift.id, limit: 1 }, signal),
+    load: (signal) =>
+      tableHasLatest ? Promise.resolve({ rows: [], total: 0 }) : fetchList<Cancellation>("/api/cancellations", "cancellations", { shiftId: shift.id, limit: 1 }, signal),
   });
-  const latest = latestList.rows[0];
+  const latest = tableHasLatest ? list.rows[0] : latestList.rows[0];
 
   const people = usePeople([shift.claimedBy, latest?.previousNurseId, ...list.rows.flatMap((row) => [row.previousNurseId, row.cancelledBy])]);
   if (!user) return null;

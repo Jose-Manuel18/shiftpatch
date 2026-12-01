@@ -20,9 +20,11 @@ export type Standing =
  * counts through that day (AGENTS.md rule 43), so what matters is the latest expiry among the approved ones. This is
  * information only: it never disables a claim button.
  */
-export function standingOf(credentials: Pick<Credential, "status" | "expiresOn">[], today: string): Standing {
+export function standingOf(credentials: Pick<Credential, "status" | "expiresOn">[], today: string, pendingKnown?: boolean): Standing {
   const approved = credentials.filter((credential) => credential.status === "approved").map((credential) => credential.expiresOn);
-  if (approved.length === 0) return { kind: "none", pending: credentials.some((credential) => credential.status === "pending") };
+  // F20: the standing line asks for the latest approved credential only, so whether one waits for review comes from its count.
+  const pending = pendingKnown ?? credentials.some((credential) => credential.status === "pending");
+  if (approved.length === 0) return { kind: "none", pending };
   const latest = approved.reduce((a, b) => (a >= b ? a : b));
   return latest < today ? { kind: "expired", on: latest } : { kind: "approved", through: latest };
 }

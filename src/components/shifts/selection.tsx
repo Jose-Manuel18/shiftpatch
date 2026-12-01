@@ -7,7 +7,20 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/client/api";
-import { bulkDefaultReason, cancelText, checkState, runBulkCancel, shiftWord, summarize, toggleAll, toggleId, type BulkOutcome } from "@/lib/client/bulk-cancel";
+import {
+  bulkDefaultReason,
+  cancelText,
+  checkState,
+  confirmText,
+  needsConfirm,
+  progressText,
+  runBulkCancel,
+  shiftWord,
+  summarize,
+  toggleAll,
+  toggleId,
+  type BulkOutcome,
+} from "@/lib/client/bulk-cancel";
 import { CANCEL_REASONS } from "@/lib/client/shift-time";
 import type { CancelReason, Shift } from "@/lib/client/types";
 import { useBanner } from "@/components/ui/banner";
@@ -78,27 +91,55 @@ type BarProps = {
 
 /**
  * The bar that replaces the filters while shifts are ticked: how many, one reason for all of them, "Cancel 3 shifts" and
- * "Clear selection". One click cancels (rule 32's spirit: no "are you sure"). The button is never disabled; a second click
- * while the cancels run is ignored.
+ * "Clear selection". One ticked shift cancels in one click (rule 32). F20: more than one asks once more, inline, as Delete does:
+ * "Cancel 3 shifts" turns into "Confirm cancel 3 shifts" and "Keep selected" (Escape keeps them too), because every one of those
+ * nurses is told at once. While the cancels run the bar says "Cancelling 8 of 25…". The button is never disabled; a second
+ * click while the cancels run is ignored.
  */
 export function BulkBar({ shifts, now, onDone, onClear, children }: BarProps) {
   const banner = useBanner();
   const [chosen, setChosen] = useState<CancelReason | undefined>();
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | undefined>();
   const running = useRef(false);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const startRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
   const reason = chosen ?? bulkDefaultReason(shifts, now);
   const count = shifts.length;
+
+  // The question takes focus when it appears, and gives it back to "Cancel N shifts" when kept.
+  useEffect(() => {
+    if (asking) confirmRef.current?.focus();
+    else if (returnFocus.current) startRef.current?.focus();
+    returnFocus.current = false;
+  }, [asking]);
+
+  // A change of selection while asking is a new question: start again from "Cancel N shifts".
+  const [seenCount, setSeenCount] = useState(count);
+  if (seenCount !== count) {
+    setSeenCount(count);
+    setAsking(false);
+  }
+
+  function keep() {
+    returnFocus.current = true;
+    setAsking(false);
+  }
 
   async function cancelAll() {
     if (running.current || count === 0) return;
     running.current = true;
     banner.clear();
     setBusy(true);
+    setProgress({ done: 0, total: count });
     try {
       const outcome = await runBulkCancel({
         ids: shifts.map((shift) => shift.id),
         reason,
         cancel: (id, why) => api.post(`/api/shifts/${id}/cancel`, { reason: why }),
+        onProgress: (done, total) => setProgress({ done, total }),
       });
       const summary = summarize(outcome);
       // A 401 sends the person to sign-in with the server's own words. Nothing else to say here.
@@ -109,13 +150,21 @@ export function BulkBar({ shifts, now, onDone, onClear, children }: BarProps) {
     } finally {
       running.current = false;
       setBusy(false);
+      setAsking(false);
+      setProgress(undefined);
     }
   }
 
   return (
     <ListBar label="Selected shifts">
       <span className="count" aria-live="polite">
-        <b>{count}</b> filled {shiftWord(count)} selected
+        {progress ? (
+          progressText(progress.done, progress.total)
+        ) : (
+          <>
+            <b>{count}</b> filled {shiftWord(count)} selected
+          </>
+        )}
       </span>
       <label>
         <span className="sr-only">Reason for cancelling the selected shifts</span>
@@ -127,9 +176,32 @@ export function BulkBar({ shifts, now, onDone, onClear, children }: BarProps) {
           ))}
         </select>
       </label>
-      <Button variant="danger" busy={busy} onClick={cancelAll}>
-        {cancelText(count)}
-      </Button>
+      {asking ? (
+        <span
+          className="delete-ask"
+          role="group"
+          aria-label={`${cancelText(count)}?`}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !running.current) keep();
+          }}
+        >
+          <Button ref={confirmRef} variant="danger" busy={busy} onClick={cancelAll}>
+            {confirmText(count)}
+          </Button>
+          <Button
+            variant="quiet"
+            onClick={() => {
+              if (!running.current) keep();
+            }}
+          >
+            Keep selected
+          </Button>
+        </span>
+      ) : (
+        <Button ref={startRef} variant="danger" busy={busy} onClick={() => (needsConfirm(count) ? setAsking(true) : void cancelAll())}>
+          {cancelText(count)}
+        </Button>
+      )}
       <BarSpacer />
       <Button
         variant="quiet"

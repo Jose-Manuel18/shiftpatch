@@ -85,6 +85,13 @@
       "when": 1796086365748,
       "tag": "0011_delete_open_shift",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796089840930,
+      "tag": "0012_scale_indexes",
+      "breakpoints": true
     }
   ]
 }

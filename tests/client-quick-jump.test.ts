@@ -7,6 +7,7 @@ import {
   flatten,
   jumpReducer,
   jumpRequests,
+  groupLabel,
   moveSelection,
   normalizeQuery,
   parseShifts,
@@ -43,17 +44,29 @@ describe("what a query asks the server", () => {
     expect(jumpRequests("   ", "admin")).toEqual([]);
   });
 
-  it("the admin searches people and shifts, with the same words, one short page each", () => {
-    expect(jumpRequests("  maria  lopez ", "admin")).toEqual([
+  it("the admin searches people and shifts, with the same words, one short page each, newest shifts first (F20)", () => {
+    expect(jumpRequests("  maria  lopez ", "admin", "admin-1")).toEqual([
       { group: "people", path: "/api/directory", query: { q: "maria lopez", limit: JUMP_GROUP_SIZE } },
-      { group: "shifts", path: "/api/shifts", query: { q: "maria lopez", limit: JUMP_GROUP_SIZE } },
+      { group: "shifts", path: "/api/shifts", query: { q: "maria lopez", limit: JUMP_GROUP_SIZE, sort: "-date" } },
     ]);
   });
 
-  it("an agency and a nurse search shifts only: a person's page is the admin's, so a person would be a dead end", () => {
-    for (const role of ["agency", "nurse"] as const) {
-      expect(jumpRequests("shift-2", role)).toEqual([{ group: "shifts", path: "/api/shifts", query: { q: "shift-2", limit: JUMP_GROUP_SIZE } }]);
-    }
+  it("a nurse searches every shift, and no people: a person's page is the admin's, so a person would be a dead end", () => {
+    expect(jumpRequests("shift-2", "nurse", "nurse-1")).toEqual([{ group: "shifts", path: "/api/shifts", query: { q: "shift-2", limit: JUMP_GROUP_SIZE, sort: "-date" } }]);
+  });
+
+  it("an agency searches only its own shifts (F20): another agency's shift is not its work", () => {
+    expect(jumpRequests("rn", "agency", "agency-a")).toEqual([
+      { group: "shifts", path: "/api/agencies/agency-a/shifts", query: { q: "rn", limit: JUMP_GROUP_SIZE, sort: "-date" } },
+    ]);
+  });
+
+  it("names a group's total when the server found more than it shows (F20)", () => {
+    expect(groupLabel("people", 6, 420)).toBe("People · showing 6 of 420");
+    expect(groupLabel("shifts", 6, 1850)).toBe("Shifts · showing 6 of 1,850");
+    expect(groupLabel("shifts", 3, 3)).toBe("Shifts");
+    expect(groupLabel("shifts", 3, undefined)).toBe("Shifts");
+    expect(groupLabel("sections", 4, 10)).toBe("On this page");
   });
 
   it("never sends a search longer than the API takes", () => {

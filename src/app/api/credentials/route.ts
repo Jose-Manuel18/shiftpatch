@@ -9,6 +9,7 @@ import { CREDENTIAL_SORT_FIELDS, listCredentials, MAX_FILE_BYTES, selectCredenti
 import { withInstantWindow } from "@/lib/date-window";
 import {
   HttpError,
+  includeCountsQuery,
   json,
   methodNotAllowed,
   pageQuery,
@@ -79,6 +80,7 @@ const Query = withInstantWindow({
   ...pageQuery,
   ...searchQuery,
   ...sortQuery(CREDENTIAL_SORT_FIELDS),
+  ...includeCountsQuery,
   status: z.enum(credentialStatus.enumValues).optional(),
   nurseId: z.string().optional(),
 });
@@ -87,10 +89,12 @@ export const GET = route(async (request: Request) => {
   const user = await requireUser(request, "nurse", "admin");
   const query = readQuery(request, Query);
 
-  // A nurse sees only their own, whatever they ask for. Only the admin can filter by nurse or status.
-  const scope = user.role === "nurse" ? { nurseId: user.id } : { nurseId: query.nurseId, status: query.status };
-  const { credentials: rows, total } = await listCredentials({
+  // A nurse sees only their own, whatever they ask for, and may narrow them by status (F20: the standing line asks for the
+  // latest approved one). Only the admin can filter by nurse.
+  const scope = user.role === "nurse" ? { nurseId: user.id, status: query.status } : { nurseId: query.nurseId, status: query.status };
+  const { credentials: rows, total, counts } = await listCredentials({
     ...scope,
+    withCounts: query.includeCounts,
     q: query.q,
     sort: query.sort,
     limit: query.limit ?? 50,
@@ -99,7 +103,7 @@ export const GET = route(async (request: Request) => {
     to: query.to,
     tz: query.tz,
   });
-  return json({ credentials: rows }, 200, totalHeader(total));
+  return json(counts ? { credentials: rows, counts } : { credentials: rows }, 200, totalHeader(total));
 });
 
 export { methodNotAllowed as DELETE, methodNotAllowed as PATCH, methodNotAllowed as PUT };
