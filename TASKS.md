@@ -427,4 +427,4 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   free plan), not committed to the repo. README only: no code changes.
   Depends on: F17.
   Done 2026-11-30: added straight to `qa` and `main` without a pull request, at the owner's request ("lo quiero ahora mismo en el
-  readme sin PR"). Pull request #71 was closed.
+  readme sin PR"). Pull request #71 shows as merged because `qa` now holds its commits.
