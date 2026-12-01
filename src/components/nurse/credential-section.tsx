@@ -1,26 +1,17 @@
 "use client";
 
 // The Credential section: the upload form, then this nurse's credentials with the review status of each (DESIGN.md "Nurse",
-// section 3). The form uploads two ways, and never twice for one answer:
-//  - by itself, 600 ms after the last change, once a file and a full date are both set (the spec gives test IDs to the
-//    two inputs and none to a button, so a check may fill only those two);
-//  - by the button or Enter, at once, with whatever is in the fields.
+// section 3). Nothing uploads until the person presses "Upload credential" (or Enter in a field), so a wrong file or date
+// can be fixed first. The button waits, greyed out, until a file and a full date are both set (owner, 2026-11-30, F21).
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/client/api";
 import { fetchList } from "@/lib/client/fetch-list";
 import { localToday } from "@/lib/client/date-window";
 import { recordHref } from "@/lib/client/links";
 import { toApiQuery, type ListConfig } from "@/lib/client/list-state";
-import {
-  AUTO_UPLOAD_MS,
-  UPLOAD_HINT,
-  fileProblem,
-  shouldAutoUpload,
-  uploadKey,
-  uploadingHint,
-} from "@/lib/client/nurse";
+import { UPLOAD_HINT, canUpload, fileProblem, uploadingHint } from "@/lib/client/nurse";
 import { formatInstant } from "@/lib/client/shift-time";
 import type { Credential } from "@/lib/client/types";
 import { useAction, useBanner } from "@/components/ui/banner";
@@ -143,21 +134,13 @@ function CredentialForm({ onUploaded }: { onUploaded: (credential: Credential) =
   const fileInput = useRef<HTMLInputElement>(null);
   const dateInput = useRef<HTMLInputElement>(null);
   const sending = useRef(false);
-  /** The last pair that was sent, by either way. Cleared when the fields clear after a success. */
-  const lastSent = useRef<string | undefined>(undefined);
-  const latest = useRef(pair);
-  const onUploadedRef = useRef(onUploaded);
-  useEffect(() => {
-    latest.current = pair;
-    onUploadedRef.current = onUploaded;
-  });
+  const ready = canUpload(pair.file, pair.date);
 
-  /** Sends whatever the fields hold now. The button, Enter and the 600 ms wait all end here. */
+  /** Sends what the fields hold now. Only the button and Enter end here, and one request runs at a time. */
   async function send() {
-    const { file, date } = latest.current;
-    if (!file || date === "" || sending.current) return;
+    const { file, date } = pair;
+    if (!file || !canUpload(file, date) || sending.current) return;
     sending.current = true;
-    lastSent.current = uploadKey(file, date);
     try {
       // Checked in the browser first, so a file the server would refuse never travels. The words are the server's own.
       const problem = fileProblem(file);
@@ -173,28 +156,18 @@ function CredentialForm({ onUploaded }: { onUploaded: (credential: Credential) =
       form.append("expiresOn", date);
       const uploaded = await run(() => api.post<Credential>("/api/credentials", form), "Credential uploaded");
       if (uploaded) {
-        // Both fields clear, so nothing sends again. A refusal keeps them so the person can change one.
+        // Both fields clear, and the button greys out again. A refusal keeps them so the person can change one.
         if (fileInput.current) fileInput.current.value = "";
         if (dateInput.current) dateInput.current.value = "";
-        lastSent.current = undefined;
         setPair({ file: undefined, date: "" });
         setFileError(undefined);
-        onUploadedRef.current(uploaded.data);
+        onUploaded(uploaded.data);
       }
     } finally {
       setUploading(undefined);
       sending.current = false;
     }
   }
-
-  // The wait: 600 ms after the last change to either field. Any change starts it again, and the button or a running request ends it.
-  useEffect(() => {
-    if (!shouldAutoUpload({ file: pair.file, date: pair.date, lastSentKey: lastSent.current, busy })) return;
-    const timer = window.setTimeout(() => void send(), AUTO_UPLOAD_MS);
-    return () => window.clearTimeout(timer);
-    // `send` reads the fields through a ref, so it needs no place in this list.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pair, busy]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -237,7 +210,7 @@ function CredentialForm({ onUploaded }: { onUploaded: (credential: Credential) =
             onChange={(event) => setPair((current) => ({ ...current, date: event.target.value }))}
           />
         </div>
-        <Button variant="primary" type="submit" busy={busy}>
+        <Button variant="primary" type="submit" busy={busy} disabled={!ready}>
           Upload credential
         </Button>
       </div>
