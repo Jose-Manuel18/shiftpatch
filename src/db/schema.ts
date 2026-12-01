@@ -99,6 +99,8 @@ export const shifts = pgTable(
       .on(t.date, t.startTime, sql`length(${t.id})`, t.id)
       .where(sql`${t.status} = 'filled'`),
     index("shifts_role_trgm_idx").using("gin", t.role.op("gin_trgm_ops")),
+    // F20: the role filter (`role=rn`, any case) in date order, so "open RN shifts, soonest first" reads one index range.
+    index("shifts_role_date_order_idx").on(sql`lower(${t.role})`, t.date, t.startTime, sql`length(${t.id})`, t.id),
     index("shifts_id_trgm_idx").using("gin", t.id.op("gin_trgm_ops")),
     // B13: `q` inside a scope (an agency's shifts, a nurse's timesheets) in one probe: the scope column and the trigram
     // of the text column in one `btree_gin` index (migration 0006), so text that many other rows match costs nothing.

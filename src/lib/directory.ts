@@ -1,7 +1,8 @@
 import { and, count, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
-import { cancellations, shifts, users } from "@/db/schema";
+import { cancellations, shifts, userRole, users } from "@/db/schema";
+import { countByValue } from "./filter-counts";
 import type { SessionUser } from "./auth";
 import { escapeLike } from "./http";
 
@@ -13,6 +14,8 @@ type DirectoryFilter = {
   role?: SessionUser["role"];
   limit: number;
   offset?: number;
+  /** F20: also count each role (and "all") with the same search, for the People list's filter. */
+  withCounts?: boolean;
 };
 
 /**
@@ -62,10 +65,9 @@ export async function listDirectory(viewer: SessionUser, filter: DirectoryFilter
   const conditions: (SQL | undefined)[] = [visibleTo(viewer)];
   if (filter.ids) conditions.push(inArray(users.id, filter.ids));
   if (filter.q) conditions.push(matching(viewer, filter.q));
-  if (filter.role) conditions.push(eq(users.role, filter.role));
-  const where = and(...conditions);
+  const where = and(...conditions, filter.role ? eq(users.role, filter.role) : undefined);
 
-  const [people, [{ total }]] = await Promise.all([
+  const [people, [{ total }], counts] = await Promise.all([
     db
       .select({ id: users.id, name: users.name, role: users.role })
       .from(users)
@@ -74,6 +76,7 @@ export async function listDirectory(viewer: SessionUser, filter: DirectoryFilter
       .limit(filter.limit)
       .offset(filter.offset ?? 0),
     db.select({ total: count() }).from(users).where(where),
+    filter.withCounts ? countByValue(users, users.role, userRole.enumValues, and(...conditions)) : undefined,
   ]);
-  return { people, total };
+  return { people, total, counts };
 }

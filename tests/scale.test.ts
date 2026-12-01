@@ -131,6 +131,19 @@ describe("shift search by the nurse's name (F20)", () => {
   });
 });
 
+describe("shift lists: the role filter (F20)", () => {
+  it("matches one role exactly, in any case, on both lists; an empty one is no filter", async () => {
+    const shiftIds = (body: unknown) => ids(body, "shifts");
+    expect(shiftIds((await get(shiftList, "/api/shifts?role=rn", "nurse-1")).body)).toEqual(["shift-1", "shift-3"]);
+    expect(shiftIds((await get(shiftList, "/api/shifts?role=LPN&status=filled", "admin-1")).body)).toEqual(["shift-2"]);
+    expect(shiftIds((await get(shiftList, "/api/shifts?role=R", "admin-1")).body)).toEqual([]);
+    expect(shiftIds((await get(shiftList, "/api/shifts?role=", "admin-1")).body)).toEqual(["shift-1", "shift-2", "shift-3"]);
+    const agency = await callJson(agencyShifts, "GET", "/api/agencies/agency-a/shifts?role=Rn", { as: "agency-a", params: { agencyId: "agency-a" } });
+    expect(shiftIds(agency.body)).toEqual(["shift-1"]);
+    expect((await get(shiftList, `/api/shifts?role=${"x".repeat(21)}`, "admin-1")).status).toBe(400);
+  });
+});
+
 describe("timesheets: X-Total-Hours (F20)", () => {
   it("is the hours of every matching line, not only the page, and the JSON is unchanged", async () => {
     await db.insert(shifts).values({ agencyId: "agency-b", role: "RN", date: "2026-10-10", startTime: "19:00", endTime: "07:00", status: "filled", claimedBy: "nurse-1" });

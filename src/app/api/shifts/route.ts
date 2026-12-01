@@ -21,6 +21,13 @@ import { findShift, listShifts, SHIFT_SORT_FIELDS } from "@/lib/shifts";
 
 const Query = withDateWindow({
   status: z.enum(["open", "filled"]).optional(),
+  // F20: one role, any case. Empty means none, like an empty `q`.
+  role: z
+    .string()
+    .trim()
+    .max(20, "must be at most 20 characters")
+    .optional()
+    .transform((value) => value || undefined),
   claimedBy: z.string().max(64).optional(),
   ...searchQuery,
   ...sortQuery(SHIFT_SORT_FIELDS),

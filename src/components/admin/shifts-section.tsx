@@ -43,7 +43,7 @@ export const SHIFTS_LIST: ListConfig = {
   filters: ["open", "filled"],
   defaultSort: "-date",
   sorts: ALL_SORTS,
-  defaultRows: 25,
+  defaultRows: 5,
 };
 
 /** An agency's own list has no `agencyName` sort (every row is the same agency), and a nurse's shifts are all filled. */
@@ -59,14 +59,14 @@ const COPY: Record<ShiftsScope["kind"], { title: string; hint: string; search: s
   all: {
     title: "Shifts",
     hint: "Every shift from every agency.",
-    search: "Search agency, role or shift id",
+    search: "Search agency, role, nurse or shift id",
     noun: "shifts",
     empty: { title: "No shifts yet.", text: "They appear here as agencies post them." },
   },
   agency: {
     title: "Shifts",
     hint: "Every shift this agency posted.",
-    search: "Search role or shift id",
+    search: "Search role, nurse or shift id",
     noun: "shifts",
     empty: { title: "No shifts posted yet.", text: "They appear here as this agency posts them." },
   },
@@ -251,7 +251,13 @@ export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope
         subject="shifts"
         noun={state.filter === ALL ? copy.noun : `${state.filter} ${copy.noun}`}
         q={state.q}
-        searchHint={scope.kind === "all" ? "Search finds an agency, a role or a shift id." : "Search finds a role or a shift id."}
+        searchHint={
+          scope.kind === "all"
+            ? "Search finds an agency, a role, a nurse's name or a shift id."
+            : scope.kind === "agency"
+              ? "Search finds a role, a nurse's name or a shift id."
+              : "Search finds an agency, a role or a shift id."
+        }
         filtered={state.filter !== ALL}
         dated={hasWindow(range) ? { text: windowText(range) ?? "", onShowAll: showAll } : undefined}
         empty={copy.empty}

@@ -80,15 +80,12 @@ export const REVIEW_MESSAGES: Record<ReviewDecision, string> = {
 export const canReview = (credential: Pick<Credential, "status">): boolean => credential.status === "pending";
 
 /**
- * The numbers of a status filter, each from `X-Total-Count` of a `limit=1` request (DESIGN.md "Counts"). "all" is their sum,
- * so it costs no request of its own and can never disagree with the values beside it.
+ * F20: the order of the credentials list when the admin has not picked one. The review inbox (`pending`, on the admin page) reads
+ * oldest first, so with several admins and a long queue the earliest upload is reviewed first and none waits for ever. Every other
+ * status, "all", and a nurse's own list on their record page stay newest first. A sort the admin picks always wins.
  */
-export async function countByValue(values: readonly string[], count: (value: string) => Promise<number>): Promise<Record<string, number>> {
-  const entries = await Promise.all(values.map(async (value) => [value, await count(value)] as const));
-  const counts: Record<string, number> = Object.fromEntries(entries);
-  counts[ALL] = entries.reduce((sum, [, n]) => sum + n, 0);
-  return counts;
-}
+export const reviewSort = (filter: string, chosen: string, nurseId?: string): string =>
+  chosen !== "" ? chosen : filter === "pending" && !nurseId ? "createdAt" : "-createdAt";
 
 const two = (value: number) => String(value).padStart(2, "0");
 

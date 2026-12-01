@@ -41,6 +41,8 @@ export type ApiResult<T> = {
   /** `X-Total-Count`, on our own lists. */
   total: number | undefined;
   status: number;
+  /** F20: the answer's headers, for the few that carry more than the total (`X-Total-Hours`). */
+  headers?: Headers;
 };
 
 /** `/api/x` plus the query string. Empty values are left out, so a cleared search is not sent as `q=`. */
@@ -121,7 +123,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
     if (!readable) throw new ApiError(response.status, "The server's answer could not be read.");
 
     const total = Number(response.headers.get("X-Total-Count"));
-    return { data: parsed as T, total: response.headers.has("X-Total-Count") && Number.isFinite(total) ? total : undefined, status: response.status };
+    return {
+      data: parsed as T,
+      total: response.headers.has("X-Total-Count") && Number.isFinite(total) ? total : undefined,
+      status: response.status,
+      headers: response.headers,
+    };
   }
 
   return {

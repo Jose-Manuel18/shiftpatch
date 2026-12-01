@@ -493,6 +493,12 @@ describe("volume (B5)", { timeout: 600_000 }, () => {
       // F20: the admin's search also finds the nurse who holds a shift, through `shifts_claimed_by_agency_idx`.
       admin("limit=50&q=Nurse 77 Volume", "shifts q=nurse name (F20)"),
       admin("limit=50&q=Nurse 1", "shifts q=Nurse 1 (many nurses, F20)"),
+      // F20: the role filter, from `shifts_role_date_order_idx` in date order, or alongside the default order.
+      admin("limit=50&status=open&role=rn&sort=date", "shifts status=open role=rn sort=date (F20)"),
+      admin(`limit=50&status=open&role=rn&sort=date&offset=${deep(SHIFTS / 6)}`, "shifts open rn date deep (F20)"),
+      admin("limit=50&role=lpn", "shifts role=lpn (F20)"),
+      admin("limit=50&role=icu", "shifts role=icu (rare, F20)"),
+      admin("limit=50&status=open&role=cna&from=2026-10-10&to=2026-10-16", "shifts role+window (F20)"),
       admin(`limit=50&q=shift&offset=${deep(total)}`, "shifts q=shift deep"),
       admin("limit=50&q=lpn&status=open", "shifts q+status"),
       ...sortRequests("shifts", "limit=50", SHIFT_SORT_FIELDS, topN, admin),

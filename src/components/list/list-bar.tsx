@@ -4,8 +4,9 @@
 // page, the paging arrows and the section's one main button. Paging lives here, never under the list.
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { PAGE_SIZES, formatCount, pageCount, showingParts, type ListState } from "@/lib/client/list-state";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { PAGE_SIZES, compactCount, formatCount, jumpTarget, pageCount, pageItems, showingParts, type ListState } from "@/lib/client/list-state";
 import { FilterIcon, NextIcon, PrevIcon, SearchIcon } from "@/components/ui/icons";
 
 /**
@@ -70,16 +71,30 @@ export const BarSpacer = () => <span className="grow" />;
 
 export type FilterItem = { value: string; label: string; count?: number };
 
-/** A row of links, each a word and its count. The current one is `aria-current`. Counts come from the server. */
+/**
+ * A row of links, each a word and its count. The current one is `aria-current`. Counts come from the server. F20: a count of
+ * 10,000 or more is short (`12.4k`) so a half-page bar keeps one line; the exact number is the link's tooltip and is read out.
+ */
 export function StatusFilter({ label, items, current, href }: { label: string; items: FilterItem[]; current: string; href: (value: string) => string }) {
   return (
     <nav className="filters bar-more" aria-label={label}>
-      {items.map((item) => (
-        <Link key={item.value} href={href(item.value)} scroll={false} aria-current={item.value === current ? "true" : undefined}>
-          {item.label}
-          {item.count !== undefined && <span className="n">{formatCount(item.count)}</span>}
-        </Link>
-      ))}
+      {items.map((item) => {
+        const exact = item.count === undefined ? undefined : formatCount(item.count);
+        const short = item.count === undefined ? undefined : compactCount(item.count);
+        return (
+          <Link
+            key={item.value}
+            href={href(item.value)}
+            scroll={false}
+            aria-current={item.value === current ? "true" : undefined}
+            title={short !== exact ? `${item.label}: ${exact}` : undefined}
+            aria-label={short !== exact ? `${item.label}, ${exact}` : undefined}
+          >
+            {item.label}
+            {short !== undefined && <span className="n">{short}</span>}
+          </Link>
+        );
+      })}
     </nav>
   );
 }
@@ -145,6 +160,20 @@ export function SearchField({ name, label, placeholder, value, onSearch }: { nam
   );
 }
 
+/**
+ * F20: " · 84.5 h total" after a timesheet count: the hours of every line the search and dates match, from `X-Total-Hours`, not
+ * only this page. Nothing until the server has said.
+ */
+export function HoursTotal({ hours }: { hours: number | undefined }) {
+  if (hours === undefined) return null;
+  return (
+    <>
+      {" · "}
+      <b>{formatCount(Number(hours.toFixed(2)))} h</b> total
+    </>
+  );
+}
+
 /** "Showing 26–50 of 6,002", the total from `X-Total-Count`. Always shown. `suffix` names a date window: ", dated 2026-11-23 to 2026-11-29". */
 export function CountText({ state, shown, total, suffix }: { state: Pick<ListState, "page" | "rows">; shown: number; total: number; suffix?: ReactNode }) {
   const parts = showingParts((state.page - 1) * state.rows, shown, total);
@@ -157,29 +186,59 @@ export function CountText({ state, shown, total, suffix }: { state: Pick<ListSta
 }
 
 /**
- * "Rows" and the arrows appear only when the list has more than one page. The arrows are links, so a page has an address.
- * On the first and the last page one arrow goes away: when it was the one just used, focus moves to the other, so a keyboard
- * does not fall back to the top of the page.
+ * F20: "Rows" and the page links are always there, even with one page, so a person always sees where they are and how many
+ * rows a page holds. Previous and next arrows, the page numbers (`1 … 4 5 6 … 2,000`, the current one `aria-current="page"` in
+ * ink), and from 8 pages a "Go to page" field (Enter goes, the number is kept inside `1..pages`). Every page has an address, so
+ * the arrows and numbers are links. An arrow with nowhere to go is drawn muted and is not a stop.
+ *
+ * Focus is never stranded: when the link just used goes away (the first or last page, or the number that is now the current
+ * page), focus moves to the current page's number, or to the arrow that is left.
+ *
+ * On a phone the numbers give way to "3 / 2,000" between the arrows, and "Rows" and "Go to page" wait behind "Filters".
  */
 export function Pager({ state, total, href, onRows, label }: { state: ListState; total: number; href: (page: number) => string; onRows: (rows: number) => void; label: string }) {
   const pages = pageCount(total, state.rows);
-  const arrows = useRef<HTMLSpanElement>(null);
+  const page = Math.min(state.page, pages);
+  const nav = useRef<HTMLElement>(null);
   const used = useRef(false);
+  const router = useRouter();
+  const jumpId = useId();
+  const [jump, setJump] = useState("");
 
   useEffect(() => {
     if (!used.current) return;
     used.current = false;
-    const node = arrows.current;
-    if (node && !node.contains(document.activeElement)) node.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
+    const node = nav.current;
+    if (!node || node.contains(document.activeElement)) return;
+    const visible = (element: HTMLElement | null) => element !== null && element.offsetParent !== null;
+    const current = node.querySelector<HTMLElement>('[aria-current="page"]');
+    const target = visible(current) ? current : node.querySelector<HTMLElement>("a[rel=next], a[rel=prev]");
+    target?.focus({ preventScroll: true });
   }, [state.page, pages]);
 
-  if (pages <= 1) return null;
   const use = () => {
-    used.current = arrows.current?.contains(document.activeElement) ?? false;
+    used.current = nav.current?.contains(document.activeElement) ?? false;
   };
+  const arrow = (to: number, rel: "prev" | "next") => {
+    const Icon = rel === "prev" ? PrevIcon : NextIcon;
+    const name = `${rel === "prev" ? "Previous" : "Next"} page of ${label}`;
+    if (to < 1 || to > pages) {
+      return (
+        <span className="btn btn-icon is-off" aria-hidden="true">
+          <Icon />
+        </span>
+      );
+    }
+    return (
+      <Link className="btn btn-icon" href={href(to)} scroll={false} aria-label={name} rel={rel} onClick={use}>
+        <Icon />
+      </Link>
+    );
+  };
+
   return (
     <>
-      <label className="bar-more">
+      <label className="bar-more pager-rows">
         <span className="sr-only">Rows per page, {label}</span>
         <select className="select" name="rows" value={state.rows} onChange={(event) => onRows(Number(event.target.value))}>
           {PAGE_SIZES.map((size) => (
@@ -189,22 +248,58 @@ export function Pager({ state, total, href, onRows, label }: { state: ListState;
           ))}
         </select>
       </label>
-      <span className="pager" ref={arrows}>
-        {state.page > 1 ? (
-          <Link className="btn btn-icon" href={href(state.page - 1)} scroll={false} aria-label={`Previous page of ${label}`} rel="prev" onClick={use}>
-            <PrevIcon />
-          </Link>
-        ) : (
-          <span className="btn btn-icon" aria-hidden="true" style={{ visibility: "hidden" }} />
-        )}
-        {state.page < pages ? (
-          <Link className="btn btn-icon" href={href(state.page + 1)} scroll={false} aria-label={`Next page of ${label}`} rel="next" onClick={use}>
-            <NextIcon />
-          </Link>
-        ) : (
-          <span className="btn btn-icon" aria-hidden="true" style={{ visibility: "hidden" }} />
-        )}
-      </span>
+      <nav className="pager" ref={nav} aria-label={`Pages of ${label}`}>
+        {arrow(page - 1, "prev")}
+        <span className="pager-pages">
+          {pageItems(page, pages).map((item, i) =>
+            item === "gap" ? (
+              <span key={`gap-${i}`} className="pager-gap" aria-hidden="true">
+                …
+              </span>
+            ) : item === page ? (
+              <span key={item} className="pager-n" aria-current="page" tabIndex={-1} aria-label={`Page ${formatCount(item)} of ${formatCount(pages)}, ${label}`}>
+                {formatCount(item)}
+              </span>
+            ) : (
+              <Link key={item} className="pager-n" href={href(item)} scroll={false} aria-label={`Page ${formatCount(item)} of ${label}`} onClick={use}>
+                {formatCount(item)}
+              </Link>
+            ),
+          )}
+        </span>
+        <span className="pager-of" aria-hidden="true">
+          {formatCount(page)} / {formatCount(pages)}
+        </span>
+        {arrow(page + 1, "next")}
+      </nav>
+      {pages > 7 && (
+        <form
+          className="bar-more pager-jump"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const target = jumpTarget(jump, pages);
+            if (target === undefined) return;
+            setJump("");
+            if (target !== page) router.push(href(target), { scroll: false });
+          }}
+        >
+          <label htmlFor={jumpId} className="sr-only">
+            Go to page, {label}, 1 to {formatCount(pages)}
+          </label>
+          <input
+            id={jumpId}
+            className="input"
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            name="page"
+            autoComplete="off"
+            placeholder="Page"
+            value={jump}
+            onChange={(event) => setJump(event.target.value.replace(/[^0-9]/g, "").slice(0, 7))}
+          />
+        </form>
+      )}
     </>
   );
 }

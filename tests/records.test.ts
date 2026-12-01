@@ -311,6 +311,8 @@ describe("GET /api/directory", () => {
       expect(await idsOf("?browse=1&role=nurse&limit=1&offset=1", "admin-1")).toEqual(["nurse-1"]);
       expect((await get("?browse=1&role=agency", "admin-1")).body).toMatchObject({ total: 2 });
       expect(await idsOf("?browse=1&q=maria", "admin-1")).toEqual(["nurse-1"]);
+      expect((await get("?browse=1&includeCounts=1&role=nurse&q=a", "admin-1")).body).toMatchObject({ total: 2, counts: { all: 5, nurse: 2, agency: 2, admin: 1 } });
+      expect(Object.keys((await get("?q=a&includeCounts=1", "admin-1")).body as object)).toEqual(["people"]);
       // Browsing is the admin's People list: anyone else gets 403, with a denied row (rules 25 and 33).
       const before = await auditRows();
       expect(await get("?browse=1", "nurse-2")).toMatchObject({ status: 403, body: { error: "Forbidden" } });

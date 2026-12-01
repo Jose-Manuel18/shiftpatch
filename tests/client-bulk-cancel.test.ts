@@ -1,8 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/client/api";
-import { BULK_LIMIT, bulkDefaultReason, cancelText, checkState, runBulkCancel, summarize, toggleAll, toggleId } from "@/lib/client/bulk-cancel";
+import { BULK_LIMIT, bulkDefaultReason, cancelText, checkState, confirmText, needsConfirm, progressText, runBulkCancel, summarize, toggleAll, toggleId } from "@/lib/client/bulk-cancel";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe("confirm and progress (F20)", () => {
+  it("cancels one shift in one click, and asks once more for two or more", () => {
+    expect(needsConfirm(1)).toBe(false);
+    expect(needsConfirm(2)).toBe(true);
+    expect(confirmText(25)).toBe("Confirm cancel 25 shifts");
+    expect(confirmText(1)).toBe("Confirm cancel 1 shift");
+  });
+
+  it("reports each answer as it comes, refusals included, and says which one is running", async () => {
+    const seen: [number, number][] = [];
+    await runBulkCancel({
+      ids: ["shift-1", "shift-2", "shift-3"],
+      reason: "advance",
+      concurrency: 1,
+      cancel: async (id) => {
+        if (id === "shift-2") throw new ApiError(409, "Shift is not claimed");
+      },
+      onProgress: (done, total) => seen.push([done, total]),
+    });
+    expect(seen).toEqual([
+      [1, 3],
+      [2, 3],
+      [3, 3],
+    ]);
+    expect(progressText(0, 25)).toBe("Cancelling 1 of 25…");
+    expect(progressText(7, 25)).toBe("Cancelling 8 of 25…");
+    expect(progressText(25, 25)).toBe("Cancelling 25 of 25…");
+  });
+});
 
 describe("sending one cancel per shift", () => {
   it("sends each selected shift once, with the one reason, and reports every answer in order", async () => {

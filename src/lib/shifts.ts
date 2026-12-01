@@ -41,6 +41,8 @@ type ShiftFilter = DateWindow & {
   agencyId?: string;
   status?: Shift["status"];
   claimedBy?: string;
+  /** F20: one role, any case (`rn` finds `RN`). Exact, not "contains": `q` is the contains search. */
+  role?: string;
   /**
    * Case-insensitive "contains" on the shift id, the role and the agency name, and on the claimed nurse's name when `nurseNames`
    * is set (F20).
@@ -78,6 +80,7 @@ export async function listShifts(filter: ShiftFilter = {}): Promise<{ shifts: Sh
   if (filter.agencyId) conditions.push(eq(shifts.agencyId, filter.agencyId));
   if (filter.status) conditions.push(eq(shifts.status, filter.status));
   if (filter.claimedBy) conditions.push(eq(shifts.claimedBy, filter.claimedBy));
+  if (filter.role) conditions.push(sql`lower(${shifts.role}) = ${filter.role.toLowerCase()}`);
   conditions.push(inWindow(shifts.date, filter));
   conditions.push(
     search(filter.q, {

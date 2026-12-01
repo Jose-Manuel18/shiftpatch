@@ -26,6 +26,21 @@ export function idsToAsk(ids: readonly (string | null | undefined)[], known: Rea
   return [...out];
 }
 
+/** F20: the most names one signed-in person's page keeps in memory. An admin paging through 20,000 people never holds them all. */
+export const NAME_CACHE_MAX = 2_000;
+
+/**
+ * F20: keeps the newest `max` entries of a cache that remembers in insertion order (a `Map` or a `Set`), dropping the oldest.
+ * A dropped name is asked for again the next time a page shows it.
+ */
+export function trimOldest(cache: Map<string, unknown> | Set<string>, max = NAME_CACHE_MAX): string[] {
+  const extra = cache.size - max;
+  if (extra <= 0) return [];
+  const dropped = [...cache.keys()].slice(0, extra);
+  for (const key of dropped) cache.delete(key);
+  return dropped;
+}
+
 export function chunkIds(ids: readonly string[], size = DIRECTORY_MAX_IDS): string[][] {
   const chunks: string[][] = [];
   for (let at = 0; at < ids.length; at += size) chunks.push(ids.slice(at, at + size));

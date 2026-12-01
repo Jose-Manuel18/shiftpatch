@@ -17,13 +17,17 @@ export type ListData<Row> = {
   hasLoaded: boolean;
   /** When the rows were last fetched, as a time stamp. */
   updatedAt?: number;
+  /** F20: the filter's numbers, from the same answer as the rows (`includeCounts=1`). */
+  counts?: Record<string, number>;
+  /** F20: `X-Total-Hours`, on timesheets. */
+  hours?: number;
 };
 
 export const initialListData = <Row>(): ListData<Row> => ({ phase: "loading", rows: [], total: 0, refreshing: false, hasLoaded: false });
 
 export type ListEvent<Row> =
   | { type: "request"; silent?: boolean }
-  | { type: "success"; rows: Row[]; total: number; at: number }
+  | { type: "success"; rows: Row[]; total: number; at: number; counts?: Record<string, number>; hours?: number }
   | { type: "failure"; message: string; status?: number };
 
 export function listReducer<Row>(state: ListData<Row>, event: ListEvent<Row>): ListData<Row> {
@@ -34,7 +38,7 @@ export function listReducer<Row>(state: ListData<Row>, event: ListEvent<Row>): L
       if (!state.hasLoaded) return { ...state, phase: "loading", refreshing: false, error: undefined, errorStatus: undefined };
       return { ...state, refreshing: true };
     case "success":
-      return { phase: "ready", rows: event.rows, total: event.total, refreshing: false, hasLoaded: true, updatedAt: event.at };
+      return { phase: "ready", rows: event.rows, total: event.total, refreshing: false, hasLoaded: true, updatedAt: event.at, counts: event.counts, hours: event.hours };
     case "failure":
       return { ...state, phase: "failed", refreshing: false, error: event.message, errorStatus: event.status };
   }
@@ -45,6 +49,14 @@ export const REFRESH_MS = 15_000;
 
 /**
  * Whether the timer or a focus event may start a refresh now. Never while the tab is hidden, while rows are selected
- * (the list must not move under a ticked box), or while this list's own request is still running.
+ * (the list must not move under a ticked box), or while this list's own request is still running. F20: nor while its section is
+ * scrolled off screen (`onScreen` false), so a page of six lists asks only for the ones being read.
  */
-export const shouldRefresh = (c: { visible: boolean; paused: boolean; inFlight: boolean }) => c.visible && !c.paused && !c.inFlight;
+export const shouldRefresh = (c: { visible: boolean; paused: boolean; inFlight: boolean; onScreen?: boolean }) =>
+  c.visible && c.onScreen !== false && !c.paused && !c.inFlight;
+
+/**
+ * F20: a list scrolled back into view asks again at once when its rows are older than one refresh. A list that never stops
+ * being on screen keeps the plain 15-second rhythm.
+ */
+export const isStale = (lastStartedAt: number, now: number, refreshMs = REFRESH_MS) => now - lastStartedAt >= refreshMs;

@@ -5,8 +5,10 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ApiError } from "@/lib/client/api";
-import { initialListData, listReducer, REFRESH_MS, shouldRefresh, type ListData } from "@/lib/client/list-data";
+import { initialListData, isStale, listReducer, REFRESH_MS, shouldRefresh, type ListData } from "@/lib/client/list-data";
+import type { ListPage } from "@/lib/client/fetch-list";
 import { listHref, parseListState, type ListConfig, type ListState } from "@/lib/client/list-state";
+import { useOnScreen } from "./on-screen";
 
 export type ListUrl = {
   state: ListState;
@@ -34,7 +36,7 @@ export function useListUrl(config: ListConfig): ListUrl {
   return { state, href, go };
 }
 
-export type ListLoader<Row> = (signal: AbortSignal) => Promise<{ rows: Row[]; total: number }>;
+export type ListLoader<Row> = (signal: AbortSignal) => Promise<ListPage<Row>>;
 
 type Options<Row> = {
   /** Fetches the page the current state asks for. Called again whenever `queryKey` or `refreshKey` changes and every 15 seconds. */
@@ -65,6 +67,7 @@ export function useListData<Row>({ load, queryKey, refreshKey, paused = false, r
   const lastStartedAt = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const sequence = useRef(0);
+  const onScreen = useOnScreen();
 
   useEffect(() => {
     loadRef.current = load;
@@ -81,10 +84,10 @@ export function useListData<Row>({ load, queryKey, refreshKey, paused = false, r
     lastStartedAt.current = Date.now();
     dispatch({ type: "request", silent });
     try {
-      const { rows, total } = await loadRef.current(abort.signal);
+      const { rows, total, counts, hours } = await loadRef.current(abort.signal);
       if (mine === sequence.current) {
         setSettledKey(forKey);
-        dispatch({ type: "success", rows, total, at: Date.now() });
+        dispatch({ type: "success", rows, total, counts, hours, at: Date.now() });
       }
     } catch (error) {
       if (mine !== sequence.current || (error instanceof DOMException && error.name === "AbortError")) return;
@@ -109,23 +112,28 @@ export function useListData<Row>({ load, queryKey, refreshKey, paused = false, r
   }, [run, queryKey, refreshKey]);
 
   // The silent 15-second refresh, and a silent refresh when the tab comes back (deduped so visibilitychange + focus don't double-fire).
+  // F20: only while the list's section is on screen. Scrolled back into view with rows older than one refresh, it asks at once.
   useEffect(() => {
+    const may = () =>
+      shouldRefresh({ visible: document.visibilityState === "visible", onScreen: onScreen?.isOn() ?? true, paused: pausedRef.current, inFlight: controller.current !== null });
     const refresh = (dedupe = false) => {
       if (dedupe && Date.now() - lastStartedAt.current < 1000) return;
-      if (shouldRefresh({ visible: document.visibilityState === "visible", paused: pausedRef.current, inFlight: controller.current !== null })) {
-        void run({ silent: true });
-      }
+      if (may()) void run({ silent: true });
     };
     const timer = window.setInterval(() => refresh(false), refreshMs);
     const onReturn = () => refresh(true);
+    const unsubscribe = onScreen?.subscribe((on) => {
+      if (on && isStale(lastStartedAt.current, Date.now(), refreshMs) && may()) void run({ silent: true });
+    });
     document.addEventListener("visibilitychange", onReturn);
     window.addEventListener("focus", onReturn);
     return () => {
       window.clearInterval(timer);
+      unsubscribe?.();
       document.removeEventListener("visibilitychange", onReturn);
       window.removeEventListener("focus", onReturn);
     };
-  }, [run, refreshMs]);
+  }, [run, refreshMs, onScreen]);
 
   return { ...data, settled: settledKey === queryKey, reload: () => void run() };
 }

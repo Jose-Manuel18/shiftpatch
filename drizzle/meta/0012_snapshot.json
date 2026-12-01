@@ -1,5 +1,5 @@
 {
-  "id": "b55de6de-4bea-45b4-a71c-c731a12d23de",
+  "id": "8dd65e08-eb4e-4827-85cc-c6880a50311d",
   "prevId": "2a59feaf-2a00-486c-bb15-ce526273c69b",
   "version": "7",
   "dialect": "postgresql",
@@ -1438,6 +1438,45 @@
           "isUnique": false,
           "concurrently": false,
           "method": "gin",
+          "with": {}
+        },
+        "shifts_role_date_order_idx": {
+          "name": "shifts_role_date_order_idx",
+          "columns": [
+            {
+              "expression": "lower(\"role\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "start_time",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "length(\"id\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
           "with": {}
         },
         "shifts_id_trgm_idx": {
