@@ -183,7 +183,7 @@ sign-in does not work.
   hashes use N=2^14, r=8, p=5 (OWASP's equal of N=2^17, r=8, p=1), with the cost written in the hash.
   Old hashes still verify until the next seed. The seed password stays `Trial2026!`. README "Passwords".
   Depends on: nothing.
-- [ ] **B17. Fixes from the security review.** Asked by the owner 2026-11-29, after the review of the same day (Claude, with a
+- [x] **B17. Fixes from the security review.** Merged in pull request #65 (2026-11-30). Asked by the owner 2026-11-29, after the review of the same day (Claude, with a
   second review by Gemini). The owner picked four findings and dropped the rest. (1) Production accepted sessions signed with the
   development key: fixed in Vercel, not in code. Production and Preview each got a new `JWT_SECRET` of their own, both
   sensitive; both were redeployed; production now refuses a session signed with the development key. (2) The audit log could be
@@ -515,5 +515,5 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   routes, the 15 test IDs, errors and auth, delivery), a skeptic tried to refute every finding, and a critic listed what nobody had
   checked, which got its own review: 156 checks, no gap against the spec. What survived: F18, F20 and F22 were not ticked, the README
   still described the 2026-11-27 release and missed migrations 0010 to 0012, and the `ESCALATION.md` heading read `Impact / urgency`
-  (all fixed here), plus the badge never reading `cancelled`, which is the owner's decision in `PENDING.md` item 3. The live
+  (all fixed here; B17, merged in #65, was ticked too at the owner's request), plus the badge never reading `cancelled`, which is the owner's decision in `PENDING.md` item 3. The live
   database had drifted from the seed and was reset (X4).
