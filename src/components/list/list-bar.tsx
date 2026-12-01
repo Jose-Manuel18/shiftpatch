@@ -194,7 +194,8 @@ export function CountText({ state, shown, total, suffix }: { state: Pick<ListSta
  * Focus is never stranded: when the link just used goes away (the first or last page, or the number that is now the current
  * page), focus moves to the current page's number, or to the arrow that is left.
  *
- * On a phone the numbers give way to "3 / 2,000" between the arrows, and "Rows" and "Go to page" wait behind "Filters".
+ * On a phone the numbers give way to the arrows alone (the count says where you are), and "Rows", "Go to page" and the pager of
+ * a one-page list wait behind "Filters", so the pinned bar keeps the height DESIGN.md "The bar on a phone" gives it.
  */
 export function Pager({ state, total, href, onRows, label }: { state: ListState; total: number; href: (page: number) => string; onRows: (rows: number) => void; label: string }) {
   const pages = pageCount(total, state.rows);
@@ -248,7 +249,8 @@ export function Pager({ state, total, href, onRows, label }: { state: ListState;
           ))}
         </select>
       </label>
-      <nav className="pager" ref={nav} aria-label={`Pages of ${label}`}>
+      {/* On a phone a list of one page keeps its pager behind "Filters", so the pinned bar stays one short row. */}
+      <nav className={pages <= 1 ? "pager bar-more" : "pager"} ref={nav} aria-label={`Pages of ${label}`}>
         {arrow(page - 1, "prev")}
         <span className="pager-pages">
           {pageItems(page, pages).map((item, i) =>
@@ -266,9 +268,6 @@ export function Pager({ state, total, href, onRows, label }: { state: ListState;
               </Link>
             ),
           )}
-        </span>
-        <span className="pager-of" aria-hidden="true">
-          {formatCount(page)} / {formatCount(pages)}
         </span>
         {arrow(page + 1, "next")}
       </nav>

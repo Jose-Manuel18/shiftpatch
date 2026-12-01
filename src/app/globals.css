@@ -612,14 +612,6 @@
     padding: 0 0.125rem;
     color: var(--ink-muted);
   }
-  /* "3 / 2,000": a phone's pager, where the numbers do not fit. */
-  .pager-of {
-    display: none;
-    padding: 0 0.25rem;
-    color: var(--ink-muted);
-    font: 600 0.8125rem var(--font-mono);
-    white-space: nowrap;
-  }
   .btn-icon.is-off {
     opacity: 0.35;
     pointer-events: none;
@@ -1558,12 +1550,9 @@
   .toolbar[data-collapsible][data-open] {
     position: static;
   }
-  /* F20: on a phone the page numbers give way to "3 / 2,000" between the arrows. */
+  /* F20: on a phone the page numbers give way to the arrows alone; the count says which rows are on screen. */
   .pager-pages {
     display: none;
-  }
-  .pager-of {
-    display: inline;
   }
   .toolbar[data-collapsible]:not([data-open]) .bar-more,
   .toolbar[data-collapsible]:not([data-open]) .grow {
