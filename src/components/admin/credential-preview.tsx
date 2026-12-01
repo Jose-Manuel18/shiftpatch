@@ -9,6 +9,7 @@
 // "Security headers"). The download link stays everywhere, for a phone that cannot show a PDF in a frame.
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { canReview } from "@/lib/client/admin";
 import { credentialFileUrl, fetchCredentialPreview, type FilePreview } from "@/lib/client/credential-file";
 import { localToday } from "@/lib/client/date-window";
@@ -90,11 +91,19 @@ export function DownloadFileLink({ id, className = "btn" }: { id: string; classN
 export function CredentialPreviewButton({ credential, onReviewed }: { credential: Credential; onReviewed: (id: string, ok: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+
+  // Back to the button that opened it, so a keyboard user keeps their place in the list. It waits until the dialog is gone:
+  // while a modal dialog is open the page behind it is inert and cannot take focus.
+  useEffect(() => {
+    if (open || !returnFocus.current) return;
+    returnFocus.current = false;
+    opener.current?.focus();
+  }, [open]);
 
   function close() {
+    returnFocus.current = true;
     setOpen(false);
-    // Back to the button that opened it, so a keyboard user keeps their place in the list.
-    opener.current?.focus();
   }
 
   return (
@@ -102,17 +111,20 @@ export function CredentialPreviewButton({ credential, onReviewed }: { credential
       <Button ref={opener} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`Preview ${credential.id}, ${credential.nurseName}`}>
         Preview
       </Button>
-      {open && (
-        <PreviewDialog
-          credential={credential}
-          onClose={close}
-          onReviewed={(id, ok) => {
-            // The banner under the top bar carries the answer, so the dialog gets out of its way.
-            setOpen(false);
-            onReviewed(id, ok);
-          }}
-        />
-      )}
+      {/* In the body, not in the row: a table cell's alignment and type must not reach the dialog. */}
+      {open &&
+        createPortal(
+          <PreviewDialog
+            credential={credential}
+            onClose={close}
+            onReviewed={(id, ok) => {
+              // The banner under the top bar carries the answer, so the dialog gets out of its way.
+              setOpen(false);
+              onReviewed(id, ok);
+            }}
+          />,
+          document.body,
+        )}
     </>
   );
 }
