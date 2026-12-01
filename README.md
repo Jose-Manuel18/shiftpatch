@@ -3,6 +3,19 @@
 A nurse shift marketplace. Agencies post open nursing shifts, nurses claim them, and an admin
 watches everything live. Built as a trial project.
 
+## See it work (38 seconds)
+
+https://github.com/user-attachments/assets/c281e613-aaea-43e4-b1d8-de82cb68c535
+
+1. An agency (Sunrise Health Staffing) posts an RN night shift. It shows up as open.
+2. James, whose credential expired, taps Claim and is refused: "Credential expired, cannot claim shift".
+3. Maria, whose credential is valid, taps Claim and gets the shift.
+4. The admin sees the shift filled, and the audit log shows Maria's claim and James's refused try.
+5. The agency cancels another filled shift as a no-show. The shift opens again and the cancellation is listed.
+
+Every screen is the real app, run on a throwaway local database with the sample data; only the new shift (2026-12-05) was added
+for the video. Try it yourself at https://shiftpatch-vert.vercel.app.
+
 - Project rules: [AGENTS.md](AGENTS.md)
 - The spec we were given: [docs/ShiftPatch-Technical-Spec.md](docs/ShiftPatch-Technical-Spec.md), and the founder's brief and wish list: [docs/Founder-Brief.md](docs/Founder-Brief.md)
 - What is built and what is not: "What is built, and what is not" below
