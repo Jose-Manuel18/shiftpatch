@@ -114,5 +114,6 @@ export function actorText(entry: Pick<AuditEntry, "actorId" | "actorName">): { t
 }
 
 /** The "Export CSV" link of the audit log: the route with the list's own search, outcome and sort, and no paging, so the file holds every matching line. */
-export const auditExportHref = (state: Pick<ListState, "q" | "filter" | "sort">): string =>
-  buildUrl("/api/audit-log/export", { q: state.q.trim(), outcome: state.filter === ALL ? undefined : state.filter, sort: state.sort });
+/** The export carries the list's date window too (`from`, `to`, `tz`), so the file holds the lines the list shows. */
+export const auditExportHref = (state: Pick<ListState, "q" | "filter" | "sort">, window: Record<string, string> = {}): string =>
+  buildUrl("/api/audit-log/export", { q: state.q.trim(), outcome: state.filter === ALL ? undefined : state.filter, sort: state.sort, ...window });

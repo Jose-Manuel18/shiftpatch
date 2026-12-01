@@ -9,8 +9,8 @@ const COLUMNS = ["id", "createdAt", "actorId", "actorName", "action", "outcome",
 export const GET = route(async (request: Request) => {
   const user = await requireUser(request, "admin");
   // `limit` and `offset` are read by the shared query but ignored: an export is every matching row.
-  const { q, sort, actorId, outcome } = readQuery(request, auditQuery);
-  const filter = { q, sort, actorId, outcome };
+  const { q, sort, actorId, outcome, from, to, tz } = readQuery(request, auditQuery);
+  const filter = { q, sort, actorId, outcome, from, to, tz };
 
   const first = await listAuditLog({ ...filter, limit: CSV_BATCH_SIZE });
   return csvResponse({

@@ -380,6 +380,20 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   Depends on: F10.
   Done 2026-11-29: merged in #67 and released to production the same day.
 
+- [x] **F19. A date picker with a calendar on every list, for every role.** Asked by the owner 2026-11-30 ("all dates" alone
+  is not a real date filter; "every table and every role"). The "Dates" select and its two date fields become one button
+  that names the window ("All dates", "This week", "Oct 1 – 3, 2026", a cross beside it to clear) and opens a panel: quick
+  choices, a two-month calendar (one on a phone, as a sheet from the bottom) where the first click is the start and the
+  second the end, month and year selects, arrow keys, and the From and To fields to type a date. The URL keys stay
+  `{list}.dates`, `{list}.from` and `{list}.to`. New quick choices: Tomorrow, Next week, This month, Next month on shift
+  lists; Today, Yesterday, Last 7 days, Last 30 days, This month, Last month on lists of things that happened. Those lists
+  get a date window for the first time: cancellations (admin, agency), the audit log and its CSV export, credentials by
+  upload date (admin, nurse) and emails. Their routes take `from`, `to` and `tz` (the viewer's time zone, default UTC),
+  filtering `created_at` (`AGENTS.md` rule 37, `README.md`, `docs/DESIGN.md` "The date window" updated). With no
+  parameters every answer is unchanged. The owner had it pushed straight to `qa` and `main` without a pull request,
+  this once (2026-11-30).
+  Depends on: B15, F1.
+
 ## Delivery
 
 - [ ] **X1. Give the recruiter access to the repo.** It is private today.

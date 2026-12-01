@@ -15,6 +15,7 @@ import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
 import { SortSelect } from "@/components/list/sort-select";
 import { usePageSync, useReportUpdated } from "@/components/list/sync";
+import { DateWindowControl, WindowCount, useRecordsWindow } from "@/components/list/date-window";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { ShiftId } from "@/components/shifts/shift-cells";
@@ -58,15 +59,16 @@ export function AuditSection() {
   const { state, href, go } = useListUrl(AUDIT_LIST);
   const { tick } = usePageSync();
   const zone = useZone();
+  const dates = useRecordsWindow("audit");
 
-  const query = toApiQuery(state, AUDIT_LIST);
+  const query = { ...toApiQuery(state, AUDIT_LIST), ...dates.query };
   const list = useListData<AuditEntry>({
     queryKey: JSON.stringify(query),
     refreshKey: tick,
     load: (signal) => fetchList<AuditEntry>("/api/audit-log", "entries", query, signal),
   });
   useClampPage(list, state, go);
-  const counts = useFilterCounts({ path: "/api/audit-log", param: "outcome", values: OUTCOMES, q: state.q, tick });
+  const counts = useFilterCounts({ path: "/api/audit-log", param: "outcome", values: OUTCOMES, q: state.q, tick, extra: dates.query });
 
   useReportUpdated(list.updatedAt);
 
@@ -76,7 +78,7 @@ export function AuditSection() {
       title="Audit log"
       hint={`Every change and every refused attempt, newest first. Times are in your time zone${zone ? `, ${zone}` : ""}. The file holds every matching line, not only this page.`}
     >
-      <ListBar label="Audit log" filters={Number(state.filter !== ALL)}>
+      <ListBar label="Audit log" filters={Number(state.filter !== ALL) + Number(dates.on)}>
         <StatusFilter
           label="Filter the audit log by outcome"
           current={state.filter}
@@ -84,11 +86,12 @@ export function AuditSection() {
           items={[{ value: ALL, label: "all", count: counts?.[ALL] }, ...OUTCOMES.map((outcome) => ({ value: outcome, label: outcome, count: counts?.[outcome] }))]}
         />
         <SearchField name="audit.q" label="Search the audit log" placeholder="Search actor, action or target" value={state.q} onSearch={(q) => go({ q }, { replace: true })} />
+        <DateWindowControl prefix="audit" kind="records" label="the audit log" window={dates.window} go={dates.go} />
         <SortSelect always label="the audit log" name="audit.sort" value={state.sort} options={SORTS} onSort={(sort) => go({ sort })} />
         <BarSpacer />
-        <CountText state={state} shown={list.rows.length} total={list.total} />
+        <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={dates.range} />} />
         <Pager state={state} total={list.total} label="audit log" href={(page) => href({ page })} onRows={(rows) => go({ rows })} />
-        <a className="btn" href={auditExportHref(state)} onClick={() => track.exportDownloaded("audit_log")}>
+        <a className="btn" href={auditExportHref(state, dates.query)} onClick={() => track.exportDownloaded("audit_log")}>
           <DownloadIcon />
           Export CSV
         </a>
@@ -139,6 +142,7 @@ export function AuditSection() {
         q={state.q}
         searchHint="Search finds an actor's name, an action or a target."
         filtered={state.filter !== ALL}
+        dated={dates.dated}
         empty={{ title: "Nothing logged yet.", text: "Every change and every refused attempt shows here as it happens." }}
         skeleton={<SkeletonRows widths={[8, 12, 3]} />}
         onClearSearch={() => go({ q: "" })}

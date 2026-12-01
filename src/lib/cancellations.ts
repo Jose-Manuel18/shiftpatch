@@ -1,12 +1,13 @@
 import { and, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
 import { cancellations } from "@/db/schema";
+import { inInstantWindow, type InstantWindow } from "./date-window";
 import { orderFor, type Sort } from "./http";
 import { search } from "./search";
 
 export const CANCELLATION_SORT_FIELDS = ["createdAt", "shiftId", "reason"] as const;
 
-type CancellationFilter = {
+type CancellationFilter = InstantWindow & {
   /** Scope: only cancellations of this agency's shifts. */
   agencyId?: string;
   /** Scope: only cancellations of shifts this nurse held. */
@@ -28,6 +29,7 @@ export async function listCancellations(filter: CancellationFilter = {}) {
   if (filter.previousNurseId) conditions.push(eq(cancellations.previousNurseId, filter.previousNurseId));
   if (filter.shiftIds?.length) conditions.push(inArray(cancellations.shiftId, filter.shiftIds));
   if (filter.reason) conditions.push(eq(cancellations.reason, filter.reason));
+  conditions.push(inInstantWindow(cancellations.createdAt, filter));
   conditions.push(
     search(filter.q, {
       table: cancellations,

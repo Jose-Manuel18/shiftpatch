@@ -1665,6 +1665,286 @@
   }
 }
 
+/* ---------- The date picker of a list's bar (DESIGN.md "The date window") ---------- */
+@layer components {
+  /* The bar holding an open picker rises above the bars of the sections after it, so the panel is never under one. */
+  .toolbar:has(.date-picker[data-open]) {
+    z-index: 46;
+  }
+  .date-picker {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .date-trigger {
+    min-width: 8.5rem;
+    justify-content: flex-start;
+    color: var(--ink);
+  }
+  .date-trigger svg {
+    color: var(--ink-muted);
+  }
+  .date-trigger[data-on] {
+    background: var(--brand-tint);
+    border-color: var(--brand-tint-border);
+    color: var(--brand-ink);
+  }
+  .date-trigger[data-on] svg {
+    color: inherit;
+  }
+  .date-trigger[aria-expanded="true"] {
+    border-color: var(--brand-ink);
+  }
+  .date-clear {
+    width: 2rem;
+    height: 2rem;
+    border-color: transparent;
+    background: transparent;
+    color: var(--ink-muted);
+  }
+  .date-panel {
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    left: 0;
+    z-index: 45;
+    display: grid;
+    grid-template-columns: 9.5rem auto;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-overlay);
+    background: var(--paper);
+    box-shadow: var(--shadow-overlay);
+    color: var(--ink);
+  }
+  .date-panel[data-align="end"] {
+    left: auto;
+    right: 0;
+  }
+  .date-presets {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.75rem 0.5rem;
+    background: var(--surface);
+    border-radius: var(--radius-overlay) 0 0 var(--radius-overlay);
+  }
+  .date-preset {
+    height: 2.125rem;
+    padding: 0 0.625rem;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--ink);
+    font-size: var(--text-data);
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .date-preset:hover {
+    background: var(--sunken);
+  }
+  .date-preset[aria-pressed="true"] {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+  .date-main {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem 1rem;
+    min-width: 0;
+  }
+  .date-head {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+  .date-spacer {
+    flex: 1 1 0;
+  }
+  .date-head .select {
+    width: auto;
+    height: 2rem;
+  }
+  .date-head .btn-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+  .date-today {
+    height: 2rem;
+    font-size: var(--text-label);
+  }
+  .date-months {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 1.5rem;
+  }
+  .date-month-name {
+    margin-bottom: 0.25rem;
+    font-size: var(--text-label);
+    font-weight: 600;
+    color: var(--ink-muted);
+    text-align: center;
+  }
+  .date-month-grid table {
+    border-collapse: collapse;
+  }
+  .date-month-grid th {
+    width: 2.25rem;
+    height: 1.75rem;
+    font: 600 0.6875rem var(--font-mono);
+    color: var(--ink-muted);
+    text-transform: uppercase;
+  }
+  .date-month-grid td {
+    padding: 1px 0;
+    text-align: center;
+  }
+  .date-month-grid td[data-between] {
+    background: var(--brand-tint);
+  }
+  .date-month-grid td[data-start]:not([data-end]) {
+    background: linear-gradient(to right, transparent 50%, var(--brand-tint) 50%);
+  }
+  .date-month-grid td[data-end]:not([data-start]) {
+    background: linear-gradient(to left, transparent 50%, var(--brand-tint) 50%);
+  }
+  .date-day {
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--ink);
+    font: 500 0.875rem var(--font-mono);
+    cursor: pointer;
+  }
+  .date-day:hover {
+    border-color: var(--rule-strong);
+  }
+  .date-day[aria-current="date"] {
+    border-color: var(--brand-tint-border);
+    color: var(--brand-ink);
+    font-weight: 700;
+  }
+  td[data-start] > .date-day,
+  td[data-end] > .date-day {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: var(--on-brand);
+    font-weight: 700;
+  }
+  .date-day:focus-visible {
+    outline: 2px solid var(--brand-ink);
+    outline-offset: 1px;
+  }
+  .date-fields {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.375rem 0.5rem;
+    font-size: var(--text-label);
+    font-weight: 600;
+  }
+  .date-fields .input {
+    font-size: var(--text-data);
+  }
+  .date-fields .field-error {
+    grid-column: 1 / -1;
+  }
+  .date-foot {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--rule);
+  }
+  .date-summary {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--text-label);
+    color: var(--ink-muted);
+  }
+  .date-foot .btn[disabled] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+/* Under 760 px one month shows. On a phone the panel is a sheet at the foot of the screen, quick choices on top. */
+@media (max-width: 759px) {
+  .date-month-grid[data-second] {
+    display: none;
+  }
+  .date-months {
+    grid-template-columns: max-content;
+    justify-content: center;
+  }
+}
+@media (max-width: 719px) {
+  .date-picker {
+    flex: 1 1 100%;
+  }
+  .date-trigger {
+    flex: 1 1 auto;
+  }
+  .date-panel,
+  .date-panel[data-align="end"] {
+    position: fixed;
+    inset: auto 0 0 0;
+    width: auto;
+    max-width: none;
+    max-height: 88dvh;
+    overflow-y: auto;
+    grid-template-columns: 1fr;
+    border-radius: var(--radius-overlay) var(--radius-overlay) 0 0;
+  }
+  .date-presets {
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-radius: var(--radius-overlay) var(--radius-overlay) 0 0;
+  }
+  .date-preset {
+    border: 1px solid var(--rule);
+  }
+  .date-preset:not([aria-pressed="true"]) {
+    background: var(--paper);
+  }
+  .date-panel,
+  .date-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .date-main {
+    padding-inline: 0.75rem;
+  }
+  .date-head .date-month,
+  .date-head .date-year {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .date-head .date-spacer,
+  .date-head .date-today {
+    display: none;
+  }
+  .date-fields .input {
+    width: 100%;
+    min-width: 0;
+  }
+  .date-month-grid th,
+  .date-day {
+    width: 2.5rem;
+  }
+  .date-day {
+    height: 2.5rem;
+  }
+}
+@media (max-width: 419px) {
+  .date-fields {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}
+
 /* ---------- Nurse page ---------- */
 @layer components {
   .toolbar .range {

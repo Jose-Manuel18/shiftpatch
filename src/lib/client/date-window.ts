@@ -4,10 +4,15 @@
 // Dates are `YYYY-MM-DD` with no time zone (AGENTS.md rule 5). "Today" is the date on the person's own device, so a
 // preset is worked out from the device's clock each time the list asks (the 15-second refresh included).
 
-export type ShiftPreset = "today" | "week";
+export type ShiftPreset = "today" | "tomorrow" | "week" | "next-week" | "month" | "next-month";
 export type TimesheetPreset = "week" | "last-week" | "month" | "last-month";
-export type Preset = ShiftPreset | TimesheetPreset;
-export type WindowKind = "shifts" | "timesheets";
+export type RecordPreset = "today" | "yesterday" | "last-7" | "last-30" | "month" | "last-month";
+export type Preset = ShiftPreset | TimesheetPreset | RecordPreset;
+/**
+ * `shifts` looks ahead (a shift's own date), `timesheets` looks back at closed weeks and months, and `records` is any list
+ * of things that happened (cancellations, credentials, emails, the audit log), dated on the device's clock.
+ */
+export type WindowKind = "shifts" | "timesheets" | "records";
 
 /** `""` is "All dates", `custom` shows the two date fields, the rest are presets. */
 export type DatesChoice = "" | Preset | "custom";
@@ -23,13 +28,27 @@ export const WINDOW_OPTIONS: Record<WindowKind, WindowOption[]> = {
   shifts: [
     { value: "", label: "All dates" },
     { value: "today", label: "Today" },
+    { value: "tomorrow", label: "Tomorrow" },
     { value: "week", label: "This week" },
+    { value: "next-week", label: "Next week" },
+    { value: "month", label: "This month" },
+    { value: "next-month", label: "Next month" },
     { value: "custom", label: "Custom range" },
   ],
   timesheets: [
     { value: "", label: "All dates" },
     { value: "week", label: "This week" },
     { value: "last-week", label: "Last week" },
+    { value: "month", label: "This month" },
+    { value: "last-month", label: "Last month" },
+    { value: "custom", label: "Custom range" },
+  ],
+  records: [
+    { value: "", label: "All dates" },
+    { value: "today", label: "Today" },
+    { value: "yesterday", label: "Yesterday" },
+    { value: "last-7", label: "Last 7 days" },
+    { value: "last-30", label: "Last 30 days" },
     { value: "month", label: "This month" },
     { value: "last-month", label: "Last month" },
     { value: "custom", label: "Custom range" },
@@ -78,18 +97,33 @@ export function presetRange(preset: Preset, today: string): Required<DateRange> 
   switch (preset) {
     case "today":
       return { from: today, to: today };
+    case "tomorrow": {
+      const next = toIso(addDays(day, 1));
+      return { from: next, to: next };
+    }
+    case "yesterday": {
+      const before = toIso(addDays(day, -1));
+      return { from: before, to: before };
+    }
+    case "last-7":
+      return { from: toIso(addDays(day, -6)), to: today };
+    case "last-30":
+      return { from: toIso(addDays(day, -29)), to: today };
     case "week": {
       const monday = parse(mondayOf(today));
       return { from: toIso(monday), to: toIso(addDays(monday, 6)) };
     }
-    case "last-week": {
-      const monday = addDays(parse(mondayOf(today)), -7);
+    case "last-week":
+    case "next-week": {
+      const monday = addDays(parse(mondayOf(today)), preset === "last-week" ? -7 : 7);
       return { from: toIso(monday), to: toIso(addDays(monday, 6)) };
     }
     case "month":
       return monthRange(day.getUTCFullYear(), day.getUTCMonth());
     case "last-month":
       return monthRange(day.getUTCFullYear(), day.getUTCMonth() - 1);
+    case "next-month":
+      return monthRange(day.getUTCFullYear(), day.getUTCMonth() + 1);
   }
 }
 
@@ -187,4 +221,100 @@ export function rangeError(from: string, to: string): string | undefined {
 export function fieldAction(value: string): "wait" | "clear" | "set" {
   if (value === "") return "clear";
   return isFullDate(value) ? "set" : "wait";
+}
+
+// ---------- The calendar of the date picker ----------
+
+/** `iso` moved by whole days. */
+export const shiftDays = (iso: string, days: number): string => toIso(addDays(parse(iso), days));
+
+/** A month on the calendar: `year`, and `month` from 0 (January) to 11. */
+export type Month = { year: number; month: number };
+
+export const monthOf = (iso: string): Month => {
+  const date = parse(iso);
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() };
+};
+
+/** The month `by` months after (or before) `at`. */
+export function shiftMonth(at: Month, by: number): Month {
+  const date = new Date(Date.UTC(at.year, at.month + by, 1));
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() };
+}
+
+/** The first day of a month, and the same day number in another month, clamped to that month's length. */
+export const firstOf = (at: Month): string => toIso(new Date(Date.UTC(at.year, at.month, 1)));
+export function sameDayIn(iso: string, at: Month): string {
+  const day = parse(iso).getUTCDate();
+  const last = new Date(Date.UTC(at.year, at.month + 1, 0)).getUTCDate();
+  return toIso(new Date(Date.UTC(at.year, at.month, Math.min(day, last))));
+}
+
+/**
+ * The weeks a month shows, Monday to Sunday, each day as `YYYY-MM-DD`. Days of the months around it fill the first and
+ * last week, and the grid is always six weeks, so the picker never changes height from one month to the next.
+ */
+export function monthGrid(at: Month): string[][] {
+  const start = parse(mondayOf(firstOf(at)));
+  const weeks: string[][] = [];
+  for (let week = 0; week < 6; week++) weeks.push(Array.from({ length: 7 }, (_, day) => toIso(addDays(start, week * 7 + day))));
+  return weeks;
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const MONTH_NAMES: readonly string[] = MONTHS;
+const SHORT_MONTHS = MONTHS.map((name) => name.slice(0, 3));
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** "Thursday, December 3, 2026", the name a screen reader gives a day of the calendar. */
+export function longDate(iso: string): string {
+  const date = parse(iso);
+  return `${WEEKDAYS[(date.getUTCDay() + 6) % 7]}, ${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}, ${date.getUTCFullYear()}`;
+}
+
+/** "Dec 3, 2026", or "Dec 3" when the year goes without saying. */
+function shortDate(iso: string, withYear = true): string {
+  const date = parse(iso);
+  const text = `${SHORT_MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
+  return withYear ? `${text}, ${date.getUTCFullYear()}` : text;
+}
+
+/** A range in short words: "Nov 23 – 29, 2026", "Nov 23 – Dec 6, 2026", "Dec 28, 2026 – Jan 3, 2027", "Dec 3, 2026". */
+export function rangeLabel(range: DateRange): string | undefined {
+  const { from, to } = range;
+  if (from && to) {
+    if (from === to) return shortDate(from);
+    const [a, b] = [parse(from), parse(to)];
+    if (a.getUTCFullYear() !== b.getUTCFullYear()) return `${shortDate(from)} – ${shortDate(to)}`;
+    if (a.getUTCMonth() === b.getUTCMonth()) return `${shortDate(from, false)} – ${b.getUTCDate()}, ${b.getUTCFullYear()}`;
+    return `${shortDate(from, false)} – ${shortDate(to)}`;
+  }
+  if (from) return `From ${shortDate(from)}`;
+  if (to) return `Through ${shortDate(to)}`;
+  return undefined;
+}
+
+/** What the picker's button says: the preset's name, the custom dates in short words, or "All dates". */
+export function windowLabel(window: DateWindow, kind: WindowKind): string {
+  if (window.dates === "custom") return rangeLabel({ from: window.from || undefined, to: window.to || undefined }) ?? "Custom range";
+  return WINDOW_OPTIONS[kind].find((option) => option.value === window.dates)?.label ?? "All dates";
+}
+
+/** The device's own time zone, sent with a window on lists of things that happened (`records`). */
+export function deviceZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The query of a `records` list: the window, and with it the device's time zone, because those rows carry a moment, not a
+ * facility date, and "Nov 30" means Nov 30 on the clock the list prints its times on. Nothing at all with no window.
+ */
+export function recordsQuery(window: DateWindow, today: string, zone: string | undefined = deviceZone()): Record<string, string> {
+  const query = windowQuery(window, today);
+  if ((query.from || query.to) && zone) query.tz = zone;
+  return query;
 }

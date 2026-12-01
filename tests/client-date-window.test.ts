@@ -5,18 +5,26 @@ import {
   fieldAction,
   isFullDate,
   localToday,
+  longDate,
+  monthGrid,
   mondayOf,
   parseDateWindow,
   presetRange,
   rangeError,
+  rangeLabel,
+  recordsQuery,
   resolveWindow,
+  sameDayIn,
+  shiftMonth,
+  windowLabel,
   windowQuery,
   windowText,
   type DateWindow,
+  type WindowKind,
 } from "@/lib/client/date-window";
 
 const params = (text: string) => new URLSearchParams(text);
-const parse = (text: string, kind: "shifts" | "timesheets" = "shifts") => parseDateWindow(params(text), "open", kind);
+const parse = (text: string, kind: WindowKind = "shifts") => parseDateWindow(params(text), "open", kind);
 
 describe("full dates", () => {
   it("wants four digits of year, 1000 or later, and a real day", () => {
@@ -66,14 +74,17 @@ describe("the window in the address", () => {
   it("opens on every date, and ignores what it does not know", () => {
     expect(parse("")).toEqual(ALL_DATES);
     expect(parse("open.dates=yesterday")).toEqual(ALL_DATES);
-    // Shift lists offer today and week, not last month. Timesheets offer last month, not today.
+    // Shift lists look ahead, so no last month. Timesheets are closed weeks and months, so no today. Records look back.
     expect(parse("open.dates=last-month")).toEqual(ALL_DATES);
     expect(parse("open.dates=today", "timesheets")).toEqual(ALL_DATES);
+    expect(parse("open.dates=next-week", "records")).toEqual(ALL_DATES);
   });
 
   it("reads a preset the list offers", () => {
     expect(parse("open.dates=today")).toEqual({ dates: "today", from: "", to: "" });
     expect(parse("open.dates=last-month", "timesheets")).toEqual({ dates: "last-month", from: "", to: "" });
+    expect(parse("open.dates=next-month")).toEqual({ dates: "next-month", from: "", to: "" });
+    expect(parse("open.dates=last-7", "records")).toEqual({ dates: "last-7", from: "", to: "" });
   });
 
   it("reads a custom range, with either end alone, and drops a date that is not a full date", () => {
@@ -138,5 +149,73 @@ describe("the custom fields", () => {
     expect(fieldAction("")).toBe("clear");
     expect(fieldAction("0002-11-26")).toBe("wait");
     expect(fieldAction("2027-01-01")).toBe("set");
+  });
+});
+
+describe("the new quick choices", () => {
+  it("works out tomorrow, next week and next month for shifts", () => {
+    expect(presetRange("tomorrow", "2026-12-31")).toEqual({ from: "2027-01-01", to: "2027-01-01" });
+    expect(presetRange("next-week", "2026-11-26")).toEqual({ from: "2026-11-30", to: "2026-12-06" });
+    expect(presetRange("next-month", "2026-12-15")).toEqual({ from: "2027-01-01", to: "2027-01-31" });
+  });
+
+  it("works out yesterday and the last 7 and 30 days, today included, for records", () => {
+    expect(presetRange("yesterday", "2027-01-01")).toEqual({ from: "2026-12-31", to: "2026-12-31" });
+    expect(presetRange("last-7", "2026-11-30")).toEqual({ from: "2026-11-24", to: "2026-11-30" });
+    expect(presetRange("last-30", "2026-11-30")).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+  });
+});
+
+describe("what a records list sends", () => {
+  it("adds the device's time zone only when a window is on", () => {
+    expect(recordsQuery(ALL_DATES, "2026-11-30", "America/Santo_Domingo")).toEqual({});
+    expect(recordsQuery({ dates: "today", from: "", to: "" }, "2026-11-30", "America/Santo_Domingo")).toEqual({
+      from: "2026-11-30",
+      to: "2026-11-30",
+      tz: "America/Santo_Domingo",
+    });
+    expect(recordsQuery({ dates: "custom", from: "2026-11-01", to: "" }, "2026-11-30", "")).toEqual({ from: "2026-11-01" });
+  });
+});
+
+describe("the calendar", () => {
+  it("shows six weeks, Monday first, with the days around the month filling the edges", () => {
+    const november = monthGrid({ year: 2026, month: 10 });
+    expect(november).toHaveLength(6);
+    expect(november.every((week) => week.length === 7)).toBe(true);
+    // November 1, 2026 is a Sunday, so the grid starts on Monday, October 26.
+    expect(november[0][0]).toBe("2026-10-26");
+    expect(november[0][6]).toBe("2026-11-01");
+    expect(november[5][6]).toBe("2026-12-06");
+  });
+
+  it("moves between months and keeps the day inside the shorter month", () => {
+    expect(shiftMonth({ year: 2026, month: 11 }, 1)).toEqual({ year: 2027, month: 0 });
+    expect(shiftMonth({ year: 2026, month: 0 }, -1)).toEqual({ year: 2025, month: 11 });
+    expect(sameDayIn("2026-01-31", { year: 2026, month: 1 })).toBe("2026-02-28");
+    expect(sameDayIn("2028-01-31", { year: 2028, month: 1 })).toBe("2028-02-29");
+  });
+
+  it("names a day in full for a screen reader", () => {
+    expect(longDate("2026-12-03")).toBe("Thursday, December 3, 2026");
+  });
+});
+
+describe("what the picker's button says", () => {
+  it("names a quick choice, or All dates", () => {
+    expect(windowLabel(ALL_DATES, "shifts")).toBe("All dates");
+    expect(windowLabel({ dates: "next-week", from: "", to: "" }, "shifts")).toBe("Next week");
+    expect(windowLabel({ dates: "last-30", from: "", to: "" }, "records")).toBe("Last 30 days");
+    expect(windowLabel({ dates: "custom", from: "", to: "" }, "shifts")).toBe("Custom range");
+  });
+
+  it("prints a custom range in short words", () => {
+    expect(rangeLabel({ from: "2026-11-23", to: "2026-11-29" })).toBe("Nov 23 – 29, 2026");
+    expect(rangeLabel({ from: "2026-11-23", to: "2026-12-06" })).toBe("Nov 23 – Dec 6, 2026");
+    expect(rangeLabel({ from: "2026-12-28", to: "2027-01-03" })).toBe("Dec 28, 2026 – Jan 3, 2027");
+    expect(rangeLabel({ from: "2026-12-03", to: "2026-12-03" })).toBe("Dec 3, 2026");
+    expect(rangeLabel({ from: "2026-11-01" })).toBe("From Nov 1, 2026");
+    expect(rangeLabel({ to: "2026-11-30" })).toBe("Through Nov 30, 2026");
+    expect(rangeLabel({})).toBeUndefined();
   });
 });

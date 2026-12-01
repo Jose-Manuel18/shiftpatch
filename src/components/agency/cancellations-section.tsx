@@ -14,6 +14,7 @@ import { ListBody, SkeletonRows } from "@/components/list/list-body";
 import { Section } from "@/components/list/section";
 import { SortHeader } from "@/components/list/sort-header";
 import { SortSelect } from "@/components/list/sort-select";
+import { DateWindowControl, WindowCount, useRecordsWindow } from "@/components/list/date-window";
 import { useClampPage } from "@/components/list/use-clamp-page";
 import { useListData, useListUrl } from "@/components/list/use-list";
 import { usePageSync, useReportUpdated } from "@/components/list/sync";
@@ -44,7 +45,8 @@ export function CancellationsSection() {
   const { tick } = usePageSync();
   const url = useListUrl(CANCELLATIONS);
   const { state } = url;
-  const apiQuery = toApiQuery(state, CANCELLATIONS);
+  const dates = useRecordsWindow("cancellations");
+  const apiQuery = { ...toApiQuery(state, CANCELLATIONS), ...dates.query };
   const queryKey = JSON.stringify(apiQuery);
 
   const load = useCallback(
@@ -59,20 +61,21 @@ export function CancellationsSection() {
 
   // One tiny request per reason (matching the search `q`), summed for "all" so counts never disagree with the list.
   const searchTerm = state.q.trim();
+  const windowKey = JSON.stringify(dates.query);
   const loadCounts = useCallback(
     async (signal: AbortSignal) => {
       const perReason = await Promise.all(
         REASON_VALUES.map(async (reason) => {
-          const { total } = await api.get("/api/cancellations", { limit: 1, reason, q: searchTerm }, { signal });
+          const { total } = await api.get("/api/cancellations", { limit: 1, reason, q: searchTerm, ...JSON.parse(windowKey) }, { signal });
           return total ?? 0;
         }),
       );
       const all = perReason.reduce((sum, n) => sum + n, 0);
       return { rows: [[all, ...perReason]], total: 1 };
     },
-    [searchTerm],
+    [searchTerm, windowKey],
   );
-  const counts = useListData<number[]>({ load: loadCounts, queryKey: `reasons|${searchTerm}`, refreshKey: tick });
+  const counts = useListData<number[]>({ load: loadCounts, queryKey: `reasons|${searchTerm}|${windowKey}`, refreshKey: tick });
   const totals = counts.rows[0];
 
   useReportUpdated(list.updatedAt);
@@ -81,7 +84,7 @@ export function CancellationsSection() {
 
   return (
     <Section id="cancellations" title="Cancellations" hint="Each time one of your filled shifts was cancelled, and why. Times are on this device's clock.">
-      <ListBar label="Cancellations" filters={Number(state.filter !== ALL)}>
+      <ListBar label="Cancellations" filters={Number(state.filter !== ALL) + Number(dates.on)}>
         <StatusFilter
           label="Filter cancellations by reason"
           current={state.filter}
@@ -89,9 +92,10 @@ export function CancellationsSection() {
           items={REASONS.map((reason, index) => ({ value: reason, label: reason === ALL ? "all" : reason, count: totals?.[index] }))}
         />
         <SearchField name="cancellations.q" label="Search cancellations" placeholder="Search nurse or shift id" value={state.q} onSearch={(q) => url.go({ q }, { replace: true })} />
+        <DateWindowControl prefix="cancellations" kind="records" label="cancellations" window={dates.window} go={dates.go} />
         <SortSelect label="cancellations" name="cancellations.sort" value={state.sort} options={SORTS} onSort={(sort) => url.go({ sort })} />
         <BarSpacer />
-        <CountText state={state} shown={list.rows.length} total={list.total} />
+        <CountText state={state} shown={list.rows.length} total={list.total} suffix={<WindowCount range={dates.range} />} />
         <Pager state={state} total={list.total} href={(page) => url.href({ page })} onRows={(rows) => url.go({ rows })} label="cancellations" />
       </ListBar>
       <ListBody
@@ -101,6 +105,7 @@ export function CancellationsSection() {
         q={state.q}
         searchHint="Search finds a nurse's name or a shift id."
         filtered={state.filter !== ALL}
+        dated={dates.dated}
         onClearSearch={() => url.go({ q: "" })}
         onRetry={list.reload}
         skeleton={<SkeletonRows widths={[9, 4, 4, 7]} />}
