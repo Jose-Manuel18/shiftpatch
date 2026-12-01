@@ -692,6 +692,26 @@ cancels with the reason shown:
 There is no confirm dialog. The banner says "Shift cancelled", the row updates, and the cancellation
 is listed.
 
+### Deleting a shift
+
+An agency takes back a shift it no longer needs (task F18, owner decision 2026-11-30). Cancel is not
+that: it only takes the nurse off and puts the shift back on the open list.
+
+- **Only an open shift has "Delete".** It sits where a filled row has the cancel pair: on the agency's
+  Shifts list, on the admin's shift table, and in the pinned bar of the shift's own page (for its agency
+  and the admin). A filled shift is cancelled first, so the nurse who holds it gets the cancel email; the
+  server answers a delete on it with 409 "Shift is filled. Cancel it before deleting it".
+- **Two clicks, not one.** Claim and cancel are one click (rule 32) because both can be put right on
+  the screen. A delete cannot, so "Delete" (danger style, labelled "Delete shift-4") turns into
+  "Delete `shift-4`?" with **Delete** (danger) and **Keep** (quiet). Focus moves to the second Delete.
+  Keep or Escape puts the single button back and focus on it. No dialog, no extra page.
+- **After:** the banner says "Shift deleted" and the row leaves the list and the counts. On the shift's own
+  page, the person goes back to their list. A refusal (a nurse claimed it a moment before) shows the
+  server's exact words and the row shows the truth.
+- **What stays:** the database keeps the row, marked deleted, so the audit log ("shift.delete") and the
+  cancellation history still point at it. Every list, count and lookup leaves it out, and its own page
+  answers "not found".
+
 ## 6. Do's and Don'ts
 
 ### Do:
@@ -1057,7 +1077,7 @@ lists were last updated.
 | `agency-post-shift-button` | The primary "Post a shift" button, at the right end of the Shifts bar |
 | `agency-post-shift-submit-button` | The "Post shift" button inside the form that opens under the bar |
 | `shift-list-item` | Each row (`<li>`) of the Shifts list |
-| `shift-cancel-button` | The "Cancel shift" button on each filled row, next to its reason select |
+| `shift-cancel-button` | The "Cancel shift" button on each filled row, next to its reason select. An open row has "Delete" there instead (no test ID; "Deleting a shift") |
 | `timesheet-table` | The `<table>` in Timesheets |
 | `notification-banner` | The pinned strip under the top bar |
 

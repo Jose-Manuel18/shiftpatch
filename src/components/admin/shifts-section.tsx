@@ -2,7 +2,7 @@
 
 // Section 1 of the admin page: every shift from every agency, latest date first (DESIGN.md "Admin"). One page at a time from
 // the server, with its counts per status, the status badge (open or filled, PENDING.md item 3), the nurse's
-// name from the directory, the cancel pair on filled rows, and a box on each filled row to cancel several at once.
+// name from the directory, the cancel pair on filled rows, Delete on open ones (F18), and a box on each filled row to cancel several at once.
 //
 // The same table is the "Shifts held" of a nurse's page and the "Shifts" of an agency's page (`scope`): the server's own
 // filters (`claimedBy`, the agency's list and counts) do the narrowing, never the browser.
@@ -26,6 +26,7 @@ import { useListData, useListUrl } from "@/components/list/use-list";
 import { useNow } from "@/components/list/use-now";
 import { PersonName, usePeople } from "@/components/shell/names";
 import { CancelPair } from "@/components/shifts/cancel-pair";
+import { DeleteShiftButton } from "@/components/shifts/delete-button";
 import { RecordLink } from "@/components/shifts/record-link";
 import { BulkBar, SelectAllBox, SelectBox, rowClass, useSelection } from "@/components/shifts/selection";
 import { NextDay, ShiftId } from "@/components/shifts/shift-cells";
@@ -131,6 +132,11 @@ export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope
     refreshAll();
   }
 
+  // A deleted shift leaves the list, so there is no row left to mark.
+  function deleted() {
+    refreshAll();
+  }
+
   function bulkDone(outcome: BulkOutcome) {
     mark(...outcome.results.filter((result) => result.ok).map((result) => result.id));
     selection.clear();
@@ -187,7 +193,7 @@ export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope
               {showNurse && <th scope="col">Nurse</th>}
               <SortHeader field="id" label="Shift" current={state.sort} onSort={(sort) => go({ sort })} />
               <th scope="col">
-                <span className="sr-only">Cancel</span>
+                <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
@@ -227,7 +233,13 @@ export function ShiftsSection({ scope = { kind: "all" } }: { scope?: ShiftsScope
                   <td className="m">
                     <ShiftId id={shift.id} />
                   </td>
-                  <td className="act">{shift.status === "filled" && <CancelPair shiftId={shift.id} date={shift.date} startTime={shift.startTime} now={now} onDone={cancelled} />}</td>
+                  <td className="act">
+                    {shift.status === "filled" ? (
+                      <CancelPair shiftId={shift.id} date={shift.date} startTime={shift.startTime} now={now} onDone={cancelled} />
+                    ) : (
+                      <DeleteShiftButton shiftId={shift.id} onDone={deleted} />
+                    )}
+                  </td>
                 </tr>
               );
             })}

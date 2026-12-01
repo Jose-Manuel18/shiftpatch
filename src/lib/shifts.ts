@@ -1,4 +1,4 @@
-import { and, count, eq, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
 import { shifts, users } from "@/db/schema";
 import { inWindow, type DateWindow } from "./date-window";
@@ -27,8 +27,11 @@ const toShift = (row: ShiftRow) => ({ ...row, startTime: row.startTime.slice(0, 
 
 export type Shift = ReturnType<typeof toShift>;
 
+/** A deleted shift (F18) is gone for every caller: no lookup, list or count returns it. */
+export const notDeleted = isNull(shifts.deletedAt);
+
 export async function findShift(id: string): Promise<Shift | undefined> {
-  const [row] = await selectShifts().where(eq(shifts.id, id)).limit(1);
+  const [row] = await selectShifts().where(and(eq(shifts.id, id), notDeleted)).limit(1);
   return row && toShift(row);
 }
 
@@ -62,7 +65,7 @@ const WINDOW_SORT_LIMIT = 1_000;
  * and any later export call it.
  */
 export async function listShifts(filter: ShiftFilter = {}): Promise<{ shifts: Shift[]; total: number }> {
-  const conditions: (SQL | undefined)[] = [];
+  const conditions: (SQL | undefined)[] = [notDeleted];
   if (filter.agencyId) conditions.push(eq(shifts.agencyId, filter.agencyId));
   if (filter.status) conditions.push(eq(shifts.status, filter.status));
   if (filter.claimedBy) conditions.push(eq(shifts.claimedBy, filter.claimedBy));

@@ -176,7 +176,7 @@ describe("buildMessage: what goes to PostHog", () => {
   });
 
   it("every server event is in the schema, and none carries a property that is free text", () => {
-    expect(Object.keys(SERVER_SCHEMA).sort()).toEqual(["claim_refused", "credential_reviewed", "credential_uploaded", "shift_cancelled", "shift_claimed", "shift_posted", "signed_in"]);
+    expect(Object.keys(SERVER_SCHEMA).sort()).toEqual(["claim_refused", "credential_reviewed", "credential_uploaded", "shift_cancelled", "shift_claimed", "shift_deleted", "shift_posted", "signed_in"]);
     for (const properties of Object.values(SERVER_SCHEMA)) expect(Object.keys(properties).every((key) => ["role", "status", "reason", "result"].includes(key))).toBe(true);
   });
 });

@@ -131,7 +131,9 @@ The spec defines none of these. `README.md` lists every route and its parameters
 36. Extra routes: credentials (upload, list, review, file), audit log, timesheets, cancellations,
     who am I (`GET /api/me`), the person's own analytics switch (`GET` and `PUT /api/me/analytics`, rule 56), shift counts (all, and per agency), CSV export (audit log, timesheets), the email log (`GET /api/emails`, admin only: every notification, held or sent to a demo inbox only, see README, "Email notifications"),
     logout (`POST /api/auth/logout`), one shift (`GET /api/shifts/:id`, the spec's shift shape, 404
-    `Shift not found`), one credential (`GET /api/credentials/:id`, the list's shape without the file, owner nurse and admin,
+    `Shift not found`), deleting an open shift (`DELETE /api/shifts/:id`, task F18, owner approved 2026-11-30: the owning agency
+    or the admin, 204; a filled shift is 409 `Shift is filled. Cancel it before deleting it`, so its nurse is told by the cancel
+    first; the row is kept, marked deleted, and every list, count and lookup leaves it out), one credential (`GET /api/credentials/:id`, the list's shape without the file, owner nurse and admin,
     rule 54 for a nurse; owner approved 2026-11-28), the directory (`GET /api/directory`: `ids` or `q`, answering `{ people: [{ id, name, role }] }`;
     the admin sees everyone, an agency every agency and the nurses of its own shifts, a nurse every agency and themself;
     people a caller may not see are left out, never a 403), and the opt-in cookie sign-in (login with `X-Auth-Mode: cookie`).

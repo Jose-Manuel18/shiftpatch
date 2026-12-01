@@ -34,6 +34,17 @@ test.describe("admin", () => {
     await expect(page.getByTestId("audit-log-table")).toContainText("shift-2");
   });
 
+  test("Delete takes an open shift off the table, and the audit log records it (F18)", async ({ page }) => {
+    await signIn(page, PEOPLE.admin);
+    const table = page.getByTestId("admin-dashboard-shift-table");
+    const row = table.getByRole("row").filter({ hasText: "shift-3" });
+    await row.getByRole("button", { name: "Delete shift-3" }).click();
+    await row.getByRole("group", { name: "Delete shift-3?" }).getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByTestId("notification-banner")).toHaveText("Shift deleted");
+    await expect(table.getByRole("row").filter({ hasText: "shift-3" })).toHaveCount(0);
+    await expect(page.getByTestId("audit-log-table")).toContainText("shift.delete");
+  });
+
   test("a refused sign-in shows in the audit log as denied", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("login-email-input").fill(PEOPLE.nurse1.email);
