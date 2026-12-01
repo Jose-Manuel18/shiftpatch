@@ -46,6 +46,11 @@ type TimesheetFilter = DateWindow & {
   offset?: number;
   /** Set to false to skip the count query (the export asks for it once, then pages without it). */
   countTotal?: boolean;
+  /**
+   * F20: keyset paging for the CSV export, on the default order only (date, start, id): the rows strictly after this one. No
+   * OFFSET, so a late batch reads only its own rows, and a shift filled mid-export never shifts the next batch.
+   */
+  after?: { date: string; startTime: string; shiftId: string };
 };
 
 /**
@@ -66,6 +71,11 @@ export async function listTimesheets(filter: TimesheetFilter = {}) {
     }),
   );
   const where = and(...conditions);
+  // Keyset: `(date, start_time, length(id), id) > (after)` is the default order, read forwards along `shifts_filled_date_order_idx`.
+  const after = filter.after && !filter.sort ? filter.after : undefined;
+  const paged = after
+    ? and(where, sql`(${shifts.date}, ${shifts.startTime}, length(${shifts.id}), ${shifts.id}) > (${after.date}::date, ${after.startTime}::time, ${after.shiftId.length}, ${after.shiftId})`)
+    : where;
 
   const idOrder = [sql`length(${shifts.id})`, shifts.id];
   const columns = {
@@ -93,7 +103,7 @@ export async function listTimesheets(filter: TimesheetFilter = {}) {
   const byName = filter.sort?.field === "nurseName" || filter.sort?.field === "agencyName";
   let query;
   if (filter.limit && !byName) {
-    const page = db.select({ id: shifts.id }).from(shifts).where(where).orderBy(...order).limit(filter.limit).offset(filter.offset ?? 0);
+    const page = db.select({ id: shifts.id }).from(shifts).where(paged).orderBy(...order).limit(filter.limit).offset(filter.offset ?? 0);
     query = db
       .select(columns)
       .from(shifts)
@@ -108,19 +118,23 @@ export async function listTimesheets(filter: TimesheetFilter = {}) {
       .from(shifts)
       .innerJoin(nurse, eq(nurse.id, shifts.claimedBy))
       .innerJoin(agency, eq(agency.id, shifts.agencyId))
-      .where(where)
+      .where(paged)
       .orderBy(...order)
       .$dynamic();
     if (filter.limit) query.limit(filter.limit);
     if (filter.offset) query.offset(filter.offset);
   }
 
-  const [rows, total] = await Promise.all([query, filter.countTotal === false ? 0 : countWhere(where)]);
+  const [rows, sums] = await Promise.all([query, filter.countTotal === false ? { total: 0, hours: 0 } : countWhere(where)]);
   const timesheets = rows.map((row) => ({ ...row, startTime: row.startTime.slice(0, 5), endTime: row.endTime.slice(0, 5) }));
-  return { timesheets, total };
+  return { timesheets, total: sums.total, hours: sums.hours };
 }
 
-async function countWhere(where: SQL | undefined): Promise<number> {
-  const [{ total }] = await db.select({ total: count() }).from(shifts).where(where);
-  return total;
+/** The rows and (F20) their hours, in the one count query `X-Total-Count` already needs: `X-Total-Hours` costs no extra round trip. */
+async function countWhere(where: SQL | undefined): Promise<{ total: number; hours: number }> {
+  const [{ total, hours: sum }] = await db
+    .select({ total: count(), hours: sql<number>`coalesce(sum(${hours}), 0)`.mapWith(Number) })
+    .from(shifts)
+    .where(where);
+  return { total, hours: Math.round(sum * 100) / 100 };
 }

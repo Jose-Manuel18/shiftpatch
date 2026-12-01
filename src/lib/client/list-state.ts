@@ -2,8 +2,13 @@
 // (DESIGN.md section 7, "URL state"). Each list owns the keys that start with its prefix, so two lists on one page
 // never touch each other: `/admin?shifts.status=open&audit.outcome=denied&audit.page=3`. No React in this file.
 
-/** The page sizes the API allows (its limit is 100). */
-export const PAGE_SIZES = [10, 25, 50, 100] as const;
+/**
+ * The page sizes "Rows" offers (the API's limit is 100). F20: every list opens on 5, so a role page that stacks six lists stays
+ * short at first paint, and 10, 15, 25, 50 or 100 are one choice away.
+ */
+export const PAGE_SIZES = [5, 10, 15, 25, 50, 100] as const;
+/** Every list's first page size (F20). */
+export const DEFAULT_ROWS = 5;
 /** The API refuses a longer `q`. */
 export const MAX_SEARCH_LENGTH = 100;
 /** The filter value that means "no filter". A list whose default is another value (credentials open on `pending`) writes it. */
@@ -13,7 +18,7 @@ export type ListConfig = {
   /** `shifts`, `audit`, `open`... The keys in the address are `{prefix}.q`, `.status`, `.sort`, `.page`, `.rows`. */
   prefix: string;
   /** The API parameter the filter sends, and the name of its key in the address. `status` unless the list says otherwise. */
-  filterParam?: "status" | "reason" | "outcome" | "kind";
+  filterParam?: "status" | "reason" | "outcome" | "kind" | "role";
   /** Every value the filter may take besides "all". A value outside it is ignored. */
   filters?: readonly string[];
   defaultFilter?: string;
@@ -21,7 +26,7 @@ export type ListConfig = {
   defaultSort?: string;
   /** The fields the API can sort this list by. A sort outside it is ignored. */
   sorts?: readonly string[];
-  /** 25 for a page's first list, 10 for the others. */
+  /** 5 for every list (F20, `DEFAULT_ROWS`). */
   defaultRows?: number;
 };
 
@@ -44,7 +49,7 @@ export const defaultsOf = (config: ListConfig): ListState => ({
   filter: config.defaultFilter ?? ALL,
   sort: config.defaultSort ?? "",
   page: 1,
-  rows: config.defaultRows ?? 10,
+  rows: config.defaultRows ?? DEFAULT_ROWS,
 });
 
 const isAllowedRows = (rows: number) => PAGE_SIZES.some((size) => size === rows);
@@ -132,6 +137,47 @@ export const clampPage = (page: number, total: number, rows: number) => Math.min
 
 const numbers = new Intl.NumberFormat("en-US");
 export const formatCount = (value: number) => numbers.format(value);
+
+/**
+ * F20: a count short enough for a filter pill in half a page: exact up to 9,999, then `12.4k`, `120k`, `1.2M`. The exact number
+ * goes in the pill's accessible name and tooltip.
+ */
+export function compactCount(value: number): string {
+  if (Math.abs(value) < 10_000) return formatCount(value);
+  const [unit, size] = Math.abs(value) < 1_000_000 ? ["k", 1_000] : ["M", 1_000_000];
+  const scaled = value / size;
+  const text = Math.abs(scaled) < 100 ? (Math.floor(scaled * 10) / 10).toFixed(1).replace(/\.0$/, "") : String(Math.floor(scaled));
+  return `${text}${unit}`;
+}
+
+/** One item of the page links: a page number, or a gap ("…") between two that are not next to each other. */
+export type PageItem = number | "gap";
+
+/**
+ * F20: the page links of a pager: the first page, the last, and the pages next to the current one, with a gap for what is left
+ * out. `1 … 4 5 6 … 2,000`. A gap never stands for a single page: that page is shown instead (`1 2 3 4`, never `1 … 3 4`).
+ * Up to 5 pages, every page.
+ */
+export function pageItems(current: number, pages: number): PageItem[] {
+  if (pages <= 5) return Array.from({ length: pages }, (_, i) => i + 1);
+  const page = Math.min(Math.max(1, current), pages);
+  const shown = [...new Set([1, page - 1, page, page + 1, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+  const items: PageItem[] = [];
+  for (const n of shown) {
+    const previous = items.at(-1);
+    if (typeof previous === "number" && n - previous === 2) items.push(previous + 1);
+    else if (typeof previous === "number" && n - previous > 2) items.push("gap");
+    items.push(n);
+  }
+  return items;
+}
+
+/** F20: what "Go to page" does with what was typed: a whole page number inside `1..pages`, or nothing for text that is not one. */
+export function jumpTarget(text: string, pages: number): number | undefined {
+  const value = Number(text.trim());
+  if (text.trim() === "" || !Number.isFinite(value)) return undefined;
+  return Math.min(Math.max(1, Math.round(value)), Math.max(1, pages));
+}
 
 /** The two numbers of "Showing 26–50 of 6,002". With the whole list on screen it is "Showing 3 of 3". */
 export function showingParts(offset: number, shown: number, total: number): { range: string; total: string } {

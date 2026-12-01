@@ -3,7 +3,7 @@
 // shifts), which already decides who may see whom. The browser only turns the answers into items, and keys into moves.
 // No React in this file, so the rules are tested alone.
 
-import { MAX_SEARCH_LENGTH } from "./list-state";
+import { formatCount, MAX_SEARCH_LENGTH } from "./list-state";
 import { kindOfPerson, recordHref } from "./links";
 import type { Person } from "./directory";
 import type { Role } from "./session";
@@ -51,17 +51,26 @@ export const normalizeQuery = (raw: string): string => raw.trim().replace(/\s+/g
 export type JumpRequest = { group: "people" | "shifts"; path: string; query: Record<string, string | number> };
 
 /**
- * The requests one query makes, and nothing else. Shifts for every role (any signed-in role may list all shifts, rule 38).
- * People only for the admin: a nurse's or an agency's page is the admin's, so for anyone else a person would be a result they
- * cannot open. An empty query asks for nothing.
+ * The requests one query makes, and nothing else. People only for the admin: a nurse's or an agency's page is the admin's, so
+ * for anyone else a person would be a result they cannot open. Shifts for every role, latest date first (F20: in creation order
+ * a search for `RN` showed three-year-old shifts first). An agency searches its own shifts (F20: it jumps to its own work, never to
+ * another agency's); a nurse and the admin search every shift (rule 38). An empty query asks for nothing.
  */
-export function jumpRequests(query: string, viewer: Role): JumpRequest[] {
+export function jumpRequests(query: string, viewer: Role, userId?: string): JumpRequest[] {
   const q = normalizeQuery(query);
   if (q === "") return [];
   const requests: JumpRequest[] = [];
   if (viewer === "admin") requests.push({ group: "people", path: "/api/directory", query: { q, limit: JUMP_GROUP_SIZE } });
-  requests.push({ group: "shifts", path: "/api/shifts", query: { q, limit: JUMP_GROUP_SIZE } });
+  const shifts = viewer === "agency" && userId ? `/api/agencies/${encodeURIComponent(userId)}/shifts` : "/api/shifts";
+  requests.push({ group: "shifts", path: shifts, query: { q, limit: JUMP_GROUP_SIZE, sort: "-date" } });
   return requests;
+}
+
+/** F20: "People · showing 6 of 420" when the server found more than the list shows, so the person knows to type more. */
+export function groupLabel(name: "people" | "shifts" | "sections", shown: number, total: number | undefined): string {
+  const label = GROUP_LABELS[name];
+  if (name === "sections" || total === undefined || total <= shown) return label;
+  return `${label} · showing ${formatCount(shown)} of ${formatCount(total)}`;
 }
 
 /** The shifts out of a `/api/shifts` answer. Anything not shaped like one is dropped. */
@@ -85,6 +94,9 @@ export type JumpResults = {
   query: string;
   people: Person[];
   shifts: Shift[];
+  /** F20: what the server found in all, from `X-Total-Count`, so a group can say "showing 6 of 420". */
+  peopleTotal?: number;
+  shiftsTotal?: number;
   /** Requests still running for `query`. */
   pending: number;
   /** The server's message when a request failed. */
@@ -95,8 +107,8 @@ export const emptyResults: JumpResults = { query: "", people: [], shifts: [], pe
 
 export type JumpEvent =
   | { type: "search"; query: string; requests: number }
-  | { type: "people"; query: string; people: Person[] }
-  | { type: "shifts"; query: string; shifts: Shift[] }
+  | { type: "people"; query: string; people: Person[]; total?: number }
+  | { type: "shifts"; query: string; shifts: Shift[]; total?: number }
   | { type: "failed"; query: string; message: string };
 
 export function jumpReducer(state: JumpResults, event: JumpEvent): JumpResults {
@@ -111,9 +123,9 @@ export function jumpReducer(state: JumpResults, event: JumpEvent): JumpResults {
   const pending = Math.max(0, state.pending - 1);
   switch (event.type) {
     case "people":
-      return { ...state, people: event.people, pending };
+      return { ...state, people: event.people, peopleTotal: event.total, pending };
     case "shifts":
-      return { ...state, shifts: event.shifts, pending };
+      return { ...state, shifts: event.shifts, shiftsTotal: event.total, pending };
     case "failed":
       return { ...state, pending, error: event.message };
   }
@@ -123,7 +135,7 @@ export function jumpReducer(state: JumpResults, event: JumpEvent): JumpResults {
 
 type ItemInput = {
   query: string;
-  results: Pick<JumpResults, "people" | "shifts">;
+  results: Pick<JumpResults, "people" | "shifts" | "peopleTotal" | "shiftsTotal">;
   sections: readonly JumpSection[];
   /** The page's address and its query string, for "searched for" lines. */
   pathname: string;
@@ -181,9 +193,13 @@ export function buildGroups(input: ItemInput): JumpGroup[] {
     hint: "Open shift",
     target: { kind: "href", href: recordHref("shift", shift.id) },
   }));
+  const shownPeople = people.slice(0, JUMP_GROUP_SIZE);
+  const shownShifts = shifts.slice(0, JUMP_GROUP_SIZE);
+  // The admin's own row is dropped above, so the total is cut by what was dropped from this page.
+  const peopleTotal = input.results.peopleTotal === undefined ? undefined : input.results.peopleTotal - (input.results.people.length - people.length);
   const groups: JumpGroup[] = [
-    { name: "people", label: GROUP_LABELS.people, items: people.slice(0, JUMP_GROUP_SIZE) },
-    { name: "shifts", label: GROUP_LABELS.shifts, items: shifts.slice(0, JUMP_GROUP_SIZE) },
+    { name: "people", label: groupLabel("people", shownPeople.length, peopleTotal), items: shownPeople },
+    { name: "shifts", label: groupLabel("shifts", shownShifts.length, input.results.shiftsTotal), items: shownShifts },
     { name: "sections", label: GROUP_LABELS.sections, items: sectionItems(input, q) },
   ];
   return groups.filter((group) => group.items.length > 0);
