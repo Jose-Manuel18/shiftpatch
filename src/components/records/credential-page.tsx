@@ -13,7 +13,8 @@ import { localToday } from "@/lib/client/date-window";
 import { auditHref, credentialCover, credentialFile, credentialReview, fetchCredential } from "@/lib/client/records";
 import { formatStamp } from "@/lib/client/shift-time";
 import type { Credential } from "@/lib/client/types";
-import { ReviewButtons } from "@/components/admin/credentials-section";
+import { CredentialFileView } from "@/components/admin/credential-preview";
+import { ReviewButtons } from "@/components/admin/review-buttons";
 import { BarSpacer } from "@/components/list/list-bar";
 import { Section } from "@/components/list/section";
 import { PageSyncProvider, usePageSync } from "@/components/list/sync";
@@ -138,6 +139,12 @@ function CredentialBody({ credential }: { credential: Credential }) {
             </dd>
           </dl>
         </Section>
+        {/* The admin reads the document here before approving it (task F22). The nurse knows their own file and keeps the link. */}
+        {isAdmin && file.kind === "file" && (
+          <Section id="file" title="File" hint="The file as the nurse sent it. Open file saves it or opens it in the browser's own viewer.">
+            <CredentialFileView credential={credential} />
+          </Section>
+        )}
       </div>
     </>
   );
