@@ -379,7 +379,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   ("Navigation", "Colors") is updated in the same pull request. It also opens the Loom video (X2).
   Depends on: F10.
   Done 2026-11-29: merged in #67 and released to production the same day.
-- [ ] **F18. An agency can delete an open shift.** Asked by the owner 2026-11-30 ("as an agency I can't
+- [x] **F18. An agency can delete an open shift.** Merged in pull request #70 (2026-11-30). Asked by the owner 2026-11-30 ("as an agency I can't
   delete a shift... this doesn't make any sense"). Cancel only takes the nurse off and reopens the shift,
   so an agency had no way to take back a shift it no longer needs. Owner decision the same day: only an
   open shift can be deleted; a filled one is cancelled first, so the nurse is told. New route
@@ -404,7 +404,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   parameters every answer is unchanged. The owner had it pushed straight to `qa` and `main` without a pull request,
   this once (2026-11-30).
   Depends on: B15, F1.
-- [ ] **F20. Lists, paging and speed for 10,000 nurses, 10,000 agencies and several admins.** Asked 2026-11-30 (the lead
+- [x] **F20. Lists, paging and speed for 10,000 nurses, 10,000 agencies and several admins.** Merged in pull request #74 (2026-11-30). Asked 2026-11-30 (the lead
   thread's brief). Display, scale and opt-in additions only: every spec route, status code, answer shape and test ID is
   unchanged with no new parameters. What changes:
   - **Paging.** Every list opens on 5 rows; "Rows" offers 5, 10, 15, 25, 50, 100. The pager is always in the pinned bar above
@@ -442,7 +442,7 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   owner decision 4 and "Nurse") and the browser tests are updated.
   Depends on: F2.
 
-- [ ] **F22. The admin previews a credential's file before reviewing it.** Asked by the owner 2026-11-30 ("would love to have a
+- [x] **F22. The admin previews a credential's file before reviewing it.** Merged in pull request #76 (2026-11-30). Asked by the owner 2026-11-30 ("would love to have a
   preview for the credentials on the admin site"). "Preview" on each row of the admin's Credentials list (and a nurse's record
   page) opens the file in a dialog: the file name, nurse, expiry (with `expired`), status, the file itself (a PDF in the browser's
   viewer, a PNG or JPEG fitted whole), "Download", and "Approve" and "Reject" while it is pending. The credential's own page shows
@@ -485,7 +485,12 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   policy on `/api/shifts` and `/api/emails`, and a good admin login. Then `pnpm db:seed --production`, `pnpm smoke
   https://shiftpatch-vert.vercel.app --production` (25 checks passed), and `pnpm db:seed --production` again. Checked read-only in
   the database afterwards: 5 users, 3 shifts (shift-1 open, shift-2 filled by nurse-1, shift-3 open), 2 credentials, and an empty
-  audit log, email log and cancellations list. Nothing has touched the live app since.
+  audit log, email log and cancellations list.
+  Redone 2026-11-30 (X7): checks of the F21 and F22 releases signed in on the live app and changed its data (shift-1 and
+  shift-3 claimed, a new approved credential for nurse-2), so the spec's claim and expired-credential examples would have failed
+  there. Reset again with `pnpm db:seed --production` (owner's OK the same night) and checked read-only in the database: 5 users,
+  3 shifts as in the spec, 2 credentials, and an empty audit log, email log and cancellations list. Check a release on QA or a
+  local build, never by signing in on the live app.
 - [ ] **X5. Transcripts.** Run `pnpm transcripts` one last time, read its `INDEX.md`, and search the
   folder for any private word before sending it. Tell the recruiter that private details are
   redacted and marked.
@@ -499,3 +504,16 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   Depends on: F17.
   Done 2026-11-30: added straight to `qa` and `main` without a pull request, at the owner's request ("lo quiero ahora mismo en el
   readme sin PR"). Pull request #71 shows as merged because `qa` now holds its commits.
+- [x] **X7. Last sweep against the spec before submitting.** Asked by the owner 2026-11-30 ("one last sweep of testing everything and
+  checking that we actually are on par with the spec").
+  Depends on: X4, and everything merged into `main`.
+  Done 2026-11-30 on a clean copy of `main` at 80c71ab, the commit production runs: `pnpm verify` (type check, lint, 900 tests in
+  36 files) and `pnpm build` in WSL; `pnpm e2e` on the Mac (96 passed); `pnpm smoke` against that build on a throwaway database (25
+  checks); probes written from the spec text alone (every spec example answered exactly, field order included; a claim with
+  `Content-Type: application/json` and no body, with `{}` and with `null`; the three cancel callers; forged, expired and `alg: none`
+  tokens); CI's six jobs green on the commit. Six reviewers each checked one part of the spec (seed, the read routes, the write
+  routes, the 15 test IDs, errors and auth, delivery), a skeptic tried to refute every finding, and a critic listed what nobody had
+  checked, which got its own review: 156 checks, no gap against the spec. What survived: F18, F20 and F22 were not ticked, the README
+  still described the 2026-11-27 release and missed migrations 0010 to 0012, and the `ESCALATION.md` heading read `Impact / urgency`
+  (all fixed here), plus the badge never reading `cancelled`, which is the owner's decision in `PENDING.md` item 3. The live
+  database had drifted from the seed and was reset (X4).

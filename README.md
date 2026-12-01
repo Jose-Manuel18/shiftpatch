@@ -34,9 +34,9 @@ TypeScript, Next.js (App Router), Neon Postgres with Drizzle, deployed on Vercel
 - Production, branch `main`: https://shiftpatch-vert.vercel.app
 - QA, branch `qa`: https://shiftpatch-git-qa-josemanuel18s-projects.vercel.app (a Vercel preview, visible only when signed in to Vercel)
 
-Production was last released from `qa` on 2026-11-27 (#47, `AGENTS.md` section E) and reset/smoke-tested (`TASKS.md` X4).
-Later changes on `qa` (single shift status badge F9, theme/Stitch visual polish F8/F10, silent 15-second refresh and review fixes)
-reach production on the next `qa` into `main` release PR, followed by a fresh X4 live check.
+Production runs the same code as `qa`. The last release was on 2026-11-30 (#78, the admin's credential preview, F22). After it
+deployed, the live database was reset to the spec's sample data and checked read-only (`TASKS.md` X4 and X7). Nothing should
+change the live app's data before the trial is graded (`PENDING.md` item 1).
 
 ## What is built, and what is not
 
@@ -87,7 +87,8 @@ What the code does not do, or what was not checked, so nobody has to find out:
   lost: a held email stays in the email log, and the app keeps working. Before real users, add the limit per person.
 - **A header token cannot be revoked.** It stays valid for its 12 hours. Logout expires the cookie only (see "Cookie sign-in").
 - **Old password hashes stay until the next seed** (see "Passwords"). They verify, but a little faster than a new hash.
-- **A CSV export pages by offset**, so rows written during a long export can shift between batches (see "CSV export").
+- **A CSV export sorted another way than its default pages by offset**, so rows written during a long export can shift between
+  batches. On the default order it pages by keyset and they cannot (F20, see "CSV export").
 - **Vercel's preview toolbar is blocked on the QA site** by the Content-Security-Policy, on purpose (see "Security headers").
 - **PostHog's project-side settings** (IPs discarded, no recording) are set in PostHog, not in code, so the code cannot check them.
 
@@ -203,6 +204,9 @@ Production and QA deploys run `pnpm db:migrate` first (`vercel.json`). Other pre
 | `drizzle/0007_directory_indexes.sql` | The two indexes behind the directory's "does this nurse hold, or did they cancel, a shift of this agency?" (`shifts (claimed_by, agency_id)`, replacing the plain `claimed_by` index, and `cancellations (previous_nurse_id, agency_id)`) |
 | `drizzle/0008_email_log.sql` | The `email_log` table (every notification, held) and its indexes: the newest-first list under each filter, the recipient's foreign key, and trigram indexes on the subject and the address |
 | `drizzle/0009_analytics_opt_out.sql` | `users.analytics_opt_out`, the "Don't measure my use" switch. A nullable column with no default and no index: read and written with the user's row by primary key |
+| `drizzle/0010_security_review_fixes.sql` | `login_attempts.block_logged` (B17): a login block is written to the audit log once per 15-minute window, not once per refused try |
+| `drizzle/0011_delete_open_shift.sql` | `shifts.deleted_at` (F18) and the check that only an open shift with no nurse can be deleted |
+| `drizzle/0012_scale_indexes.sql` | The F20 indexes: trigram search on a person's id and email (directory `q`), the People list by name, the credential review inbox by status, the audit log's action filter and the shift lists' role filter |
 | `e2e/` | The browser suite (`pnpm e2e`): one file per role (`nurse`, `agency`, `admin`), `login`, `flows.e2e.ts` for flows that cross roles, `phone` (phone widths and accessibility), `csp`, `privacy` and the two analytics files. `db-server.mts` is its own Postgres, `keyed-server.mts` the second app server, `support/` the shared fixtures |
 | `tests/spec.test.ts` | Contract tests copied from the spec's examples |
 | `tests/volume.test.ts` | The volume test (see Volume) |
@@ -336,8 +340,8 @@ skipped to its names (the export pages by offset), and the counts routes ran one
 timesheets and the shift lists now pick their page from the base table alone and join the names to those rows (`id = any(array(page))`),
 and the counts build one hash of the cancelled shift ids. Sorting by a name still joins first, because the name is what orders the rows.
 The whole audit export (100,000 rows) went from 15 s to 3.3 s, the timesheet export (24,385 rows) from 4.2 s to 0.6 s, a search for
-`claim` in the audit log (40% of the rows) from 495 ms to 212 ms and the counts from 98 ms to 26 ms. An export still pages by offset, so
-its time still grows faster than its rows: keyset paging is the next step if the log grows a hundredfold.
+`claim` in the audit log (40% of the rows) from 495 ms to 212 ms and the counts from 98 ms to 26 ms. An export still paged by offset then, so
+its time grew faster than its rows. F20 has since moved the default order to keyset paging (see "CSV export").
 
 ## API
 

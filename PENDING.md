@@ -14,7 +14,7 @@ These are clarifying questions, not escalations. `ESCALATION.md` is only for a r
 
 ## 1. Seed data and repeated runs
 
-- **Status:** answered 2026-11-26: up to our judgment. Decision made, and the reset is done (`TASKS.md` X4, 2026-11-27).
+- **Status:** answered 2026-11-26: up to our judgment. Decision made, and the reset is done (`TASKS.md` X4, 2026-11-27, and again 2026-11-30 after release checks changed the live data).
 - **Decision:** the fallback. Reset the live database to the seed right before submitting (`pnpm db:seed --production`), run the
   spec's examples against it (`pnpm smoke <url> --production`), reset it again, then do not touch the live app (`TASKS.md` X4).
 - **Asked:** Do your automated checks expect the deployed app to hold exactly
