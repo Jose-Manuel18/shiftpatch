@@ -224,6 +224,42 @@ describe("GET /api/audit-log/export", () => {
     expect(ids).toEqual(expected.map((row) => row.id));
   });
 
+  it("pages by keyset on the default order: rows a microsecond apart are neither skipped nor repeated (F20)", async () => {
+    // A JavaScript Date keeps milliseconds only. The keyset reads the last row's time back from the table, so rows inside one
+    // millisecond keep their order across a batch boundary.
+    await db.execute(sql`
+      insert into audit_log (actor_id, created_at, action, outcome, target)
+      select 'nurse-1', timestamp with time zone '2026-01-01 00:00:00+00' + (n % 7) * interval '1 microsecond', 'shift.claim', 'ok', 'shift-' || n
+      from generate_series(1, 2600) as n`);
+    const { text } = await get("?action=shift.claim");
+    const ids = parseCsv(text).slice(1).map((cells) => Number(cells[0]));
+    const expected = await db.select({ id: auditLog.id }).from(auditLog).where(sql`action = 'shift.claim'`).orderBy(sql`created_at desc, id desc`);
+    expect(ids).toEqual(expected.map((row) => row.id));
+  });
+
+  it("is not shifted by rows written while it streams: no row twice, none lost (F20)", async () => {
+    await db.execute(sql`
+      insert into audit_log (actor_id, created_at, action, outcome, target)
+      select 'nurse-1', timestamp with time zone '2026-01-01 00:00:00+00' + n * interval '1 second', 'shift.claim', 'ok', 'shift-' || n
+      from generate_series(1, 2500) as n`);
+    const response = await call(exportAudit, "GET", "/api/audit-log/export?action=shift.claim", { as: "admin-1" });
+    const reader = response.body!.getReader();
+    const chunks: Uint8Array[] = [];
+    const first = await reader.read();
+    chunks.push(first.value!);
+    // 300 newer rows land at the top of "newest first" after the first batch left. With OFFSET paging, the next batch would
+    // repeat 300 rows already sent.
+    await db.execute(sql`
+      insert into audit_log (actor_id, created_at, action, outcome, target)
+      select 'nurse-1', now(), 'shift.claim', 'ok', 'late-' || n from generate_series(1, 300) as n`);
+    for (let part = await reader.read(); !part.done; part = await reader.read()) chunks.push(part.value);
+    const text = new TextDecoder().decode(Buffer.concat(chunks));
+    const ids = parseCsv(text).slice(1).map((cells) => Number(cells[0]));
+    expect(ids).toHaveLength(2500);
+    expect(new Set(ids).size).toBe(2500);
+    expect(parseCsv(text).slice(1).some((cells) => cells[6].startsWith("late-"))).toBe(false);
+  });
+
   it("answers 405 for other methods", async () => {
     expect((await call(async () => postExportAudit(), "POST", "/api/audit-log/export", { as: "admin-1" })).status).toBe(405);
   });

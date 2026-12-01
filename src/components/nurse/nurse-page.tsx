@@ -12,7 +12,7 @@ import { Timesheets } from "./timesheets";
 
 // The order a nurse reads in: what I hold, what I can pick up, whether I am cleared, what I worked.
 const SECTIONS = [
-  { id: "my-shifts", label: "My shifts" },
+  { id: "my-shifts", label: "My shifts", search: "mine" },
   { id: "open-shifts", label: "Open shifts", search: "open" },
   { id: "credential", label: "Credential" },
   { id: "timesheets", label: "Timesheets", search: "times" },

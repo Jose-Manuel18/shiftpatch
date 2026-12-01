@@ -10,8 +10,11 @@ import { AlertIcon, CheckIcon } from "@/components/ui/icons";
 
 /**
  * Where a nurse's credential stands (DESIGN.md "Nurse"). Information only: it never disables a claim button. The server
- * judges each claim on the day of the shift, so what counts is the latest expiry among the approved credentials. The newest
- * expiries come first and the page holds 100, which is far more uploads than one nurse makes.
+ * judges each claim on the day of the shift, so what counts is the latest expiry among the approved credentials.
+ *
+ * F20: one small request, not a page of 100 every 15 seconds beside the Credential section's own list: the latest approved
+ * credential (`status=approved&sort=-expiresOn&limit=1`) and, in the same answer, how many wait for review (`includeCounts=1`).
+ * It stays right for a nurse with any number of rejected uploads, which a page of 100 newest could miss.
  *
  * `undefined` until the server has answered. A failed answer stays `undefined`: the Credential section says why.
  */
@@ -21,9 +24,10 @@ export function useStanding(nurseId?: string): StandingState | undefined {
   const list = useListData<Credential>({
     queryKey: JSON.stringify(nurseId ?? "own"),
     refreshKey: tick,
-    load: (signal) => fetchList<Credential>("/api/credentials", "credentials", { sort: "-expiresOn", limit: 100, nurseId }, signal),
+    load: (signal) =>
+      fetchList<Credential>("/api/credentials", "credentials", { status: "approved", sort: "-expiresOn", limit: 1, includeCounts: 1, nurseId }, signal),
   });
-  return list.hasLoaded ? standingOf(list.rows, localToday()) : undefined;
+  return list.hasLoaded ? standingOf(list.rows, localToday(), (list.counts?.pending ?? 0) > 0) : undefined;
 }
 
 /** What each standing says, in the same words wherever it shows. `own` is the nurse reading their own page. */

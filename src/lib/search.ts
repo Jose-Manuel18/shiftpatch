@@ -1,4 +1,4 @@
-import { and, eq, ilike, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, ilike, sql, type SQL } from "drizzle-orm";
 import { union, type AnyPgColumn, type PgTable } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
 import { escapeLike } from "./http";
@@ -71,7 +71,9 @@ export function search(q: string | undefined, { table, key, text = [], userNames
     ...userNames.map((column) => {
       const own = valueOf(column);
       if (own !== undefined) return ids().where(and(...scoped, sql`exists (${userNamed(own, like)})`));
-      return ids().where(scoped.length ? and(...scoped, sql`${column} = any(array(${userIdsNamed(like)}))`) : inArray(column, userIdsNamed(like)));
+      // F20: `= any(array(...))` with no scope too. With `IN`, a name that many people share (`Nurse 1` matches 1,111 nurses)
+      // turned into a hash join over a Seq Scan of the whole table; as an array, each id is a probe of the column's btree index.
+      return ids().where(and(...scoped, sql`${column} = any(array(${userIdsNamed(like)}))`));
     }),
   ];
   return sql`${key} = any(array(${second ? union(first, second, ...rest) : first}))`;

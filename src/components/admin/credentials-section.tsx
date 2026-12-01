@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/client/api";
-import { canReview, REVIEW_MESSAGES, type ReviewDecision } from "@/lib/client/admin";
+import { canReview, REVIEW_MESSAGES, reviewSort, type ReviewDecision } from "@/lib/client/admin";
 import { formatStamp } from "@/lib/client/shift-time";
 import type { Credential } from "@/lib/client/types";
 import { fetchList } from "@/lib/client/fetch-list";
@@ -24,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { RecordLink } from "@/components/shifts/record-link";
 import { TableFrame } from "./table-frame";
-import { useFilterCounts } from "./use-filter-counts";
 
 const STATUSES = ["pending", "approved", "rejected"] as const;
 
@@ -32,9 +31,10 @@ export const CREDENTIALS_LIST: ListConfig = {
   prefix: "credentials",
   filters: STATUSES,
   defaultFilter: "pending",
-  defaultSort: "-createdAt",
+  // F20: no fixed default. Unsorted, the inbox reads oldest first and every other status newest first (`reviewSort`).
+  defaultSort: "",
   sorts: ["createdAt", "expiresOn", "nurseName", "status"],
-  defaultRows: 10,
+  defaultRows: 5,
 };
 
 /** On a nurse's own record page the list is that nurse's credentials, every status: the inbox default is the admin page's. */
@@ -48,14 +48,16 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
 
   const dates = useRecordsWindow("credentials");
   const scope: Record<string, string> = nurseId ? { nurseId } : {};
-  const query = { ...toApiQuery(state, config), ...scope, ...dates.query };
+  const sort = reviewSort(state.filter, state.sort, nurseId);
+  const query = { ...toApiQuery({ ...state, sort }, config), ...scope, ...dates.query, includeCounts: 1 };
   const list = useListData<Credential>({
     queryKey: JSON.stringify(query),
     refreshKey: tick,
     load: (signal) => fetchList<Credential>("/api/credentials", "credentials", query, signal),
   });
   useClampPage(list, state, go);
-  const counts = useFilterCounts({ path: "/api/credentials", param: "status", values: STATUSES, q: state.q, tick, extra: { ...scope, ...dates.query } });
+  // F20: the numbers beside the filter come in the same answer as the rows (`includeCounts=1`), not one request per status.
+  const counts = list.counts;
   const marked = useMarked(list.rows.map((credential) => credential.id));
 
   useReportUpdated(list.updatedAt);
@@ -84,11 +86,11 @@ export function CredentialsSection({ nurseId }: { nurseId?: string } = {}) {
         <table className="tt">
           <thead>
             <tr>
-              {nurseId ? <th scope="col">Credential</th> : <SortHeader field="nurseName" label="Nurse" current={state.sort} onSort={(sort) => go({ sort })} />}
+              {nurseId ? <th scope="col">Credential</th> : <SortHeader field="nurseName" label="Nurse" current={sort} onSort={(next) => go({ sort: next })} />}
               <th scope="col">File</th>
-              <SortHeader field="expiresOn" label="Expires" current={state.sort} onSort={(sort) => go({ sort })} />
-              <SortHeader field="createdAt" label="Uploaded" current={state.sort} onSort={(sort) => go({ sort })} />
-              <SortHeader field="status" label="Status" current={state.sort} onSort={(sort) => go({ sort })} />
+              <SortHeader field="expiresOn" label="Expires" current={sort} onSort={(next) => go({ sort: next })} />
+              <SortHeader field="createdAt" label="Uploaded" current={sort} onSort={(next) => go({ sort: next })} />
+              <SortHeader field="status" label="Status" current={sort} onSort={(next) => go({ sort: next })} />
               <th scope="col">
                 <span className="sr-only">Review</span>
               </th>

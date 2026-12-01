@@ -1,10 +1,9 @@
 "use client";
 
 // Section 2 of the agency page: each cancel of one of this agency's shifts, newest first (DESIGN.md "Agency"). The reason
-// filter's numbers come from `X-Total-Count` on a `limit=1` request per value, never counted in the browser.
+// filter's numbers come with the rows (`includeCounts=1`, F20), never counted in the browser.
 
 import { useCallback } from "react";
-import { api } from "@/lib/client/api";
 import { fetchList, sortOptions } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import { formatStamp } from "@/lib/client/shift-time";
@@ -29,7 +28,7 @@ const CANCELLATIONS: ListConfig = {
   filters: ["no-show", "advance"],
   defaultSort: "-createdAt",
   sorts: ["createdAt", "shiftId", "reason"],
-  defaultRows: 10,
+  defaultRows: 5,
 };
 
 const SORTS = sortOptions([
@@ -46,7 +45,7 @@ export function CancellationsSection() {
   const url = useListUrl(CANCELLATIONS);
   const { state } = url;
   const dates = useRecordsWindow("cancellations");
-  const apiQuery = { ...toApiQuery(state, CANCELLATIONS), ...dates.query };
+  const apiQuery = { ...toApiQuery(state, CANCELLATIONS), ...dates.query, includeCounts: 1 };
   const queryKey = JSON.stringify(apiQuery);
 
   const load = useCallback(
@@ -59,24 +58,8 @@ export function CancellationsSection() {
   const list = useListData<Cancellation>({ load, queryKey, refreshKey: tick });
   useClampPage(list, state, url.go);
 
-  // One tiny request per reason (matching the search `q`), summed for "all" so counts never disagree with the list.
-  const searchTerm = state.q.trim();
-  const windowKey = JSON.stringify(dates.query);
-  const loadCounts = useCallback(
-    async (signal: AbortSignal) => {
-      const perReason = await Promise.all(
-        REASON_VALUES.map(async (reason) => {
-          const { total } = await api.get("/api/cancellations", { limit: 1, reason, q: searchTerm, ...JSON.parse(windowKey) }, { signal });
-          return total ?? 0;
-        }),
-      );
-      const all = perReason.reduce((sum, n) => sum + n, 0);
-      return { rows: [[all, ...perReason]], total: 1 };
-    },
-    [searchTerm, windowKey],
-  );
-  const counts = useListData<number[]>({ load: loadCounts, queryKey: `reasons|${searchTerm}|${windowKey}`, refreshKey: tick });
-  const totals = counts.rows[0];
+  // F20: the numbers beside the filter come in the same answer as the rows (`includeCounts=1`), never counted in the browser.
+  const totals = REASONS.map((reason) => list.counts?.[reason]);
 
   useReportUpdated(list.updatedAt);
 

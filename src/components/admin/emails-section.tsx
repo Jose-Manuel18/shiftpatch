@@ -9,7 +9,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { EMAIL_KIND_LABELS, emailModeText, emailReasonText, type EmailKind, type EmailMode, type EmailRow, type EmailStatus } from "@/lib/client/admin";
 import { api } from "@/lib/client/api";
-import { sortOptions } from "@/lib/client/fetch-list";
+import { parseCounts, sortOptions } from "@/lib/client/fetch-list";
 import { ALL, toApiQuery, type ListConfig } from "@/lib/client/list-state";
 import { formatStamp } from "@/lib/client/shift-time";
 import { BarSpacer, CountText, ListBar, Pager, SearchField, StatusFilter } from "@/components/list/list-bar";
@@ -24,7 +24,6 @@ import { useListData, useListUrl } from "@/components/list/use-list";
 import { ShiftId } from "@/components/shifts/shift-cells";
 import { Tag } from "@/components/ui/tag";
 import { TableFrame } from "./table-frame";
-import { useFilterCounts } from "./use-filter-counts";
 
 const KINDS = ["shift-claimed", "shift-cancelled", "credential-reviewed"] as const satisfies readonly EmailKind[];
 const STATUSES = ["held", "sent", "failed"] as const satisfies readonly EmailStatus[];
@@ -35,7 +34,7 @@ export const EMAILS_LIST: ListConfig = {
   filters: KINDS,
   defaultSort: "-createdAt",
   sorts: ["createdAt", "kind", "status", "subject", "recipientName"],
-  defaultRows: 10,
+  defaultRows: 5,
 };
 
 // When it was built and its kind are the subject's second line, with no heading of their own: the select sorts by them.
@@ -75,7 +74,7 @@ export function EmailsSection() {
   const [mode, setMode] = useState<EmailMode | undefined>();
   const dates = useRecordsWindow("emails");
 
-  const query = { ...toApiQuery(state, EMAILS_LIST), ...(status === ALL ? {} : { status }), ...dates.query };
+  const query = { ...toApiQuery(state, EMAILS_LIST), ...(status === ALL ? {} : { status }), ...dates.query, includeCounts: 1 };
   const list = useListData<EmailRow>({
     queryKey: JSON.stringify(query),
     refreshKey: tick,
@@ -83,11 +82,12 @@ export function EmailsSection() {
       const { data, total } = await api.get<{ emails?: EmailRow[]; mode?: EmailMode }>("/api/emails", query, { signal });
       setMode(data.mode);
       const rows = data.emails ?? [];
-      return { rows, total: total ?? rows.length };
+      return { rows, total: total ?? rows.length, counts: parseCounts(data) };
     },
   });
   useClampPage(list, state, go);
-  const counts = useFilterCounts({ path: "/api/emails", param: "kind", values: KINDS, q: state.q, tick, extra: { ...(status === ALL ? {} : { status }), ...dates.query } });
+  // F20: the numbers beside the filter come in the same answer as the rows (`includeCounts=1`).
+  const counts = list.counts;
 
   useReportUpdated(list.updatedAt);
 
