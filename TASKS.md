@@ -405,6 +405,15 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   this once (2026-11-30).
   Depends on: B15, F1.
 
+- [ ] **F21. The credential form uploads only when its button is pressed.** Asked by the owner 2026-11-30 ("when you
+  choose a file and then choose a date it automatically uploads the credential... what if I choose the wrong dates?"
+  and "just let me press the button once I'm ready... disabled button also while the file and date are not selected").
+  It replaces the owner's 2026-11-26 decision that the form also uploads by itself 600 ms after both fields are set. Now
+  nothing is sent until "Upload credential" (or Enter in a field) is pressed, and the button is greyed out (`disabled`)
+  until a file is chosen and the date is a full date. The test IDs stay where they were. `docs/DESIGN.md` ("Buttons",
+  owner decision 4 and "Nurse") and the browser tests are updated.
+  Depends on: F2.
+
 ## Delivery
 
 - [ ] **X1. Give the recruiter access to the repo.** It is private today.

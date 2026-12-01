@@ -182,7 +182,8 @@ into the section named here.
 3. **`shift-list-item`:** on the nurse's Open shifts and the agency's shift rows, not on "My shifts".
    Confirmed, unchanged.
 4. **Credential form:** it also uploads by itself once a file and an expiry date are both set. The
-   button stays (section 7, "Nurse").
+   button stays (section 7, "Nurse"). *Replaced by the owner 2026-11-30 (task F21): it uploads only
+   when the button is pressed, and the button is greyed out until a file and a date are set.*
 5. **The 15-second refresh:** kept.
 6. **Theme:** the person chooses System, Light or Dark. System is the default (sections 1 and 5,
    "Theme choice"; the tokens in section 8).
@@ -476,8 +477,10 @@ which also shows every state side by side.
   facts (a shift id, a name, a file). A link in a line of text keeps its size and gets the area as
   padding, so the row is no taller.
 - **Busy:** `aria-busy="true"`, a small spinning ring before the label, same width. A second click
-  while busy is ignored. **A button is never `disabled`** (AGENTS.md rule 32 for claim; the same
-  everywhere, so nothing guesses the server's answer).
+  while busy is ignored. **A button is never `disabled` to guess the server's answer** (AGENTS.md
+  rule 32 for claim; the same everywhere). The one exception is a form with nothing to send yet: the
+  credential form's "Upload credential" is greyed out (half opacity, a not-allowed cursor) until a
+  file and a date are set (owner, 2026-11-30, task F21; section 7, "Nurse").
 
 ### Chips
 
@@ -1024,26 +1027,24 @@ Timesheets. Under 1024 px they are one column in this order.
   preset to `advance` (see "The cancel pair"). Success: "Shift cancelled". The row leaves My shifts
   and returns to Open shifts.
 - **Credential form:** file, expiry date, "Upload credential". Hint: "PDF, JPG or PNG, 4 MB at most.
-  It uploads as soon as a file and an expiry date are both set."
-- **It uploads two ways** (owner's decision, 2026-11-26). The spec gives test IDs to the two inputs
-  and none to a button, so a check may fill only those two and expect the upload to happen.
-  - *By itself:* as soon as a file is chosen and the date field holds a full date, whichever is set
-    last. It waits 600 ms after the last change to either field, and it waits for a year of four
-    digits (1000 or later): a date typed by hand passes through years like `0002` on the way to
-    `2027`, and those must not be sent.
-  - *By the button:* "Upload credential", or Enter in the date field, sends at once with whatever is
-    in the fields. It needs no pause and no year check. An empty field gets the browser's own
-    "required" message and nothing is sent.
-- **Never two uploads for one answer.** One request runs at a time. A click, an Enter or a field
-  change while it runs starts nothing. Pressing the button during the 600 ms wait sends now and drops
-  the wait. After an answer, the form uploads by itself again only when a field changes: the same file
-  and date are never sent twice without the person asking, so a refusal is not retried in a loop. The
-  button always sends again.
+  Choose a file and an expiry date, then press Upload credential."
+- **It uploads only when the person presses the button** (owner, 2026-11-30, task F21, replacing the
+  owner's 2026-11-26 decision that it also uploads by itself: "what if I choose the wrong dates?").
+  Choosing a file and a date sends nothing, so a wrong one can be fixed first.
+  - *The button:* "Upload credential", or Enter in a field, sends what the fields hold.
+  - *Greyed out until ready:* the button is `disabled` until a file is chosen and the date field holds
+    a full date with a year of four digits (1000 or later): a date typed by hand passes through years
+    like `0002` on the way to `2027`. This is the one disabled button in the app: it has nothing to
+    send yet, it does not guess the server's answer (the claim button is never disabled, rule 32).
+    The file's type and size are checked when it is pressed, so a wrong file still gets the server's
+    own words.
+- **Never two uploads for one answer.** One request runs at a time. A click or an Enter while it runs
+  starts nothing. After a refusal the fields keep what they held, and pressing the button sends again.
 - **While it uploads:** the old banner goes, as for any action. The button turns busy (ring,
-  `aria-busy="true"`, same label) however the upload started, and the hint line reads "Uploading
+  `aria-busy="true"`, same label), and the hint line reads "Uploading
   license.pdf" with the file's own name. The fields are not disabled and focus does not move.
-- **The answer:** success: "Credential uploaded" in the banner, both fields clear (so nothing sends
-  again), the hint returns, and the new row shows `pending`, marked. Refused: the server's exact
+- **The answer:** success: "Credential uploaded" in the banner, both fields clear (and the button
+  greys out again), the hint returns, and the new row shows `pending`, marked. Refused: the server's exact
   words in the banner, for example "File must be a PDF, JPG or PNG under 4 MB". The fields keep what
   they held so the person can change one. No answer: "Could not reach the server. Check the list
   before trying again."
@@ -1295,7 +1296,7 @@ half of F7 and is not in this list.
 | Task | Takes from this file |
 |---|---|
 | **F1** App shell and sign-in | The tokens (below) with all three theme choices, the theme choice control and its cookie, both fonts, the base components of section 5 (lift the CSS from `design/mockups/states.html`), the top bar, the banner and its rules, "States of every action", the Sign in screen, the addresses table and its redirects. Also the shared list pieces every later task needs: the pinned bar, status filter, search, the "Dates" select (it sends `from` and `to` once B15 is in), count and paging, URL state, the 15-second refresh, and the five list states |
-| **F2** Nurse page | The Nurse screen: four sections, seven test IDs, the cancel pair preset to `advance`, the credential form that uploads by itself and by its button, the phone layout |
+| **F2** Nurse page | The Nurse screen: four sections, seven test IDs, the cancel pair preset to `advance`, the credential form that uploads when its button is pressed, the phone layout |
 | **F13** Nurse page, for a person | The Nurse screen's order, the two-by-two layout from 1024 px, the two-line shift, the credential notice and the three-column credential list. "Owner decision, 2026-11-28" at the top lists each point |
 | **F14** Agency and admin pages, laid out | "Owner decision, 2026-11-28 (task F14)" at the top; the layout rule in section 1; "Layout" and the column lists under Agency and Admin |
 | **F3** Agency page | The Agency screen: three sections, six test IDs, the post form, the Cancellations history |

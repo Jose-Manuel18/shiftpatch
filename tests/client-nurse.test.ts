@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  AUTO_UPLOAD_MS,
   FILE_ERROR,
   MAX_FILE_BYTES,
+  UPLOAD_HINT,
+  canUpload,
   fileProblem,
-  shouldAutoUpload,
   standingOf,
-  uploadKey,
 } from "@/lib/client/nurse";
 import { formatInstant, formatShiftLength, formatTimesheetHours, shiftSpan, weekday } from "@/lib/client/shift-time";
 
@@ -109,42 +108,23 @@ describe("the file, checked before it is sent", () => {
   });
 });
 
-describe("uploading by itself (the owner's rule)", () => {
-  const ready = { file, date: "2027-01-01", lastSentKey: undefined, busy: false };
-
-  it("waits 600 ms after the last change", () => {
-    expect(AUTO_UPLOAD_MS).toBe(600);
+describe("the upload button (owner, 2026-11-30: nothing uploads until it is pressed)", () => {
+  it("can be pressed only once a file and a full date are both set", () => {
+    expect(canUpload(file, "2027-01-01")).toBe(true);
+    expect(canUpload(undefined, "2027-01-01")).toBe(false);
+    expect(canUpload(file, "")).toBe(false);
   });
 
-  it("needs a file and a full date, whichever was set last", () => {
-    expect(shouldAutoUpload(ready)).toBe(true);
-    expect(shouldAutoUpload({ ...ready, file: undefined })).toBe(false);
-    expect(shouldAutoUpload({ ...ready, date: "" })).toBe(false);
+  it("waits for a year of four digits: 0002 and 0202 are on the way to 2027", () => {
+    expect(canUpload(file, "0002-01-01")).toBe(false);
+    expect(canUpload(file, "0202-01-01")).toBe(false);
+    expect(canUpload(file, "0999-01-01")).toBe(false);
+    expect(canUpload(file, "1000-01-01")).toBe(true);
+    expect(canUpload(file, "2027-02-30")).toBe(false);
   });
 
-  it("waits for a year of four digits: 0002 and 0020 are on the way to 2027", () => {
-    expect(shouldAutoUpload({ ...ready, date: "0002-01-01" })).toBe(false);
-    expect(shouldAutoUpload({ ...ready, date: "0202-01-01" })).toBe(false);
-    expect(shouldAutoUpload({ ...ready, date: "0999-01-01" })).toBe(false);
-    expect(shouldAutoUpload({ ...ready, date: "1000-01-01" })).toBe(true);
-    expect(shouldAutoUpload({ ...ready, date: "2027-02-30" })).toBe(false);
-  });
-
-  it("starts nothing while a request runs", () => {
-    expect(shouldAutoUpload({ ...ready, busy: true })).toBe(false);
-  });
-
-  it("never sends the same file and date twice by itself, so a refusal is not retried in a loop", () => {
-    const key = uploadKey(file, "2027-01-01");
-    expect(shouldAutoUpload({ ...ready, lastSentKey: key })).toBe(false);
-    // A changed date, or a different file, is a new pair.
-    expect(shouldAutoUpload({ ...ready, date: "2027-01-02", lastSentKey: key })).toBe(true);
-    expect(shouldAutoUpload({ ...ready, file: { ...file, name: "other.pdf" }, lastSentKey: key })).toBe(true);
-    // The same name picked again after an edit is another file.
-    expect(shouldAutoUpload({ ...ready, file: { ...file, lastModified: 2 }, lastSentKey: key })).toBe(true);
-  });
-
-  it("tells two pairs apart even when their texts could run together", () => {
-    expect(uploadKey({ name: "a", size: 12, lastModified: 3 }, "2027-01-01")).not.toBe(uploadKey({ name: "a", size: 1, lastModified: 23 }, "2027-01-01"));
+  it("says the button sends, never that it uploads by itself", () => {
+    expect(UPLOAD_HINT).toContain("then press Upload credential");
+    expect(UPLOAD_HINT).not.toMatch(/as soon as|by itself/);
   });
 });

@@ -9,7 +9,7 @@ const VARIANT_CLASS: Record<Variant, string> = {
   quiet: "btn btn-quiet",
 };
 
-type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "disabled"> & {
+type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
   /** The action is running. The button keeps its label and width, and a click does nothing. */
   busy?: boolean;
@@ -20,8 +20,9 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "disabled"> & {
 };
 
 /**
- * A button is never `disabled` (AGENTS.md rule 32 for claim, and the same everywhere: nothing guesses the server's
- * answer). While busy it says so with `aria-busy` and ignores clicks, so a second one cannot start a second request.
+ * A button is not `disabled` to guess the server's answer (AGENTS.md rule 32 for claim, and the same everywhere). The one
+ * exception is a form that has nothing to send yet: the credential form's button waits for a file and a date (owner,
+ * 2026-11-30, task F21). While busy it says so with `aria-busy` and ignores clicks, so a second one cannot start a second request.
  */
 export function Button({ variant = "secondary", busy = false, icon = false, className, onClick, type = "button", ...rest }: Props) {
   return (
