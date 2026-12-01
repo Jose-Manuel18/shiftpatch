@@ -419,3 +419,10 @@ follows `AGENTS.md` rule 32, and is built for 10,000 clients (server-side search
   folder for any private word before sending it. Tell the recruiter that private details are
   redacted and marked.
   Depends on: X4. This is the last task, so the last session is included.
+- [ ] **X6. A short demo video at the top of the README.** Asked by the owner 2026-11-30, so anybody who opens the repo sees
+  how the app works before reading. It is the 38-second clip made to open the Loom video (X2): an agency posts a shift, a nurse
+  whose credential expired is refused, another nurse claims it, the admin sees it filled and the refused try in the audit log, and
+  the agency cancels a filled shift as a no-show. Every screen is the real app, run locally on a throwaway database with the sample
+  seed; only the new shift on 2026-12-05 was added for the clip. The file is a GitHub attachment (8 MB, under the 10 MB limit of a
+  free plan), not committed to the repo. README only: no code changes.
+  Depends on: F17.
